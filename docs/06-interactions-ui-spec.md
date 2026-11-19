@@ -105,7 +105,9 @@ const layout = isVertical ? "vertical" : "horizontal";
 
 Panel mount/unmount animation: fade + 12 px slide (CSS transition, 200 ms).
 
-## InfoPanel content (`react/InfoPanel.tsx`)
+## InfoPanel content (`@solar/shared/react`, `InfoPanel.tsx`)
+
+The component and its card look (`infoPanel.css`) live in `@solar/shared` so the MCP widget shows the same panel; the texts come from `buildPanelContent()` in `@solar/shared/text`, which the `show_body` text uses too. The site adds only the placement and card sizing (`react/styles.css`).
 
 Card style: `background: rgba(10, 14, 24, 0.82); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; color: #E8EDF4; padding: 24px;`.
 

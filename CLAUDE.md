@@ -21,7 +21,7 @@ pnpm run deploy          # build frontend + wrangler deploy (Cloudflare Workers)
 
 | Path | Package | Contents |
 |---|---|---|
-| `packages/shared` | `@solar/shared` | API DTO types, consumed as TS source (doc 02) |
+| `packages/shared` | `@solar/shared` | Everything shared by the site and the MCP side, consumed as TS source: DTO types (`@solar/shared`), texts (`/text`), scene building blocks (`/three`), InfoPanel (`/react`) (doc 01) |
 | `packages/backend` | `@solar/backend` | Hono Worker (root `wrangler.jsonc`), `/api/bodies` + `/api/health`, ephemeris math, data tables (docs 02–03) |
 | `packages/frontend` | `@solar/frontend` | Vite + React + Three.js, layers `domain / three / api / react` (doc 04) |
 
@@ -44,6 +44,7 @@ pnpm run deploy          # build frontend + wrangler deploy (Cloudflare Workers)
 ## Architecture in brief
 
 - **Frontend layers** (doc 04): `domain/` is pure TS (no `three`, no React), `three/` holds all WebGL and no React, `api/` maps DTOs, `react/` is the UI shell. ESLint `no-restricted-imports` encodes these boundaries, so a cross-layer import fails lint; changing the layering means updating the rules and doc 04 together.
+- **Shared code** (doc 01): what the site shares with the MCP side lives in `@solar/shared`, one entry point per layer — `text` (pure TS: UI strings, formatters, panel content), `three` (scene building blocks, loaders; no React), `react` (InfoPanel). Its ESLint config enforces the same boundaries, and the Worker imports only the types and `text`.
 - **React ↔ Three**: React keeps serializable UI state (`selectedBodyId`, load state) and talks to the scene through the `SceneManager` public API (method calls one way, registered callbacks the other). Scene objects stay in the three layer.
 - **Assets** (doc 08): textures and the ISS model are downloaded once, committed, and served locally; the frontend calls only its own origin.
 - **External requests**: the backend's one external call is the ISS TLE (CelesTrak, wheretheiss.at as fallback), at most once per 24 h, cached in Workers KV (a `.cache/` file in local dev) with a committed snapshot as fallback; a fetch failure never breaks the API. `getIssTle()` is offline unless the caller opts in (`ISS_TLE_OFFLINE=0`, set in `wrangler.jsonc` for production), so dev and tests serve the cache/snapshot; the fetch-chain tests use a stubbed `fetchFn`.

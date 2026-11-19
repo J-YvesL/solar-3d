@@ -1,5 +1,4 @@
-import type { Locale } from "../domain/i18n/locale";
-import { t } from "../domain/i18n/strings";
+import { t, type Locale } from "@solar/shared/text";
 
 interface Props {
   focused: boolean;

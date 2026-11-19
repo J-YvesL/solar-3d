@@ -48,7 +48,9 @@ Plain Node 24 (built-in `fetch`), no dependencies:
 - Prints a per-file ✓/✗ summary and exits with code 1 if any file failed.
 - Run via the root script `pnpm download-textures` (doc 01); the downloaded files are then committed.
 
-## Frontend loading — `three/textures.ts`
+## Frontend loading — `@solar/shared/three`, `textures.ts`
+
+Shared with the MCP widget; an optional `baseUrl` (default `""`, same origin) lets a page load the assets from another origin. The site calls `preloadTextures()` with no argument.
 
 ```ts
 const TEXTURED_BODY_IDS = ["sun","mercury","venus","earth","mars","jupiter","saturn","uranus","neptune","moon","pluto","charon"];
@@ -56,10 +58,10 @@ const RING_TEXTURE = "saturn-ring";
 const NIGHT_TEXTURE = "earth-night";   // S14 — Earth emissive night map
 const CLOUD_TEXTURE = "earth-clouds";  // S29 — Earth cloud layer (alphaMap, NoColorSpace)
 
-export async function preloadTextures(): Promise<Map<string, THREE.Texture>> {
+export async function preloadTextures({ baseUrl = "" }: AssetOptions = {}): Promise<Map<string, THREE.Texture>> {
   const loader = new THREE.TextureLoader();
   const load = (name: string, ext: string, colorSpace = THREE.SRGBColorSpace) =>
-    loader.loadAsync(`/textures/${name}.${ext}`)
+    loader.loadAsync(`${baseUrl}/textures/${name}.${ext}`)
       .then((t) => { t.colorSpace = colorSpace; return [name, t] as const; })
       .catch(() => { console.warn(`texture missing: ${name}`); return null; });
   const entries = await Promise.all([
@@ -91,7 +93,7 @@ Same handling as the textures: downloaded once at development time, committed, s
   - File committed: `packages/frontend/public/models/iss.glb` — optimized with `gltf-transform optimize --texture-compress webp --texture-size 128` (original 43 MB → 2.7 MB); the output uses `EXT_meshopt_compression`, decoded by the `MeshoptDecoder` bundled with three
   - No attribution required by the license; the NASA credit is noted here for provenance.
 - **Download**: manual (one file, not in the download script).
-- **Loading**: `three/models.ts` `preloadModels()` at boot alongside the textures, via `GLTFLoader` + `MeshoptDecoder` (both bundled with three), same `Promise.all`, same graceful-fallback policy: a missing/corrupt GLB → `console.warn`, the ISS renders as the S23 flat-color sphere, no crash. Scaling and `userData.bodyId` rules in doc 05 ("Satellites in the scene graph").
+- **Loading**: `preloadModels()` (`@solar/shared/three`, `models.ts`, same optional `baseUrl`) at boot alongside the textures, via `GLTFLoader` + `MeshoptDecoder` (both bundled with three), same `Promise.all`, same graceful-fallback policy: a missing/corrupt GLB → `console.warn`, the ISS renders as the S23 flat-color sphere, no crash. Scaling and `userData.bodyId` rules in doc 05 ("Satellites in the scene graph").
 
 ## Pluto & Charon maps — `public/textures/{pluto,charon}.jpg` (S28)
 

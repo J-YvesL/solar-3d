@@ -134,7 +134,7 @@ moonsGroup
 Two nested groups (yaw first, then inclination) rather than one Euler, which keeps the same unambiguous convention as the tilt group. With the project's angle convention (`x = R·cos θ, z = −R·sin θ`, CCW from +X), the ascending node sits at the local +X axis and `orbitalAngleDeg` is the argument of latitude — exactly what the backend serves (doc 02 step E). The backend serves `inclinationDeg`/`nodeLonDeg`/`orbitalAngleDeg` already converted from the equatorial TLE frame into this ecliptic frame, so the scene renders the ISS over its true sub-satellite point.
 
 - **S23 mesh**: standard moon sphere (`SphereGeometry(0.45, 32, 32)`, flat `color` material — no texture).
-- **S24 mesh**: the committed `iss.glb` (doc 08) replaces the sphere (`prepareSatelliteGltf()` in `buildScene.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
+- **S24 mesh**: the committed `iss.glb` (doc 08) replaces the sphere (`prepareSatelliteGltf()` in `@solar/shared/three`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
 - **Fallback**: `iss.glb` missing from the preload map → the S23 sphere is used (doc 08 graceful-fallback policy), `console.warn`, no crash.
 - Satellite orbit lines: same as moon orbit lines (`opacity 0.25`, focused view only).
 - CameraDirector: nothing changes — a satellite focuses like a moon (`dist = bodyDisplayRadius × 8`).
@@ -162,7 +162,7 @@ Earth — and **only** Earth — shows the `earth-night.jpg` city lights (doc 08
 **Why not `material.emissive` / `material.emissiveMap`.** The Picker (doc 06) drives `material.emissive` for hover/focus highlighting (`0x222222` on hover, `0x000000` when focused). If the night lights used `emissive` as their carrier, focusing Earth would set it to black and the lights would vanish. The night map is therefore its own `uNightMap` sampler, **added** to `totalEmissiveRadiance`, so it composes independently of whatever emissive highlight the Picker sets:
 
 ```ts
-// three/earthNightLights.ts
+// @solar/shared/three — earthNightLights.ts
 const NIGHT_INTENSITY = 1.0;
 // Returns the per-frame updater; call it once per frame from the animation loop.
 export function applyEarthNightLights(

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { AssetOptions } from "./textures";
 
 const ISS_MODEL_PATH = "/models/iss.glb";
 
@@ -11,7 +12,9 @@ const ISS_MODEL_PATH = "/models/iss.glb";
  * The GLB uses EXT_meshopt_compression (required) so we must configure
  * the MeshoptDecoder bundled with three.js — not a new dependency.
  */
-export async function preloadModels(): Promise<Map<string, THREE.Group>> {
+export async function preloadModels({ baseUrl = "" }: AssetOptions = {}): Promise<
+  Map<string, THREE.Group>
+> {
   const loader = new GLTFLoader();
 
   try {
@@ -37,6 +40,6 @@ export async function preloadModels(): Promise<Map<string, THREE.Group>> {
     }
   };
 
-  const entries = await Promise.all([loadGlb("iss", ISS_MODEL_PATH)]);
+  const entries = await Promise.all([loadGlb("iss", `${baseUrl}${ISS_MODEL_PATH}`)]);
   return new Map(entries.filter((e): e is [string, THREE.Group] => e !== null));
 }

@@ -18,10 +18,13 @@ solar-3d/
 ├── scripts/
 │   └── download-textures.mjs # one-shot dev script (doc 08)
 └── packages/
-    ├── shared/               # @solar/shared — API DTO types
+    ├── shared/               # @solar/shared — everything shared by the site and the MCP side
     │   └── src/
-    │       ├── index.ts
-    │       └── bodies.ts     # BodyDto, BodiesResponse, BodyType…
+    │       ├── index.ts      # entry "@solar/shared": API DTO types
+    │       ├── bodies.ts     # BodyDto, BodiesResponse, BodyType…
+    │       ├── text/         # entry "@solar/shared/text": UI strings, fact formatting, panel content (pure TS)
+    │       ├── three/        # entry "@solar/shared/three": scene building blocks and asset loaders
+    │       └── react/        # entry "@solar/shared/react": InfoPanel + infoPanel.css
     ├── backend/              # @solar/backend — Hono API, deployed as a Cloudflare Worker
     │   └── src/              # layout in doc 02
     └── frontend/             # @solar/frontend — Vite + React + Three.js
@@ -45,13 +48,22 @@ packages:
 
 | Package | Name | Dependencies |
 |---|---|---|
-| `packages/shared` | `@solar/shared` | none at runtime (types only today) |
+| `packages/shared` | `@solar/shared` | peer (optional): `three`, `react` — needed only by the `three` and `react` entries; dev: `three`, `react`, `@types/three`, `@types/react` |
 | `packages/backend` | `@solar/backend` | `@solar/shared` (workspace:\*), `hono`; dev: `@hono/node-server`, `tsx`, `@types/node` |
 | `packages/frontend` | `@solar/frontend` | `@solar/shared` (workspace:\*), `react`, `react-dom`, `three`; dev: `vite`, `@vitejs/plugin-react`, `@types/*` |
 
-All three packages share the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (frontend adds `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler`. All packages carry the same version (currently `2.3.0`).
+All three packages share the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (frontend and shared add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler`. All packages carry the same version (currently `2.3.0`).
 
-`@solar/shared` is consumed **as TypeScript source** (its `main`/`exports` point to `src/index.ts`); there is no build step for it — both apps' bundler/runtime compile it. It currently contains only the API DTO types; shared runtime code would be a new use of the package.
+`@solar/shared` is consumed **as TypeScript source**; there is no build step for it — both apps' bundler/runtime compile it. It holds everything the site and the MCP side (tool texts and widget) share, behind four entry points (`exports` in its `package.json`):
+
+| Entry | Contents | May import |
+|---|---|---|
+| `@solar/shared` | API DTO types (doc 02) | nothing |
+| `@solar/shared/text` | `Locale` + `resolveLocale`, UI dictionaries + `t()` (doc 09), `isPlanetLike`, fact formatters (`formatInteger`, `humanizeOrbitalPeriod`, `humanizeRotation`, `typeLabel`), `buildPanelContent()` — the info-panel texts (doc 06) | DTO types only — no `three`, no `react` |
+| `@solar/shared/three` | `createStarfield`, `createSun`, `createBodyMesh`, `prepareSatelliteGltf`, `createSaturnRings`, `createEarthClouds`, `applyEarthNightLights`, `preloadTextures`, `preloadModels` (optional `baseUrl` for the assets' origin) | `three`, DTO types — no `react` |
+| `@solar/shared/react` | `InfoPanel` and `infoPanel.css` (the card look; placement and card sizing stay with the host page) | `react`, `text` — no `three` |
+
+The separate entries keep the Worker free of `three` and `react`: importing `@solar/shared/text` bundles only that sub-module. `three` and `react` are optional peer dependencies, resolved from the consuming app (the frontend), so the bundle keeps a single copy of each. `packages/shared/eslint.config.mjs` encodes the "May import" column with `no-restricted-imports`.
 
 ## Root package.json scripts
 
@@ -152,9 +164,9 @@ Principle: the site and the MCP side (tool text and widget) show the same texts 
 | | Where | Risk | Planned handling |
 |---|---|---|---|
 | D1 | Localization of names and texts | Today inline in `routes/bodies.ts`; `show_body` needs the same | Move it to a module used by the route and the tool |
-| D2 | Texts of the info panel (UI strings, formatted facts) | The site panel, the widget panel and the `show_body` text fallback would each produce them | One text module in `@solar/shared` (UI strings in 5 languages, fact formatters, panel content), used by the three |
-| D3 | 3D rendering | `SceneManager` (whole system) and the widget's single-body view | The scene building blocks (body mesh, rings, clouds, night lights, starfield, ISS model, loaders) move to `@solar/shared`; only the camera and render loop are specific to each |
-| D4 | Info panel component | The site and the widget both show the panel | The panel component and its styles move to `@solar/shared`, so both render the same component |
+| D2 | Texts of the info panel (UI strings, formatted facts) | The site panel, the widget panel and the `show_body` text fallback would each produce them | Done: `@solar/shared/text` (`t()`, formatters, `buildPanelContent()`), used by the site panel today and by the MCP side once built |
+| D3 | 3D rendering | `SceneManager` (whole system) and the widget's single-body view | Done for the building blocks: `@solar/shared/three` (body mesh, rings, clouds, night lights, starfield, ISS model, loaders); `SceneManager`, the camera, picking, hitboxes and orbit lines stay site-specific in the frontend |
+| D4 | Info panel component | The site and the widget both show the panel | Done: `InfoPanel` + `infoPanel.css` in `@solar/shared/react`; the site only adds placement and card sizing |
 | D5 | ISS position | The frontend extrapolates the ISS orbit from `/api/bodies`; `where_is_iss` computes the ground point on the server | Different outputs (scene angle vs latitude/longitude); share the TLE propagation instead of duplicating it |
 
 ## Runtime configuration and state

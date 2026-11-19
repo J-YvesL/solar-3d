@@ -1,15 +1,10 @@
-import type { BodyDto, BodyType } from "@solar/shared";
+import type { BodyDto } from "@solar/shared";
+
+// isPlanetLike lives in @solar/shared/text (also used by the info-panel content);
+// re-exported here so the site's layers keep importing it from domain/.
+export { isPlanetLike } from "@solar/shared/text";
 
 export type ViewMode = "system" | "focused";
-
-/**
- * Planet-like bodies orbit the Sun, get a sun-anchored log orbit, can own moons,
- * appear in the nav bar and use planet-style camera framing. Pluto (a dwarf planet,
- * S28) behaves exactly like a planet everywhere except its info-panel type badge.
- */
-export function isPlanetLike(type: BodyType): boolean {
-  return type === "planet" || type === "dwarfPlanet";
-}
 
 export interface Body extends BodyDto {
   /** Scaled display radius for Three.js scene (doc 05). */

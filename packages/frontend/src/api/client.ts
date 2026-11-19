@@ -1,6 +1,6 @@
 import type { BodiesResponse, BodyDto } from "@solar/shared";
 import { displayRadius, orbitDisplayRadius, moonOrbitDisplayRadius, satelliteOrbitDisplayRadius } from "../domain/scaling";
-import type { Locale } from "../domain/i18n/locale";
+import type { Locale } from "@solar/shared/text";
 import { isPlanetLike, type Body } from "../domain/types";
 
 const AU_KM = 149_597_870.7;

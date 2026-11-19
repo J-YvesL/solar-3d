@@ -9,18 +9,17 @@ import {
 import type { SolarSystemModel } from "../domain/solarSystemModel";
 import { isPlanetLike } from "../domain/types";
 import {
+  applyEarthNightLights,
   createBodyMesh,
   createEarthClouds,
-  createHitbox,
-  createOrbitLine,
   createSaturnRings,
   createStarfield,
   createSun,
   prepareSatelliteGltf,
-} from "./buildScene";
+} from "@solar/shared/three";
+import { createHitbox, createOrbitLine } from "./buildScene";
 import { CameraDirector } from "./CameraDirector";
 import { visitorLongitudeDeg } from "../domain/visitorLongitude";
-import { applyEarthNightLights } from "./earthNightLights";
 import { createComposer } from "./postprocessing";
 import { Picker } from "./Picker";
 

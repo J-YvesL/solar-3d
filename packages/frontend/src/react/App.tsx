@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Group, Texture } from "three";
 import { fetchBodies, mapBodies } from "../api/client";
-import { resolveLocale } from "../domain/i18n/locale";
-import type { Locale } from "../domain/i18n/locale";
-import { t } from "../domain/i18n/strings";
+import { resolveLocale, t, isPlanetLike, type Locale } from "@solar/shared/text";
 import { SolarSystemModel } from "../domain/solarSystemModel";
-import { preloadTextures } from "../three/textures";
-import { preloadModels } from "../three/models";
+import { preloadTextures, preloadModels } from "@solar/shared/three";
+import { InfoPanel } from "@solar/shared/react";
 import { CanvasHost } from "./CanvasHost";
 import { Hud } from "./Hud";
-import { InfoPanel } from "./InfoPanel";
 import { NavMenu } from "./NavMenu";
 import { useLayout } from "./useLayout";
 import { useRoute } from "./useRoute";
@@ -104,7 +101,25 @@ export function App() {
         onSceneReady={onSceneReady}
       />
       {selectedBody !== undefined && (
-        <InfoPanel body={selectedBody} model={state.model} locale={locale} />
+        <InfoPanel
+          body={selectedBody}
+          parentName={
+            selectedBody.parentId !== null
+              ? (state.model.byId(selectedBody.parentId)?.name ?? null)
+              : null
+          }
+          // Only type === "moon" children shown in the Moons row — satellites are excluded (S23).
+          // Planets and Pluto (dwarf planet, S28) can own moons; Pluto lists Charon.
+          moonNames={
+            isPlanetLike(selectedBody.type)
+              ? state.model
+                  .childrenOf(selectedBody.id)
+                  .filter((b) => b.type === "moon")
+                  .map((b) => b.name)
+              : []
+          }
+          locale={locale}
+        />
       )}
       <Hud focused={selectedBodyId !== null} onBack={goBack} locale={locale} />
     </>

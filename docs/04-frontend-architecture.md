@@ -10,11 +10,13 @@ flowchart LR
     api -- "maps DTOs into domain types" --> domain
 ```
 
-- `domain/` is pure TypeScript + `@solar/shared` types; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
-- `three/` imports `domain/` and the `three` npm package, and no React.
-- `api/` imports `@solar/shared` and `domain/` (to build domain objects from DTOs).
-- `react/` imports everything else; it is the only layer that uses `react` / `react-dom`.
+- `domain/` is pure TypeScript + `@solar/shared` types and `@solar/shared/text`; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
+- `three/` imports `domain/`, `@solar/shared/three` and the `three` npm package, and no React.
+- `api/` imports `@solar/shared`, `@solar/shared/text` and `domain/` (to build domain objects from DTOs).
+- `react/` imports everything else, including `@solar/shared/react`; it is the only frontend layer that uses `react` / `react-dom`.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
+
+**What lives in `@solar/shared` (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in `@solar/shared`, split into sub-modules that follow the same layering: `text` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`), `three` (scene building blocks and asset loaders — no React), `react` (the `InfoPanel` component and its card styles). The frontend keeps what is specific to the site: the domain model and scaling, `SceneManager` with its camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
 
 ## File layout
 
@@ -29,29 +31,42 @@ packages/frontend/src/
 │   ├── scaling.ts           # displayRadius(), orbitDisplayRadius(), moonOrbitDisplayRadius(), satelliteOrbitDisplayRadius() (S23) — formulas in doc 05
 │   ├── simulationClock.ts   # SimulationClock class (see below)
 │   ├── visitorLongitude.ts  # S15 — visitorLongitudeDeg(): visitor timezone meridian (doc 05)
-│   ├── routes.ts            # S21 — pathForBody(), bodyIdFromPath() (pure URL ↔ body mapping, doc 06)
-│   └── i18n/
-│       ├── locale.ts        # S20 — Locale, SUPPORTED_LOCALES, resolveLocale() (doc 09)
-│       └── strings.ts       # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
+│   └── routes.ts            # S21 — pathForBody(), bodyIdFromPath() (pure URL ↔ body mapping, doc 06)
 ├── three/                   # everything that touches WebGL
 │   ├── SceneManager.ts      # façade — the class React talks to
-│   ├── buildScene.ts        # createStarfield(), createSun(), createBodyMesh(), createOrbitLine(), createSaturnRings()
+│   ├── buildScene.ts        # site-only helpers: createHitbox(), createOrbitLine()
 │   ├── CameraDirector.ts    # OrbitControls wrapper + animated focus/reset transitions
 │   ├── Picker.ts            # raycasting: pointer → body id (or null)
-│   ├── textures.ts          # preloadTextures(): Promise<Map<string, Texture>> (doc 08)
-│   ├── models.ts            # S24 — preloadModels(): Promise<Map<string, Group>> (ISS GLB, GLTFLoader + MeshoptDecoder)
-│   ├── earthNightLights.ts  # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
 │   └── postprocessing.ts    # EffectComposer + UnrealBloomPass setup
 └── react/
     ├── App.tsx              # state machine: loading | error | ready
     ├── CanvasHost.tsx       # owns the SceneManager lifecycle (see below)
-    ├── InfoPanel.tsx        # focused-view info card (doc 06)
     ├── Hud.tsx              # back button, footer (version + credit + attribution), hints
     ├── NavMenu.tsx          # S21 — top navigation bar: Sun + 8 planets (doc 06)
     ├── useRoute.ts          # S21 — History API ↔ selectedBodyId sync (doc 06; uses domain/routes)
     ├── useSolarSystemScene.ts # the React ↔ Three bridge hook (see below)
     ├── useLayout.ts         # "horizontal" | "vertical" from matchMedia (doc 06)
-    └── styles.css           # plain CSS, no framework (doc 06 has the layout rules)
+    └── styles.css           # plain CSS, no framework (doc 06 has the layout rules); info-panel placement + card sizing
+```
+
+From `@solar/shared` (doc 01), shared with the MCP side:
+
+```
+packages/shared/src/
+├── text/                    # pure TS (domain-like)
+│   ├── locale.ts            # S20 — Locale, SUPPORTED_LOCALES, resolveLocale() (doc 09)
+│   ├── strings.ts           # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
+│   ├── bodyKind.ts          # isPlanetLike() (re-exported by domain/types.ts)
+│   ├── format.ts            # formatInteger(), humanizeOrbitalPeriod(), humanizeRotation(), typeLabel() (doc 06)
+│   └── panelContent.ts      # buildPanelContent(body, { parentName, moonNames }, locale) → name, badge, description, facts, fun fact
+├── three/                   # scene building blocks (no React)
+│   ├── bodyMeshes.ts        # createStarfield(), createSun(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
+│   ├── earthNightLights.ts  # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
+│   ├── textures.ts          # preloadTextures({ baseUrl? }): Promise<Map<string, Texture>> (doc 08)
+│   └── models.ts            # S24 — preloadModels({ baseUrl? }): ISS GLB, GLTFLoader + MeshoptDecoder
+└── react/
+    ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale
+    └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
 ```
 
 ## Domain layer contracts
@@ -98,13 +113,13 @@ class SimulationClock {
 }
 ```
 
-`domain/` is covered by unit tests: `scaling.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts`, `routes.ts` and `i18n/` (happy paths + mod-360 wraparound).
+`domain/` is covered by unit tests: `scaling.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts` and `routes.ts` (happy paths + mod-360 wraparound). The texts (`resolveLocale`, `t`, formatters, `buildPanelContent`) are tested in `@solar/shared/text`.
 
 ## Routing & i18n placement (v2 — stories S20/S21)
 
 Same layering, applied to these modules:
 
-- `domain/routes.ts` and `domain/i18n/` are pure: no `window`, `navigator`, `history` or React. Strings in, strings out — unit-tested in the node environment.
+- `domain/routes.ts` and `@solar/shared/text` are pure: no `window`, `navigator`, `history` or React. Strings in, strings out — unit-tested in the node environment.
 - Browser-API access lives in `react/`: `useRoute.ts` is the file touching `history`/`popstate`/`location`; the locale is resolved once at boot via `resolveLocale(navigator.language)` in the react layer and passed down as a plain value.
 - The nav bar and the router reuse the `focus(bodyId)` / `reset()` path of `useSolarSystemScene` — to the three layer, a menu click is indistinguishable from a canvas click.
 - URL state is *derived from* `selectedBodyId` (the selection's single source of truth): `useRoute` pushes when the selection changes and sets the selection on `popstate`/initial load, with a loop guard (it does not push what popstate just applied).
@@ -166,7 +181,7 @@ sequenceDiagram
     participant App as App.tsx (react)
     participant api as api/client
     participant B as backend
-    participant tex as three/textures + models
+    participant tex as shared/three textures + models
     participant SM as SceneManager (three)
 
     Note over App: main.tsx renders App<br/>locale = resolveLocale(navigator.language) — S20, doc 09<br/>loadState = "loading"

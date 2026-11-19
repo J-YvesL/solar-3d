@@ -1,0 +1,96 @@
+/* Info panel card look (doc 06), shared by the site and the MCP widget.
+   Placement (.info-panel) and card sizing belong to the host page. */
+
+.info-card {
+  pointer-events: auto;
+  overflow-y: auto;
+  background: rgba(10, 14, 24, 0.82);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  color: #e8edf4;
+  font-family: sans-serif;
+  padding: 24px;
+  animation: panel-in 0.2s ease-out;
+}
+
+/* Self-contained reset (zero specificity), so the card renders the same outside the site. */
+:where(.info-card, .info-card *) {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.info-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.info-name {
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.info-badge {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.info-description {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #c4cdda;
+  margin-bottom: 16px;
+}
+
+.fact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fact-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.88rem;
+}
+
+.fact-label {
+  color: #8b96a8;
+  flex-shrink: 0;
+}
+
+.fact-value {
+  text-align: right;
+}
+
+.info-rule {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 16px 0;
+}
+
+.info-funfact {
+  font-style: italic;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #c4cdda;
+}
