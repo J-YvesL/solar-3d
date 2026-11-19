@@ -14,9 +14,11 @@ export type UiKey =
   | "distanceFromSun"
   | "distanceFromParent"
   | "moons"
+  | "minutes"
   | "hours"
   | "days"
   | "years"
+  | "meters"
   | "typeStar"
   | "typePlanet"
   | "typeDwarfPlanet"
@@ -41,9 +43,11 @@ const dicts: Record<Locale, Dict> = {
     distanceFromSun: "Distance from Sun",
     distanceFromParent: "Distance from {parent}",
     moons: "Moons",
+    minutes: "min",
     hours: "hours",
     days: "days",
     years: "years",
+    meters: "m",
     typeStar: "star",
     typePlanet: "planet",
     typeDwarfPlanet: "dwarf planet",
@@ -65,9 +69,11 @@ const dicts: Record<Locale, Dict> = {
     distanceFromSun: "Distance au Soleil",
     distanceFromParent: "Distance à {parent}",
     moons: "Lunes",
+    minutes: "min",
     hours: "heures",
     days: "jours",
     years: "ans",
+    meters: "m",
     typeStar: "étoile",
     typePlanet: "planète",
     typeDwarfPlanet: "planète naine",
@@ -89,9 +95,11 @@ const dicts: Record<Locale, Dict> = {
     distanceFromSun: "Distancia al Sol",
     distanceFromParent: "Distancia a {parent}",
     moons: "Lunas",
+    minutes: "min",
     hours: "horas",
     days: "días",
     years: "años",
+    meters: "m",
     typeStar: "estrella",
     typePlanet: "planeta",
     typeDwarfPlanet: "planeta enano",
@@ -113,9 +121,11 @@ const dicts: Record<Locale, Dict> = {
     distanceFromSun: "Distanza dal Sole",
     distanceFromParent: "Distanza da {parent}",
     moons: "Lune",
+    minutes: "min",
     hours: "ore",
     days: "giorni",
     years: "anni",
+    meters: "m",
     typeStar: "stella",
     typePlanet: "pianeta",
     typeDwarfPlanet: "pianeta nano",
@@ -137,9 +147,11 @@ const dicts: Record<Locale, Dict> = {
     distanceFromSun: "Abstand zur Sonne",
     distanceFromParent: "Abstand zu {parent}",
     moons: "Monde",
+    minutes: "min",
     hours: "Stunden",
     days: "Tage",
     years: "Jahre",
+    meters: "m",
     typeStar: "Stern",
     typePlanet: "Planet",
     typeDwarfPlanet: "Zwergplanet",

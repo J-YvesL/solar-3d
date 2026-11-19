@@ -117,9 +117,9 @@ Content, top to bottom (all data comes from the `Body` object — no extra fetch
 2. `description` (from `info`).
 3. Fact rows (label left, value right; omit a row when the field is null):
    - **Composition** — `info.composition`
-   - **Radius** — `radiusKm` formatted `6 371 km`
-   - **Orbital period** — humanized: `< 2 days` → `"X hours"`; `< 730 days` → `"X days"`; else `"X years"` (1 decimal, divide by 365.25)
-   - **Day length (rotation)** — `rotationPeriodHours` humanized: `< 48 h` → hours, else days (1 decimal)
+   - **Radius** — `radiusKm` formatted `6 371 km`; below 1 km, in whole meters (`55 m` for the ISS)
+   - **Orbital period** — humanized: `< 2 h` → `"X min"`; `< 2 days` → `"X hours"`; `< 730 days` → `"X days"`; else `"X years"` (1 decimal, divide by 365.25)
+   - **Day length (rotation)** — `rotationPeriodHours` humanized: `< 2 h` → minutes (`min`), `< 48 h` → hours, else days (1 decimal)
    - **Distance from parent** — `semiMajorAxisKm` formatted with thin spaces, label "Distance from Sun" for planets and the dwarf planet (Pluto) / "Distance from <parent name>" for moons and satellites
    - **Moons** — for planets and the dwarf planet with moons: comma-separated names (from `model.childrenOf(id)` filtered to `type === "moon"`; Pluto lists Charon, S28)
    - **Your local time** — Earth only: live clock in the visitor's own time zone, ticking every second (`toLocaleTimeString` + `Intl.DateTimeFormat().resolvedOptions().timeZone`), formatted `14:32:07 (Europe/Paris)`. Purely client-side; no astronomical meaning.

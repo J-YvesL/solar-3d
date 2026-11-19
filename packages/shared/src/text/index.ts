@@ -5,6 +5,12 @@ export { SUPPORTED_LOCALES, DEFAULT_LOCALE, resolveLocale } from "./locale";
 export type { UiKey } from "./strings";
 export { t } from "./strings";
 export { isPlanetLike } from "./bodyKind";
-export { formatInteger, humanizeOrbitalPeriod, humanizeRotation, typeLabel } from "./format";
+export {
+  formatInteger,
+  formatRadius,
+  humanizeOrbitalPeriod,
+  humanizeRotation,
+  typeLabel,
+} from "./format";
 export type { Fact, FactKey, PanelContent, PanelContext } from "./panelContent";
 export { buildPanelContent } from "./panelContent";

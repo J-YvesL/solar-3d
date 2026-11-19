@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { BodyDto } from "../bodies";
 import { buildPanelContent } from "./panelContent";
-import { formatInteger, humanizeOrbitalPeriod, humanizeRotation, typeLabel } from "./format";
+import {
+  formatInteger,
+  formatRadius,
+  humanizeOrbitalPeriod,
+  humanizeRotation,
+  typeLabel,
+} from "./format";
 
 const NNBSP = "\u202F";
 
@@ -36,15 +42,36 @@ describe("formatters", () => {
     expect(formatInteger(6371).charCodeAt(1)).toBe(0x202f); // U+202F, not a plain space
   });
 
-  it("humanizes orbital periods: hours < 2 d, days < 730 d, else years", () => {
-    expect(humanizeOrbitalPeriod(0.0645, "en")).toBe("2 hours");
+  it("formats radii: whole meters below 1 km, else whole km", () => {
+    expect(formatRadius(0.055, "en")).toBe("55 m"); // ISS
+    expect(formatRadius(0.9994, "fr")).toBe(`999 m`);
+    expect(formatRadius(1, "de")).toBe("1 km");
+    expect(formatRadius(6.2, "it")).toBe("6 km"); // Deimos, unchanged
+    expect(formatRadius(6371, "es")).toBe(`6${NNBSP}371 km`);
+  });
+
+  it("humanizes orbital periods: minutes < 2 h, hours < 2 d, days < 730 d, else years", () => {
+    expect(humanizeOrbitalPeriod(0.0645503, "en")).toBe("93 min"); // ISS, from its TLE
+    expect(humanizeOrbitalPeriod(1.99 / 24, "fr")).toBe("119 min");
+    expect(humanizeOrbitalPeriod(2 / 24, "fr")).toBe("2 heures");
+    expect(humanizeOrbitalPeriod(0.3189, "es")).toBe("8 horas"); // Phobos, unchanged
     expect(humanizeOrbitalPeriod(15.9454, "de")).toBe("16 Tage");
     expect(humanizeOrbitalPeriod(10759.22, "fr")).toBe("29.5 ans");
   });
 
-  it("humanizes rotation: hours < 48 h, else days with 1 decimal", () => {
+  it("humanizes rotation: minutes < 2 h, hours < 48 h, else days with 1 decimal", () => {
+    expect(humanizeRotation(1.5492, "de")).toBe("93 min"); // ISS
+    expect(humanizeRotation(1.99, "it")).toBe("119 min");
+    expect(humanizeRotation(2, "it")).toBe("2 ore");
     expect(humanizeRotation(10.656, "fr")).toBe("11 heures");
     expect(humanizeRotation(382.6896, "de")).toBe("15.9 Tage");
+  });
+
+  it("uses the same unit symbols in every locale", () => {
+    for (const locale of ["en", "fr", "es", "it", "de"] as const) {
+      expect(formatRadius(0.055, locale)).toBe("55 m");
+      expect(humanizeRotation(1.5492, locale)).toBe("93 min");
+    }
   });
 
   it("labels body types", () => {
@@ -96,6 +123,27 @@ describe("buildPanelContent", () => {
     const iss = body({ id: "iss", type: "satellite", parentId: "earth" });
     const c = buildPanelContent(iss, { parentName: null, moonNames: [] }, "en");
     expect(c.facts.find((f) => f.key === "distance")?.label).toBe("Distance from earth");
+  });
+
+  it("iss: small radius in meters, periods in minutes", () => {
+    const iss = body({
+      id: "iss",
+      name: "ISS",
+      type: "satellite",
+      parentId: "earth",
+      radiusKm: 0.055,
+      rotationPeriodHours: 1.5492076620983664,
+      orbitalPeriodDays: 0.0645503192540986,
+      semiMajorAxisKm: 6796,
+    });
+    const c = buildPanelContent(iss, { parentName: "Terre", moonNames: [] }, "fr");
+    expect(c.typeLabel).toBe("satellite");
+    expect(c.facts.filter((f) => f.key !== "composition")).toEqual([
+      { key: "radius", label: "Rayon", value: "55 m" },
+      { key: "orbitalPeriod", label: "Période orbitale", value: "93 min" },
+      { key: "dayLength", label: "Durée du jour (rotation)", value: "93 min" },
+      { key: "distance", label: "Distance à Terre", value: `6${NNBSP}796 km` },
+    ]);
   });
 
   it("sun: no orbital period, no distance row", () => {

@@ -1,7 +1,13 @@
 import type { BodyDto } from "../bodies";
 import type { Locale } from "./locale";
 import { t } from "./strings";
-import { formatInteger, humanizeOrbitalPeriod, humanizeRotation, typeLabel } from "./format";
+import {
+  formatInteger,
+  formatRadius,
+  humanizeOrbitalPeriod,
+  humanizeRotation,
+  typeLabel,
+} from "./format";
 
 export type FactKey =
   | "composition"
@@ -49,7 +55,7 @@ export function buildPanelContent(
 ): PanelContent {
   const facts: Fact[] = [
     { key: "composition", label: t(locale, "composition"), value: body.info.composition },
-    { key: "radius", label: t(locale, "radius"), value: `${formatInteger(body.radiusKm)} km` },
+    { key: "radius", label: t(locale, "radius"), value: formatRadius(body.radiusKm, locale) },
   ];
   if (body.orbitalPeriodDays !== null) {
     facts.push({
