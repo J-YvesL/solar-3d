@@ -1,0 +1,134 @@
+import { z } from "zod";
+import type { McpServer } from "@modelcontextprotocol/server";
+import type { BodyDto } from "@solar/shared";
+import {
+  DEFAULT_LOCALE,
+  SUPPORTED_LOCALES,
+  buildPanelContent,
+  panelContextFor,
+  type Locale,
+  type PanelContent,
+} from "@solar/shared/text";
+import { BODIES } from "../../data/bodies";
+import { localizeBodies } from "../../data/localize";
+import { computeBodyStates } from "../../ephemeris/state";
+import type { TleSource } from "../../ephemeris/tle";
+
+export const SHOW_BODY = "show_body";
+
+/** Body ids straight from the data table, so the enum follows the bodies the API serves. */
+const BODY_IDS = BODIES.map((b) => b.id) as [string, ...string[]];
+const LOCALES = SUPPORTED_LOCALES as unknown as [Locale, ...Locale[]];
+
+export const showBodyInput = z.object({
+  bodyId: z
+    .enum(BODY_IDS)
+    .describe(
+      "Body id, lowercase English: sun, the planets (mercury … neptune), pluto, their moons " +
+        "(e.g. moon, titan, europa, charon) or iss. Map the user's wording to this id " +
+        "(« Saturne » → saturn, « la Lune » → moon).",
+    ),
+  lang: z
+    .enum(LOCALES)
+    .default(DEFAULT_LOCALE)
+    .describe("Language of the texts: the language of the conversation if supported, else en."),
+  date: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("ISO 8601 instant for the orbital state (e.g. 2026-11-19T21:00:00Z). Omit for now."),
+});
+
+const fact = z.object({ key: z.string(), label: z.string(), value: z.string() });
+const namedBody = z.object({ id: z.string(), name: z.string() });
+
+export const showBodyOutput = z.object({
+  epochIso: z.string().describe("Instant of the orbital state (UTC)."),
+  lang: z.enum(LOCALES),
+  body: z
+    .looseObject({ id: z.string(), name: z.string(), type: z.string(), parentId: z.string().nullable() })
+    .describe("The body as served by /api/bodies (BodyDto), texts in `lang`."),
+  parent: namedBody.nullable(),
+  moons: z.array(namedBody).describe("Moons of the body, nearest first (type moon only)."),
+  panel: z
+    .object({
+      name: z.string(),
+      typeLabel: z.string(),
+      color: z.string(),
+      description: z.string(),
+      facts: z.array(fact),
+      funFact: z.string(),
+      showLocalTime: z.boolean(),
+    })
+    .describe("The info-card content, identical to the solar-3d site's panel."),
+});
+
+export type ShowBodyOutput = z.infer<typeof showBodyOutput>;
+
+/** The tool result for one body among all localized bodies — pure, for tests. */
+export function showBody(
+  bodies: readonly BodyDto[],
+  bodyId: string,
+  lang: Locale,
+  date: Date,
+): ShowBodyOutput {
+  const body = bodies.find((b) => b.id === bodyId);
+  if (body === undefined) throw new Error(`Unknown body: ${bodyId}`);
+  const context = panelContextFor(body, bodies);
+  const parent = bodies.find((b) => b.id === body.parentId);
+  const moons = bodies
+    .filter((b) => b.parentId === body.id && b.type === "moon")
+    .sort((a, b) => (a.semiMajorAxisKm ?? 0) - (b.semiMajorAxisKm ?? 0));
+  return {
+    epochIso: date.toISOString(),
+    lang,
+    body: { ...body },
+    parent: parent ? { id: parent.id, name: parent.name } : null,
+    moons: context.moonNames.length > 0 ? moons.map((m) => ({ id: m.id, name: m.name })) : [],
+    panel: buildPanelContent(body, context, lang),
+  };
+}
+
+/** The info card as plain text: the same name, type, description, facts and fun fact as the site. */
+export function panelText(
+  panel: Pick<PanelContent, "name" | "typeLabel" | "description" | "funFact"> & {
+    facts: readonly { label: string; value: string }[];
+  },
+): string {
+  return [
+    `${panel.name} — ${panel.typeLabel}`,
+    panel.description,
+    ...panel.facts.map((f) => `${f.label}: ${f.value}`),
+    panel.funFact,
+  ].join("\n");
+}
+
+/** Registers `show_body` on a server; `tleSource` says where the ISS TLE may come from. */
+export function registerShowBody(
+  server: McpServer,
+  tleSource: TleSource,
+  onCall: (tool: string, ms: number) => void,
+): void {
+  server.registerTool(
+    SHOW_BODY,
+    {
+      title: "Show a solar system body",
+      description:
+        "Shows the info card of a body of the solar system — the Sun, a planet, Pluto, one of " +
+        "their main moons, or the ISS — as on the solar-3d site: description, composition, " +
+        "radius, orbital period, day length, distance, moons and a fun fact, in the requested " +
+        "language. Use it whenever the user asks about one of these bodies, then answer from " +
+        "the card. The values are those of the site.",
+      inputSchema: showBodyInput,
+      outputSchema: showBodyOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
+    },
+    async ({ bodyId, lang, date }) => {
+      const start = Date.now();
+      const at = date === undefined ? new Date() : new Date(date);
+      const bodies = localizeBodies(await computeBodyStates(at, tleSource), lang);
+      const out = showBody(bodies, bodyId, lang, at);
+      onCall(SHOW_BODY, Date.now() - start);
+      return { content: [{ type: "text", text: panelText(out.panel) }], structuredContent: out };
+    },
+  );
+}

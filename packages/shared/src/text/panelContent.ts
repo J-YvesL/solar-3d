@@ -1,6 +1,7 @@
 import type { BodyDto } from "../bodies";
 import type { Locale } from "./locale";
 import { t } from "./strings";
+import { isPlanetLike } from "./bodyKind";
 import {
   formatInteger,
   formatRadius,
@@ -41,6 +42,22 @@ export interface PanelContext {
   parentName: string | null;
   /** Localized names of the body's moons (type "moon" only), nearest first. Empty if none. */
   moonNames: readonly string[];
+}
+
+/**
+ * The panel context of a body among all bodies: localized parent name, and for planets and
+ * dwarf planets the names of their moons (type "moon" only — the ISS is not listed), nearest first.
+ */
+export function panelContextFor(body: BodyDto, bodies: readonly BodyDto[]): PanelContext {
+  const parentName =
+    body.parentId !== null ? (bodies.find((b) => b.id === body.parentId)?.name ?? null) : null;
+  const moonNames = isPlanetLike(body.type)
+    ? bodies
+        .filter((b) => b.parentId === body.id && b.type === "moon")
+        .sort((a, b) => (a.semiMajorAxisKm ?? 0) - (b.semiMajorAxisKm ?? 0))
+        .map((b) => b.name)
+    : [];
+  return { parentName, moonNames };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveLocale, SUPPORTED_LOCALES } from "./locale";
+import { isLocale, resolveLocale, SUPPORTED_LOCALES } from "./locale";
 
 describe("resolveLocale", () => {
   it('"fr-FR" → "fr"', () => expect(resolveLocale("fr-FR")).toBe("fr"));
@@ -13,5 +13,12 @@ describe("resolveLocale", () => {
     for (const loc of SUPPORTED_LOCALES) {
       expect(resolveLocale(loc)).toBe(loc);
     }
+  });
+});
+
+describe("isLocale", () => {
+  it("accepts exactly the supported codes", () => {
+    for (const code of SUPPORTED_LOCALES) expect(isLocale(code)).toBe(true);
+    for (const code of ["pt", "fr-FR", "FR", ""]) expect(isLocale(code)).toBe(false);
   });
 });

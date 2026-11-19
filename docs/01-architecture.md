@@ -163,8 +163,8 @@ Principle: the site and the MCP side (tool text and widget) show the same texts 
 
 | | Where | Risk | Planned handling |
 |---|---|---|---|
-| D1 | Localization of names and texts | Today inline in `routes/bodies.ts`; `show_body` needs the same | Move it to a module used by the route and the tool |
-| D2 | Texts of the info panel (UI strings, formatted facts) | The site panel, the widget panel and the `show_body` text fallback would each produce them | Done: `@solar/shared/text` (`t()`, formatters, `buildPanelContent()`), used by the site panel today and by the MCP side once built |
+| D1 | Localization of names and texts | `/api/bodies` and `show_body` both need it | Done: `localizeBodies()` in `packages/backend/src/data/localize.ts`, used by the route and the tool |
+| D2 | Texts of the info panel (UI strings, formatted facts) | The site panel, the widget panel and the `show_body` text fallback would each produce them | Done: `@solar/shared/text` (`t()`, formatters, `buildPanelContent()`), used by the site panel and by the `show_body` text fallback (with `panelContextFor()` for the parent and moon names); the widget will use the same |
 | D3 | 3D rendering | `SceneManager` (whole system) and the widget's single-body view | Done for the building blocks: `@solar/shared/three` (body mesh, rings, clouds, night lights, starfield, ISS model, loaders); `SceneManager`, the camera, picking, hitboxes and orbit lines stay site-specific in the frontend |
 | D4 | Info panel component | The site and the widget both show the panel | Done: `InfoPanel` + `infoPanel.css` in `@solar/shared/react`; the site only adds placement and card sizing |
 | D5 | ISS position | The frontend extrapolates the ISS orbit from `/api/bodies`; `where_is_iss` computes the ground point on the server | Different outputs (scene angle vs latitude/longitude); share the TLE propagation instead of duplicating it |

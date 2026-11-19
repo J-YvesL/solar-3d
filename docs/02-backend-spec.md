@@ -13,6 +13,7 @@ packages/backend/src/
 ├── logger.ts            # createLogger(component) (doc 07)
 ├── routes/
 │   └── bodies.ts        # GET /api/bodies handler
+├── mcp/                 # MCP server on /mcp (SDK v2): server.ts, handler.ts, tools/whereIsIss.ts, tools/showBody.ts
 ├── ephemeris/
 │   ├── julian.ts        # date → Julian Date / centuries since J2000
 │   ├── kepler.ts        # solveKepler(), trueAnomaly(), planetOrbitalAngle()
@@ -26,6 +27,7 @@ packages/backend/src/
     ├── bodies.ts              # Tables 2+2b+3+7 of doc 03 (32 records)
     ├── bodyInfo.ts            # Table 4 of doc 03 (canonical English)
     ├── issTle.ts              # S23 — committed TLE snapshot (offline fallback, step E)
+    ├── localize.ts            # localizeBodies(bodies, locale) — used by /api/bodies and the MCP tool show_body
     └── localized/             # S19 — one file per non-English language (doc 09)
         ├── fr.ts              # localizedBodies: Record<id, { name; info }> (32 ids)
         ├── es.ts
@@ -43,8 +45,8 @@ Routes today: `GET /api/health` → `{ "status": "ok" }`, and `GET /api/bodies` 
 
 - `date` optional. Default: server time at the moment of the request.
 - Invalid `date` (NaN after `new Date(date).getTime()`) → `400 { "error": "Invalid date" }`.
-- `lang` optional (S19). Allowed values: `en`, `fr`, `es`, `it`, `de` (doc 09). Default: `en`. Any other value → `400 { "error": "Invalid lang" }`.
-- `lang` localizes **only** `name` and the three `info` fields of each body (`en` = the canonical data files; other languages = `data/localized/<lang>.ts`, doc 09). The DTO shape and all numeric/angular fields are identical across languages.
+- `lang` optional (S19). Allowed values: `en`, `fr`, `es`, `it`, `de` (doc 09), checked with `isLocale()` from `@solar/shared/text` (exact codes, no region suffix). Default: `en`. Any other value → `400 { "error": "Invalid lang" }`.
+- `lang` localizes **only** `name` and the three `info` fields of each body (`en` = the canonical data files; other languages = `data/localized/<lang>.ts`, doc 09), applied by `localizeBodies()` (`data/localize.ts`), the same function the MCP tool `show_body` uses. The DTO shape and all numeric/angular fields are identical across languages.
 - Success → `200`, `Content-Type: application/json`:
 
 ```jsonc

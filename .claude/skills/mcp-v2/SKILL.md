@@ -74,6 +74,9 @@ server.registerTool("where_is_iss", {
 ```
 
 - Une entrée invalide donne un **résultat d'outil** `isError: true` (« Input validation error… »), pas une erreur JSON-RPC.
+- Enum construite depuis les données (`show_body`) : `z.enum(BODIES.map((b) => b.id) as [string, ...string[]])`. Pour les locales : `SUPPORTED_LOCALES as unknown as [Locale, ...Locale[]]`, avec `.default(DEFAULT_LOCALE)`.
+- Pour un objet du `outputSchema` qui doit laisser passer des champs non listés (un DTO complet, par exemple), utiliser `z.looseObject({...})` (zod 4).
+- Textes vus par l'utilisateur : ne jamais les reformater dans le tool. Ils viennent de `@solar/shared/text` (`buildPanelContent`, `panelContextFor`, `isLocale`), importé par le backend sans `three` ni `react`. La localisation des données passe par `data/localize.ts` (`localizeBodies`), comme dans `/api/bodies`.
 - Le callback reçoit `(args, ctx: ServerContext)`. `ctx.mcpReq.envelope` contient l'envelope 2026, et `ctx.http?.req` la requête.
 - Version de protocole pour les logs : `ctx.era` dans la fabrique, plus l'en-tête `mcp-protocol-version` de `ctx.requestInfo`.
 - Dépréciés en 2026-07-28 : logging MCP (`ctx.mcpReq.log`), sampling, elicitation poussée par le serveur. Pour demander une saisie, utiliser `inputRequired(...)` (MRTR).
@@ -102,6 +105,8 @@ server.registerTool("where_is_iss", {
 
 ## Pièges rencontrés
 
-- `pkill -f "src/dev.ts"` tue aussi le shell qui lance la commande, car sa propre ligne de commande correspond au motif. Arrêter le serveur de dev par PID.
+- `pkill -f "src/dev.ts"` tue aussi le shell qui lance la commande, car sa propre ligne de commande correspond au motif. Arrêter le serveur de dev par PID. Lancé via `npx tsx`, il laisse deux processus `node` enfants : les tuer aussi (`pgrep -af src/dev.ts` puis `kill <pids>`).
+- Dans `claude -p`, les tools MCP sont différés : l'agent appelle d'abord `ToolSearch` puis le tool. C'est normal, il suffit de mettre le tool dans `--allowedTools`.
+- Mesurer le bundle « avant » : un `git worktree` sur HEAD, avec des liens symboliques vers les `node_modules`, et un `packages/frontend/dist` vide (sinon wrangler refuse : `assets.directory` absent).
 - `workerd` ne tourne pas sur le Pi : `pnpm dev:worker` n'y est pas testable, d'où le recours à `wrangler deploy --dry-run` pour le bundle.
 - L'import du `package.json` (pour la version) demande `resolveJsonModule` dans le tsconfig du backend.

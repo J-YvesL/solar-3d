@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BodyDto } from "../bodies";
-import { buildPanelContent } from "./panelContent";
+import { buildPanelContent, panelContextFor } from "./panelContent";
 import {
   formatInteger,
   formatRadius,
@@ -163,5 +163,27 @@ describe("buildPanelContent", () => {
     expect(
       buildPanelContent(earth, { parentName: null, moonNames: ["Moon"] }, "en").showLocalTime,
     ).toBe(true);
+  });
+});
+
+describe("panelContextFor", () => {
+  const sun = body({ id: "sun", name: "Soleil", type: "star", parentId: null, semiMajorAxisKm: null });
+  const earth = body({ id: "earth", name: "Terre", parentId: "sun" });
+  const moon = body({ id: "moon", name: "Lune", type: "moon", parentId: "earth", semiMajorAxisKm: 384_400 });
+  const iss = body({ id: "iss", name: "ISS", type: "satellite", parentId: "earth", semiMajorAxisKm: 6_797 });
+  const saturn = body({ id: "saturn", name: "Saturne", parentId: "sun" });
+  const titan = body({ id: "titan", name: "Titan", type: "moon", parentId: "saturn", semiMajorAxisKm: 1_221_870 });
+  const mimas = body({ id: "mimas", name: "Mimas", type: "moon", parentId: "saturn", semiMajorAxisKm: 185_539 });
+  const all = [sun, earth, moon, iss, saturn, titan, mimas];
+
+  it("lists a planet's moons nearest first, without satellites", () => {
+    expect(panelContextFor(saturn, all)).toEqual({ parentName: "Soleil", moonNames: ["Mimas", "Titan"] });
+    expect(panelContextFor(earth, all).moonNames).toEqual(["Lune"]);
+  });
+
+  it("gives a moon or the ISS its parent's localized name and no moons", () => {
+    expect(panelContextFor(titan, all)).toEqual({ parentName: "Saturne", moonNames: [] });
+    expect(panelContextFor(iss, all)).toEqual({ parentName: "Terre", moonNames: [] });
+    expect(panelContextFor(sun, all)).toEqual({ parentName: null, moonNames: [] });
   });
 });

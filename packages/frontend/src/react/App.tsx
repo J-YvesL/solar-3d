@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Group, Texture } from "three";
 import { fetchBodies, mapBodies } from "../api/client";
-import { resolveLocale, t, isPlanetLike, type Locale } from "@solar/shared/text";
+import { resolveLocale, t, panelContextFor, type Locale } from "@solar/shared/text";
 import { SolarSystemModel } from "../domain/solarSystemModel";
 import { preloadTextures, preloadModels } from "@solar/shared/three";
 import { InfoPanel } from "@solar/shared/react";
@@ -103,21 +103,8 @@ export function App() {
       {selectedBody !== undefined && (
         <InfoPanel
           body={selectedBody}
-          parentName={
-            selectedBody.parentId !== null
-              ? (state.model.byId(selectedBody.parentId)?.name ?? null)
-              : null
-          }
-          // Only type === "moon" children shown in the Moons row — satellites are excluded (S23).
-          // Planets and Pluto (dwarf planet, S28) can own moons; Pluto lists Charon.
-          moonNames={
-            isPlanetLike(selectedBody.type)
-              ? state.model
-                  .childrenOf(selectedBody.id)
-                  .filter((b) => b.type === "moon")
-                  .map((b) => b.name)
-              : []
-          }
+          // Parent name and moon names (type "moon" only, nearest first): same rule as the MCP tool.
+          {...panelContextFor(selectedBody, state.model.bodies)}
           locale={locale}
         />
       )}

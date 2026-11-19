@@ -3,6 +3,7 @@ import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/valida
 import pkg from "../../package.json";
 import { isTleOffline, type Bindings } from "../env";
 import { createLogger } from "../logger";
+import { registerShowBody } from "./tools/showBody";
 import { registerWhereIsIss } from "./tools/whereIsIss";
 
 const logger = createLogger("mcp");
@@ -11,8 +12,10 @@ const logger = createLogger("mcp");
 const STABLE = { ttlMs: 3_600_000, cacheScope: "public" } as const;
 
 const INSTRUCTIONS =
-  "solar-3d computes real positions in the solar system. Use where_is_iss to find where the " +
-  "International Space Station is above Earth, then name the country, region or ocean it is over.";
+  "solar-3d computes real positions in the solar system. Use show_body to describe the Sun, a " +
+  "planet, Pluto, one of their moons or the ISS (the same info card as the solar-3d site). Use " +
+  "where_is_iss to find where the International Space Station is above Earth, then name the " +
+  "country, region or ocean it is over.";
 
 /**
  * Builds one MCP server instance. `createMcpHandler` calls this per HTTP request
@@ -33,6 +36,8 @@ export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestC
   const onCall = (tool: string, ms: number): void =>
     logger.info(`tool ${tool} (${ms}ms) era=${ctx.era} protocol=${protocol}`);
 
-  registerWhereIsIss(server, { offline: isTleOffline(env), store: env?.TLE_CACHE }, onCall);
+  const tleSource = { offline: isTleOffline(env), store: env?.TLE_CACHE };
+  registerShowBody(server, tleSource, onCall);
+  registerWhereIsIss(server, tleSource, onCall);
   return server;
 }

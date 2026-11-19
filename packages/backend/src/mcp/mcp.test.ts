@@ -4,6 +4,7 @@ import { resetTleCache } from "../ephemeris/tle";
 import { parseTle } from "../ephemeris/tle";
 import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "../data/issTle";
 import { whereIsIss, whereIsIssOutput, whereIsIssText } from "./tools/whereIsIss";
+import { showBodyOutput } from "./tools/showBody";
 
 // Integration tests of /mcp through the Hono app (no port, no network; no bindings → TLE offline).
 // Hand-built requests carry no Host header, so each sets one as a real HTTP client would.
@@ -111,6 +112,36 @@ describe("/mcp — protocol 2026-07-28", () => {
     expect(content[0]?.text).toMatch(/^ISS position at 2026-06-12T20:00:00\.000Z/);
   });
 
+  it("tools/list exposes show_body, read-only, with an output schema", async () => {
+    const { result } = await modern("tools/list");
+    const tool = (result as unknown as ToolList).tools.find((t) => t.name === "show_body");
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+    expect(tool?.outputSchema).toBeDefined();
+  });
+
+  it("tools/call show_body returns the localized card as structured content and text", async () => {
+    const { result } = await modern("tools/call", {
+      name: "show_body",
+      arguments: { bodyId: "saturn", lang: "fr", date: "2026-06-12T20:00:00Z" },
+    });
+    expect(result?.["isError"]).toBeUndefined();
+    const out = showBodyOutput.parse(result?.["structuredContent"]);
+    expect(out.panel.name).toBe("Saturne");
+    expect(out.lang).toBe("fr");
+    const content = result?.["content"] as { type: string; text: string }[];
+    expect(content[0]?.text).toMatch(/^Saturne — planète\n/);
+    expect(content[0]?.text).toContain("Lunes: Mimas, Encelade");
+  });
+
+  it("an unknown body id is a tool error, not a protocol error", async () => {
+    const { result, error } = await modern("tools/call", {
+      name: "show_body",
+      arguments: { bodyId: "vulcan" },
+    });
+    expect(error).toBeUndefined();
+    expect(result?.["isError"]).toBe(true);
+  });
+
   it("an invalid date is a tool error, not a protocol error", async () => {
     const { result, error } = await modern("tools/call", {
       name: "where_is_iss",
@@ -136,6 +167,8 @@ describe("/mcp — 2025-era fallback (stateless)", () => {
     expect((list.result as unknown as ToolList).tools.map((t) => t.name)).toContain("where_is_iss");
     const call = await legacy("tools/call", { name: "where_is_iss", arguments: {} });
     expect(() => whereIsIssOutput.parse(call.result?.["structuredContent"])).not.toThrow();
+    const body = await legacy("tools/call", { name: "show_body", arguments: { bodyId: "titan" } });
+    expect(showBodyOutput.parse(body.result?.["structuredContent"]).parent?.id).toBe("saturn");
   });
 });
 
