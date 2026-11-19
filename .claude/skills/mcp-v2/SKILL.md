@@ -1,0 +1,107 @@
+---
+name: mcp-v2
+description: Patterns validés dans solar-3d pour le serveur MCP avec le SDK TypeScript v2 (@modelcontextprotocol/server 2.x, spec 2026-07-28 + repli 2025-11-25, Hono sur Cloudflare Workers). À charger avant d'écrire ou de modifier du code sous packages/backend/src/mcp/, d'ajouter un tool ou une ressource MCP, ou de tester /mcp. Remplace les exemples SDK v1 (@modelcontextprotocol/sdk) du plugin mcp-server-dev.
+---
+
+# MCP SDK v2 dans solar-3d
+
+Validé le 2026-11-19 avec `@modelcontextprotocol/server` **2.4.0** et zod **4.6**, sur le code de `packages/backend/src/mcp/`. Ces fichiers servent de référence vivante : lis-les avant de copier ce qui suit.
+
+## Règle n° 1 : pas de SDK v1
+
+- Le paquet à utiliser est `@modelcontextprotocol/server` (v2), avec ses dépendances `@modelcontextprotocol/core` et zod 4.
+- **Jamais** `@modelcontextprotocol/sdk`, ni ses imports `.../server/mcp.js` ou `StreamableHTTPServerTransport`. C'est la v1 : elle plafonne à la spec 2025-11-25 et `ext-apps` 2.x ne la supporte plus.
+- Les exemples du plugin `mcp-server-dev` sont en v1. N'en garde que les idées (conception des tools, CSP, sandbox, taille des réponses).
+- En cas de doute sur l'API, la référence est dans `node_modules/@modelcontextprotocol/server/dist/*.d.mts` (types documentés). Les fichiers utiles :
+  - `index.d.mts` ;
+  - `createMcpHandler-*.d.mts` ;
+  - `mcp-*.d.mts`, qui contient `McpServer`, `ServerOptions` et `ServerContext`.
+
+## Imports exacts
+
+```ts
+import {
+  McpServer, createMcpHandler, type McpRequestContext, type McpHttpHandler,
+  hostHeaderValidationResponse, originValidationResponse,
+  localhostAllowedHostnames, localhostAllowedOrigins,
+} from "@modelcontextprotocol/server";
+import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/validators/cf-worker";
+import { z } from "zod"; // zod 4
+```
+
+## Serveur : une fabrique, appelée à chaque requête
+
+- `createMcpHandler(factory, options)` crée **une instance de serveur par requête HTTP**, en mode sans état.
+  - Il sert la spec 2026-07-28, mode « modern » : pas d'`initialize`, mais un envelope `_meta` sur chaque requête.
+  - Il sert aussi le repli 2025, mode « legacy » (`legacy: 'stateless'`, le défaut).
+  - Une seule fabrique sert les deux versions.
+- La fabrique reçoit `ctx: McpRequestContext`, avec `ctx.era` (`'modern' | 'legacy'`) et `ctx.requestInfo` (la `Request`).
+- `new McpServer({ name, title, version }, options)`. Options utilisées dans le projet :
+  - `instructions` : le texte d'accueil pour le modèle.
+  - `jsonSchemaValidator: new CfWorkerJsonSchemaValidator()` : fonctionne à la fois sur Workers et sur Node. Avec ajv par défaut, Node fonctionne, mais Workers interdit `new Function`.
+  - `cacheHints: { "tools/list": {ttlMs, cacheScope}, "server/discover": … }` : remplit `ttlMs`/`cacheScope`, exigés en 2026-07-28. Sans eux, le SDK met `ttlMs: 0` et `private`.
+- `createMcpHandler` ne connaît pas l'`env` du Worker : on garde un handler par objet `env` (`WeakMap`), et la fabrique capture `env`. Voir `handler.ts`.
+- Options du handler : `maxRequestBodySize` (64 Kio ici, réponse 413 au-delà) et `onerror` (journalisation seulement).
+
+## Montage Hono / Workers
+
+```ts
+app.all("/mcp", (c) => serveMcp(c.req.raw, c.env));
+// serveMcp : Host puis Origin, puis handler.fetch(request)
+const rejected =
+  hostHeaderValidationResponse(request, [...localhostAllowedHostnames(), "solar.jynfra.com"]) ??
+  originValidationResponse(request, [...localhostAllowedOrigins(), "solar.jynfra.com"]);
+return rejected ?? handlerFor(env).fetch(request);
+```
+
+- Le handler n'applique **aucune** validation : Host et Origin sont à vérifier avant lui.
+- Une requête **sans** Origin passe : c'est le cas de tous les clients MCP hors navigateur. Une requête sans Host est refusée (403).
+- `wrangler.jsonc` : `/mcp` doit figurer dans `assets.run_worker_first`, sinon le repli SPA renvoie `index.html`.
+- En dev Node (`pnpm dev`), la route est servie telle quelle sur `http://localhost:3001/mcp`.
+
+## Enregistrer un tool
+
+```ts
+server.registerTool("where_is_iss", {
+  title, description,                          // la description guide le modèle
+  inputSchema: z.object({ date: z.iso.datetime({ offset: true }).optional() }),
+  outputSchema: z.object({ ... }),             // z.object(...) ; la forme « raw shape » est dépréciée
+  annotations: { readOnlyHint: true, openWorldHint: false },
+}, async ({ date }) => ({
+  content: [{ type: "text", text }],           // repli lisible
+  structuredContent: out,                      // doit respecter outputSchema
+}));
+```
+
+- Une entrée invalide donne un **résultat d'outil** `isError: true` (« Input validation error… »), pas une erreur JSON-RPC.
+- Le callback reçoit `(args, ctx: ServerContext)`. `ctx.mcpReq.envelope` contient l'envelope 2026, et `ctx.http?.req` la requête.
+- Version de protocole pour les logs : `ctx.era` dans la fabrique, plus l'en-tête `mcp-protocol-version` de `ctx.requestInfo`.
+- Dépréciés en 2026-07-28 : logging MCP (`ctx.mcpReq.log`), sampling, elicitation poussée par le serveur. Pour demander une saisie, utiliser `inputRequired(...)` (MRTR).
+
+## Format des requêtes (curl et tests)
+
+- **2026-07-28**, en POST avec les en-têtes :
+  - `content-type: application/json` ;
+  - `accept: application/json, text/event-stream` ;
+  - `mcp-protocol-version: 2026-07-28` ;
+  - **`mcp-method: <méthode>`** (obligatoire, sinon erreur -32020 « headers and body disagree ») ;
+  - **`mcp-name: <tool>`** pour `tools/call`.
+
+  Le corps porte l'envelope `params._meta` : `{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{...}}`.
+
+  La réponse est un JSON simple, avec `resultType: "complete"`. `server/discover` renvoie `supportedVersions`, `capabilities`, `instructions`, ainsi que `_meta["io.modelcontextprotocol/serverInfo"]`.
+- **2025-11-25** : JSON-RPC classique (`initialize`, `tools/list`, `tools/call`) avec `mcp-protocol-version: 2025-11-25`, sans session. La réponse arrive en **SSE** (`event: message` / `data: {...}`).
+- Tests vitest (`src/mcp/mcp.test.ts`) : passer par `app.request("/mcp", …)` sans réseau, en mettant un en-tête **`host`** (une `Request` construite à la main n'en a pas, d'où un 403). Le helper `rpcBody` lit indifféremment JSON ou SSE.
+
+## Vérifications locales qui marchent sur le Pi
+
+- `curl` avec les en-têtes ci-dessus.
+- `npx -y @modelcontextprotocol/inspector@latest --cli http://localhost:3001/mcp --transport http --method tools/list` (ou `--method tools/call --tool-name where_is_iss`). L'Inspector 2.16 parle encore 2025-11-25.
+- Agent : `claude -p "..." --mcp-config <json {"mcpServers":{"solar":{"type":"http","url":"http://localhost:3001/mcp"}}}> --strict-mcp-config --allowedTools "mcp__solar__where_is_iss" --output-format stream-json --verbose`. Claude Code parle 2025-11-25, et le modèle reçoit le `structuredContent`.
+- Bundle Worker : `npx wrangler deploy --dry-run --outdir <scratch>`. Vérifier qu'il ne contient ni ajv ni `new Function` (environ 260 Ko compressé).
+
+## Pièges rencontrés
+
+- `pkill -f "src/dev.ts"` tue aussi le shell qui lance la commande, car sa propre ligne de commande correspond au motif. Arrêter le serveur de dev par PID.
+- `workerd` ne tourne pas sur le Pi : `pnpm dev:worker` n'y est pas testable, d'où le recours à `wrangler deploy --dry-run` pour le bundle.
+- L'import du `package.json` (pour la version) demande `resolveJsonModule` dans le tsconfig du backend.
