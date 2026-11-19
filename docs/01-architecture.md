@@ -139,6 +139,24 @@ The backend gives a snapshot; all motion is computed client-side in the domain l
 
 **ISS.** The ISS's elements come from a live TLE: at most once per 24 h the backend fetches it (CelesTrak, then wheretheiss.at as fallback), with an in-memory + KV cache and a committed snapshot as offline fallback (doc 02 step E). This is the system's only external request; the frontend calls only `/api`, once per page load. The ISS snapshot is extrapolated client-side like any moon; a page refresh re-anchors it.
 
+## Access paths: web and agent (MCP)
+
+Two kinds of clients reach the same Worker. The web path exists today; the agent path (an MCP server on `/mcp` with an MCP Apps widget) is planned and drawn dashed.
+
+![Who calls what: web access and agent access over MCP](diagrams/access-flows.svg)
+
+The MCP tools call the backend functions directly (`computeBodyStates`, `getIssTle`); they do not go through `/api/bodies`. Both paths share the Worker, the static assets and the TLE cache, so there is a single external call (flow 7).
+
+Principle: the site and the MCP side (tool text and widget) show the same texts and the same visual components, produced by one code base in `@solar/shared`. Potential duplicates, marked D1–D5 on the diagram:
+
+| | Where | Risk | Planned handling |
+|---|---|---|---|
+| D1 | Localization of names and texts | Today inline in `routes/bodies.ts`; `show_body` needs the same | Move it to a module used by the route and the tool |
+| D2 | Texts of the info panel (UI strings, formatted facts) | The site panel, the widget panel and the `show_body` text fallback would each produce them | One text module in `@solar/shared` (UI strings in 5 languages, fact formatters, panel content), used by the three |
+| D3 | 3D rendering | `SceneManager` (whole system) and the widget's single-body view | The scene building blocks (body mesh, rings, clouds, night lights, starfield, ISS model, loaders) move to `@solar/shared`; only the camera and render loop are specific to each |
+| D4 | Info panel component | The site and the widget both show the panel | The panel component and its styles move to `@solar/shared`, so both render the same component |
+| D5 | ISS position | The frontend extrapolates the ISS orbit from `/api/bodies`; `where_is_iss` computes the ground point on the server | Different outputs (scene angle vs latitude/longitude); share the TLE propagation instead of duplicating it |
+
 ## Runtime configuration and state
 
 - Configuration comes from Worker bindings (`ISS_TLE_OFFLINE`, `LOG_LEVEL`, `TLE_CACHE` — `packages/backend/src/env.ts`); `dev.ts` maps the same names from `process.env`. Ports are fixed (3001 / 5173).

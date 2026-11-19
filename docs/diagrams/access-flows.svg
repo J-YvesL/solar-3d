@@ -1,0 +1,236 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 900" width="1220" height="900" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12">
+  <title>solar-3d — accès web et accès agent (MCP)</title>
+  <style>
+    .bg { fill: #ffffff; }
+    .ink { fill: #1f2328; }
+    .muted { fill: #59636e; }
+    .box { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1; }
+    .lane-web { fill: #ddf4ff; stroke: #0969da; }
+    .lane-agent { fill: #fbefff; stroke: #8250df; }
+    .lane-worker { fill: #dafbe1; stroke: #1a7f37; }
+    .lane { stroke-width: 1.5; fill-opacity: 0.55; }
+    .t-web { fill: #0969da; }
+    .t-agent { fill: #8250df; }
+    .t-worker { fill: #1a7f37; }
+    .planned { stroke-dasharray: 6 4; }
+    .flow { fill: none; stroke: #59636e; stroke-width: 1.6; }
+    .flow-web { stroke: #0969da; }
+    .flow-agent { stroke: #8250df; }
+    .flow-core { stroke: #1a7f37; }
+    .n { fill: #ffffff; stroke-width: 1.5; }
+    .n-web { stroke: #0969da; }
+    .n-agent { stroke: #8250df; }
+    .n-core { stroke: #1a7f37; }
+    .dup { fill: #bc4c00; }
+    .dup-t { fill: #ffffff; font-size: 10px; font-weight: 700; }
+    .b { font-weight: 600; }
+    .h { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+    .s { font-size: 11px; }
+    .xs { font-size: 10.5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+    .arrow-head { fill: #59636e; }
+    .ah-web { fill: #0969da; } .ah-agent { fill: #8250df; } .ah-core { fill: #1a7f37; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .ink { fill: #e6edf3; }
+      .muted { fill: #9198a1; }
+      .box { fill: #161b22; stroke: #3d444d; }
+      .lane-web { fill: #0c2d6b; stroke: #4493f8; }
+      .lane-agent { fill: #2e1a52; stroke: #ab7df8; }
+      .lane-worker { fill: #0b2e16; stroke: #3fb950; }
+      .t-web { fill: #4493f8; } .t-agent { fill: #ab7df8; } .t-worker { fill: #3fb950; }
+      .flow { stroke: #9198a1; }
+      .flow-web { stroke: #4493f8; } .flow-agent { stroke: #ab7df8; } .flow-core { stroke: #3fb950; }
+      .n { fill: #0d1117; }
+      .n-web { stroke: #4493f8; } .n-agent { stroke: #ab7df8; } .n-core { stroke: #3fb950; }
+      .dup { fill: #f0883e; }
+      .dup-t { fill: #0d1117; }
+      .arrow-head { fill: #9198a1; }
+      .ah-web { fill: #4493f8; } .ah-agent { fill: #ab7df8; } .ah-core { fill: #3fb950; }
+    }
+  </style>
+  <defs>
+    <marker id="a-web" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah-web"/></marker>
+    <marker id="a-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah-agent"/></marker>
+    <marker id="a-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah-core"/></marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1220" height="900"/>
+  <text class="ink h" x="20" y="34">solar-3d — qui appelle quoi : accès web et accès agent (MCP)</text>
+  <text class="muted s" x="20" y="52">Trait plein : existe aujourd'hui · Pointillé : prévu (todo.md, serveur MCP) · Badge D1–D5 : point de doublon potentiel (tableau dans doc 01)</text>
+
+  <!-- ============ LANE WEB ============ -->
+  <rect class="lane lane-web" x="20" y="64" width="320" height="410" rx="12"/>
+  <text class="t-web h" x="35" y="88">ACCÈS WEB</text>
+  <rect class="box" x="35" y="100" width="290" height="360" rx="10"/>
+  <text class="ink b" x="50" y="120">Navigateur — SPA React + Three.js</text>
+
+  <rect class="box" x="55" y="135" width="250" height="60" rx="8"/>
+  <text class="ink b mono" x="68" y="155">react/</text>
+  <text class="ink s" x="68" y="171">App, NavMenu, Hud, InfoPanel</text>
+  <text class="muted s" x="68" y="186">panneau et textes : @solar/shared</text>
+  <rect class="dup" x="275" y="127" width="26" height="16" rx="8"/><text class="dup-t" x="288" y="139" text-anchor="middle">D2</text>
+  <rect class="dup" x="245" y="127" width="26" height="16" rx="8"/><text class="dup-t" x="258" y="139" text-anchor="middle">D4</text>
+
+  <rect class="box" x="55" y="210" width="250" height="65" rx="8"/>
+  <text class="ink b mono" x="68" y="230">domain/</text>
+  <text class="ink s" x="68" y="246">SolarSystemModel, horloge, i18n</text>
+  <text class="muted s" x="68" y="262">extrapole les angles (dont l'ISS)</text>
+  <rect class="dup" x="275" y="202" width="26" height="16" rx="8"/><text class="dup-t" x="288" y="214" text-anchor="middle">D5</text>
+
+  <rect class="box" x="55" y="290" width="250" height="65" rx="8"/>
+  <text class="ink b mono" x="68" y="310">three/</text>
+  <text class="ink s" x="68" y="326">SceneManager, buildScene, Picker</text>
+  <text class="muted s" x="68" y="342">briques de scène : @solar/shared</text>
+  <rect class="dup" x="275" y="282" width="26" height="16" rx="8"/><text class="dup-t" x="288" y="294" text-anchor="middle">D3</text>
+
+  <rect class="box" x="55" y="370" width="250" height="50" rx="8"/>
+  <text class="ink b mono" x="68" y="390">api/client.ts</text>
+  <text class="muted s" x="68" y="408">fetch /api/bodies → modèle domain</text>
+
+  <!-- ============ WORKER ============ -->
+  <rect class="lane lane-worker" x="370" y="64" width="460" height="616" rx="12"/>
+  <text class="t-worker h" x="385" y="88">CLOUDFLARE WORKER — solar.jynfra.com</text>
+
+  <rect class="box" x="390" y="100" width="420" height="70" rx="8"/>
+  <text class="ink b" x="405" y="120">Assets statiques (Workers static assets)</text>
+  <text class="ink s" x="405" y="138">index.html + bundle JS (fallback SPA)</text>
+  <text class="ink mono" x="405" y="156">/textures/*.jpg · /models/iss.glb</text>
+
+  <rect class="box" x="390" y="190" width="420" height="150" rx="10"/>
+  <text class="ink b" x="405" y="210">App Hono — packages/backend</text>
+
+  <rect class="box" x="405" y="220" width="190" height="50" rx="8"/>
+  <text class="ink b mono" x="418" y="240">GET /api/bodies</text>
+  <text class="muted s" x="418" y="258">?lang= &amp;date= · + /api/health</text>
+
+  <rect class="box planned" x="610" y="220" width="200" height="105" rx="8"/>
+  <text class="ink b mono" x="623" y="240">/mcp  (prévu)</text>
+  <text class="muted xs" x="623" y="255">HTTP · SDK v2 · spec 2026-07-28</text>
+  <text class="ink s" x="623" y="274">• tool show_body</text>
+  <text class="ink s" x="623" y="291">• tool where_is_iss</text>
+  <text class="ink s" x="623" y="308">• ressource ui://body-viewer</text>
+  <rect class="dup" x="780" y="212" width="26" height="16" rx="8"/><text class="dup-t" x="793" y="224" text-anchor="middle">D2</text>
+
+  <rect class="box" x="390" y="360" width="420" height="200" rx="10"/>
+  <text class="ink b" x="405" y="380">Cœur métier — appels directs (pas de HTTP interne)</text>
+
+  <rect class="box" x="405" y="395" width="120" height="60" rx="8"/>
+  <text class="ink b s" x="415" y="414">Localisation</text>
+  <text class="muted xs" x="415" y="430">noms, textes ×5</text>
+  <text class="muted xs" x="415" y="445">dans la route</text>
+  <rect class="dup" x="495" y="387" width="26" height="16" rx="8"/><text class="dup-t" x="508" y="399" text-anchor="middle">D1</text>
+
+  <rect class="box" x="535" y="395" width="140" height="60" rx="8"/>
+  <text class="ink b mono" x="545" y="414">computeBodyStates</text>
+  <text class="muted xs" x="545" y="430">Kepler · circulaire</text>
+  <text class="muted xs" x="545" y="445">TLE ISS (repère scène)</text>
+
+  <rect class="box planned" x="685" y="395" width="125" height="60" rx="8"/>
+  <text class="ink b mono" x="695" y="414">issSubpoint</text>
+  <text class="muted xs" x="695" y="430">(prévu) lat/lon/alt</text>
+  <text class="muted xs" x="695" y="445">via GMST</text>
+  <rect class="dup" x="780" y="387" width="26" height="16" rx="8"/><text class="dup-t" x="793" y="399" text-anchor="middle">D5</text>
+
+  <rect class="box" x="405" y="490" width="205" height="55" rx="8"/>
+  <text class="ink b mono" x="418" y="510">data/</text>
+  <text class="muted xs" x="418" y="526">éléments orbitaux, bodyInfo,</text>
+  <text class="muted xs" x="418" y="540">localized/ (lus par les 2 voisins)</text>
+
+  <rect class="box" x="685" y="490" width="125" height="55" rx="8"/>
+  <text class="ink b mono" x="695" y="510">getIssTle</text>
+  <text class="muted xs" x="695" y="526">mémoire → KV →</text>
+  <text class="muted xs" x="695" y="540">snapshot committé</text>
+
+  <rect class="box" x="620" y="612" width="120" height="48" rx="8"/>
+  <text class="ink b mono" x="632" y="632">KV TLE_CACHE</text>
+  <text class="muted xs" x="632" y="648">.cache/ en dev</text>
+
+  <!-- external -->
+  <rect class="box" x="640" y="720" width="190" height="52" rx="8"/>
+  <text class="ink b s" x="652" y="740">CelesTrak / wheretheiss.at</text>
+  <text class="muted xs" x="652" y="758">TLE ISS, ≤ 1 fetch / 24 h</text>
+
+  <!-- ============ LANE AGENT ============ -->
+  <rect class="lane lane-agent" x="880" y="64" width="320" height="476" rx="12"/>
+  <text class="t-agent h" x="895" y="88">ACCÈS AGENT (MCP)</text>
+  <rect class="box" x="895" y="100" width="290" height="425" rx="10"/>
+  <text class="ink b" x="910" y="120">Hôte Claude — web, Desktop, Code</text>
+
+  <rect class="box" x="915" y="135" width="250" height="55" rx="8"/>
+  <text class="ink b" x="928" y="155">Modèle</text>
+  <text class="muted s" x="928" y="172">choisit le tool, rédige la réponse,</text>
+  <text class="muted s" x="928" y="185">nomme le pays survolé par l'ISS</text>
+
+  <rect class="box" x="915" y="215" width="250" height="55" rx="8"/>
+  <text class="ink b" x="928" y="235">Client MCP de l'hôte</text>
+  <text class="muted s" x="928" y="252">tools/call · resources/read</text>
+  <text class="muted s" x="928" y="265">texte de repli si pas de MCP Apps</text>
+
+  <rect class="box planned" x="915" y="300" width="250" height="160" rx="8"/>
+  <text class="ink b" x="928" y="320">iframe widget (prévu)</text>
+  <text class="muted xs" x="928" y="335">body-viewer.html — build Vite, code partagé</text>
+  <text class="ink s" x="928" y="356">ext-apps App : postMessage ↔ hôte</text>
+  <text class="ink s" x="928" y="376">textes : @solar/shared (texte)</text>
+  <rect class="dup" x="1130" y="365" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="377" text-anchor="middle">D2</text>
+  <text class="ink s" x="928" y="396">panneau : @solar/shared (react)</text>
+  <rect class="dup" x="1130" y="385" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="397" text-anchor="middle">D4</text>
+  <text class="ink s" x="928" y="416">vue 3D : @solar/shared (three)</text>
+  <rect class="dup" x="1130" y="405" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="417" text-anchor="middle">D3</text>
+  <text class="muted xs" x="928" y="440">textures et GLB chargés depuis le Worker</text>
+
+  <text class="muted xs" x="915" y="490">Claude Code : pas d'iframe → texte de repli seul</text>
+  <text class="muted xs" x="915" y="506">Dev : tests locaux (claude -p, faux hôte AppBridge)</text>
+
+  <!-- ============ FLOWS ============ -->
+  <!-- 1 browser -> static assets -->
+  <path class="flow flow-web" d="M305,322 C350,322 350,135 390,135" marker-end="url(#a-web)"/>
+  <circle class="n n-web" cx="349" cy="228" r="10"/><text class="t-web b s" x="349" y="232" text-anchor="middle">1</text>
+  <!-- 2 browser -> /api/bodies -->
+  <path class="flow flow-web" d="M305,395 C355,395 355,245 405,245" marker-end="url(#a-web)"/>
+  <circle class="n n-web" cx="355" cy="320" r="10"/><text class="t-web b s" x="355" y="324" text-anchor="middle">2</text>
+
+  <!-- 3 model -> client -->
+  <path class="flow flow-agent" d="M1040,190 V213" marker-end="url(#a-agent)"/>
+  <circle class="n n-agent" cx="1062" cy="202" r="10"/><text class="t-agent b s" x="1062" y="206" text-anchor="middle">3</text>
+  <!-- 4 client -> /mcp -->
+  <path class="flow flow-agent planned" d="M915,242 H812" marker-end="url(#a-agent)"/>
+  <circle class="n n-agent" cx="876" cy="242" r="10"/><text class="t-agent b s" x="876" y="246" text-anchor="middle">4</text>
+  <!-- 5 widget <-> client -->
+  <path class="flow flow-agent planned" d="M1040,298 V272" marker-start="url(#a-agent)" marker-end="url(#a-agent)"/>
+  <circle class="n n-agent" cx="1062" cy="285" r="10"/><text class="t-agent b s" x="1062" y="289" text-anchor="middle">5</text>
+  <!-- 6 widget -> static assets -->
+  <path class="flow flow-agent planned" d="M915,440 C850,440 850,160 812,160" marker-end="url(#a-agent)"/>
+  <circle class="n n-agent" cx="877" cy="396" r="10"/><text class="t-agent b s" x="877" y="400" text-anchor="middle">6</text>
+
+  <!-- internal: /api/bodies -> localisation, computeBodyStates -->
+  <path class="flow flow-core" d="M465,270 V393" marker-end="url(#a-core)"/>
+  <path class="flow flow-core" d="M575,270 V393" marker-end="url(#a-core)"/>
+  <!-- internal: show_body -> localisation + computeBodyStates -->
+  <path class="flow flow-core planned" d="M625,325 C625,360 520,360 515,393" marker-end="url(#a-core)"/>
+  <path class="flow flow-core planned" d="M645,325 V393" marker-end="url(#a-core)"/>
+  <!-- internal: where_is_iss -> issSubpoint -->
+  <path class="flow flow-core planned" d="M770,325 V393" marker-end="url(#a-core)"/>
+  <!-- computeBodyStates -> getIssTle -->
+  <path class="flow flow-core" d="M655,455 V517 H683" marker-end="url(#a-core)"/>
+  <!-- issSubpoint -> getIssTle -->
+  <path class="flow flow-core planned" d="M747,455 V488" marker-end="url(#a-core)"/>
+  <!-- getIssTle -> KV -->
+  <path class="flow flow-core" d="M710,545 L690,610" marker-start="url(#a-core)" marker-end="url(#a-core)"/>
+  <!-- 7 getIssTle -> external -->
+  <path class="flow flow-core" d="M790,545 V718" marker-end="url(#a-core)"/>
+  <circle class="n n-core" cx="790" cy="640" r="10"/><text class="t-worker b s" x="790" y="644" text-anchor="middle">7</text>
+
+  <!-- ============ LEGEND ============ -->
+  <text class="ink b" x="20" y="712">Flux</text>
+  <g class="s">
+    <text class="ink" x="20" y="732"><tspan class="t-web b">1</tspan>  Navigateur → assets : index.html, bundle JS, /textures, /models</text>
+    <text class="ink" x="20" y="750"><tspan class="t-web b">2</tspan>  Navigateur → GET /api/bodies?lang= (une fois par chargement de page)</text>
+    <text class="ink" x="20" y="768"><tspan class="t-agent b">3</tspan>  Modèle → client MCP : choix du tool (show_body, where_is_iss)</text>
+    <text class="ink" x="20" y="786"><tspan class="t-agent b">4</tspan>  Client MCP → POST /mcp : tools/call, resources/read ui://body-viewer</text>
+    <text class="ink" x="20" y="804"><tspan class="t-agent b">5</tspan>  Widget ↔ hôte (postMessage) : reçoit le résultat ; clic sur une lune → show_body (repasse par 4)</text>
+    <text class="ink" x="20" y="822"><tspan class="t-agent b">6</tspan>  Widget → assets : textures et GLB (CSP resourceDomains / connectDomains + CORS)</text>
+    <text class="ink" x="20" y="840"><tspan class="t-worker b">7</tspan>  getIssTle → CelesTrak, repli wheretheiss.at : seul appel externe, ≤ 1 / 24 h, résultat en KV</text>
+  </g>
+  <text class="muted xs" x="20" y="868">Les tools MCP appellent les fonctions du cœur métier en direct : ils ne repassent pas par /api/bodies. Les deux accès partagent le même Worker, les mêmes assets et le même cache TLE.</text>
+</svg>
