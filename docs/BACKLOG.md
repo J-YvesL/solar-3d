@@ -1,16 +1,25 @@
-# BACKLOG — Ordered Implementation Stories (v2.3: S30–)
+# BACKLOG
 
-The v1 backlog (S1–S16) is archived at [BACKLOG.v1.archive.md](BACKLOG.v1.archive.md).
-The v2 backlog (S17–S29) is archived at [BACKLOG.v2.archive.md](BACKLOG.v2.archive.md).
-This file is the **active** backlog.
+## Status
 
-Rules of engagement:
+Version **2.3.0**. Stories S1–S29 are done; no story is open in this file yet.
 
-- Implement stories **strictly in order**. Do not start a story before the previous one meets its acceptance criteria **and** the definition of done (doc 07).
-- One git commit per story: `feat: s<n> <summary>` (all lowercase, no dashes — CLAUDE.md).
-- Each story lists the docs to (re)read first. When a detail is missing, the answer is in a doc — search the docs before improvising.
-- Every story leaves the repo in a runnable state (`pnpm dev` works).
+| Range | Version | Content |
+|---|---|---|
+| S1–S16 | v1 | Monorepo, Kepler API, scene, focus/zoom, info panel, textures, night lights, Earth meridian focus, real seasons |
+| S17–S29 | v2–v2.2 | Moon size fix, terminator fix, i18n (S19–S20), nav bar + URL routing (S21), footer (S22), ISS from TLE + GLB model (S23–S24), StrictMode re-focus (S25), hitboxes (S26), ISS geolocation fix — ecliptic frame, J2 precession, TLE fallback source (S27), Pluto + Charon (S28), Earth clouds (S29) |
+
+Since S29, outside the story numbering: Cloudflare Workers deployment (single Worker, custom domain `solar.jynfra.com`, KV TLE cache) and the move of the apps under `packages/` (doc 01).
+
+The original story texts and acceptance criteria of S1–S29 are in git history (tag `v1.0`, files `docs/BACKLOG.v1.archive.md` and `docs/BACKLOG.v2.archive.md`).
+
+## Working with stories
+
+- Stories are numbered from **S30** onward and listed below, in the order they are planned.
+- Each story names the docs it touches and its acceptance criteria; the commit message is `feat: s<n> <summary>` (doc 07).
+- Each story leaves the repo runnable (`pnpm dev`) and meets the definition of done (doc 07).
+- The numbered docs are updated in the same change when a story alters behavior, data or architecture.
 
 ---
 
-<!-- next story goes here -->
+<!-- next story goes here (S30) -->

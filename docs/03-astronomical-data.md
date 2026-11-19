@@ -1,15 +1,15 @@
-# 03 — Astronomical Data (single source of truth)
+# 03 — Astronomical Data
 
-Every number and every info text used in the project comes from this document. **Never invent, round differently, or "improve" a value** — copy these tables verbatim into `packages/backend/src/data/`.
+The numeric data and info texts used by the project, with their sources. These tables mirror `packages/backend/src/data/` (see "How this maps to backend files" at the end); the values are kept with their source precision because several invariants depend on it (e.g. the 6-decimal rotation periods, Table 2 notes). When data changes or new bodies are added, the code and this doc are updated together.
 
-## Conventions (read first)
+## Conventions
 
 - Angles in **degrees**, distances in **km** (orbital elements in **au** where stated), periods in **days** (orbits) or **hours** (rotation).
 - `1 au = 149 597 870.7 km`. `earthRadiusKm = 6371` (used by frontend scaling, doc 05).
 - **All periods are positive. Retrograde motion is never encoded with negative periods.** Instead:
   - A body **spins** counter-clockwise around its own axis; an `axialTiltDeg > 90°` (Venus 177.36°, Uranus 97.77°) makes the spin appear retrograde. This matches the IAU convention.
   - A moon **orbits** counter-clockwise in its orbital plane; an `inclinationDeg > 90°` (Triton 157°) makes the orbit appear retrograde.
-- Moons use a **circular orbit approximation** (uniform angular speed). This is a deliberate POC simplification; their `meanLongitudeAtJ2000Deg` below is the starting angle.
+- Moons use a **circular orbit approximation** (uniform angular speed); their `meanLongitudeAtJ2000Deg` below is the starting angle.
 - Earth uses the JPL "EM Bary" (Earth–Moon barycenter) elements — standard for this approximation level.
 
 ## Table 1 — Planet Keplerian elements at J2000 + rates per century
@@ -51,9 +51,9 @@ Source: JPL "Approximate Positions of the Planets", Table 1 (valid 1800–2050),
 
 Notes:
 - `semiMajorAxisKm` here is informational/display data; the backend computes planet positions from Table 1 (in au), not from this column.
-- For the planets' DTO fields `eccentricity` and `inclinationDeg` (doc 02), use the **J2000 values of Table 1** (columns `e` and `I`, first line of each planet — ignore the rates for these fields).
+- The planets' DTO fields `eccentricity` and `inclinationDeg` (doc 02) carry the **J2000 values of Table 1** (columns `e` and `I`, first line of each planet — the rates are not applied to these fields).
 - Venus and Uranus have `axialTiltDeg > 90` and a positive rotation period — see Conventions.
-- `rotationPeriodHours` values are sidereal periods derived from the IAU 2015 rotation rates (`8640 / |Ẇ deg·day⁻¹|`, source in Table 5). The 6-decimal precision is required: the rotation phase is anchored at J2000 (Table 5) and a rounded period would drift the day/night terminator by tens of degrees per decade (e.g. Saturn would be off by ~163° after 26 years with the 3-decimal value).
+- `rotationPeriodHours` values are sidereal periods derived from the IAU 2015 rotation rates (`8640 / |Ẇ deg·day⁻¹|`, source in Table 5). The 6-decimal precision matters: the rotation phase is anchored at J2000 (Table 5) and a rounded period would drift the day/night terminator by tens of degrees per decade (e.g. Saturn would be off by ~163° after 26 years with the 3-decimal value).
 
 ## Table 2b — Dwarf planet (Pluto, S28)
 
@@ -70,7 +70,7 @@ Notes:
 
 ## Table 3 — Moons (21)
 
-`a` = semi-major axis around the parent. `meanLongitudeAtJ2000Deg` (column `L₀`) is the orbital angle at J2000: the Moon's value is real; **all others are arbitrary fixed placeholders** (real moon ephemerides are out of scope) — they only guarantee a deterministic, reproducible layout. All these moons are tidally locked: `rotationPeriodHours = orbitalPeriodDays × 24`.
+`a` = semi-major axis around the parent. `meanLongitudeAtJ2000Deg` (column `L₀`) is the orbital angle at J2000: the Moon's value is real; **all others are arbitrary fixed placeholders** (real moon ephemerides are not modeled today) — they only guarantee a deterministic, reproducible layout. All these moons are tidally locked: `rotationPeriodHours = orbitalPeriodDays × 24`.
 
 | id | name | parentId | a (km) | orbitalPeriodDays | inclinationDeg | radiusKm | L₀ (deg) | color |
 |---|---|---|---|---|---|---|---|---|
@@ -100,13 +100,13 @@ Moon counts per parent (use in tests): Earth 1, Mars 2, Jupiter 4, Saturn 7, Ura
 
 Charon (S28) is a normal moon record (`parentId = "pluto"`); it is tidally locked like the others (`rotationPeriodHours = 6.3872 × 24 = 153.2928`, equal to Pluto's — the pair is mutually locked). Pluto + Charon are a near-binary (radii 1188.3 / 606), so at display scale Charon orbits visibly close to Pluto but does not overlap (doc 05).
 
-For moons, set `axialTiltDeg = 0` and `eccentricity = 0` in the data (circular approximation).
+Moons have `axialTiltDeg = 0` and `eccentricity = 0` in the data (circular approximation).
 
 ## Table 4 — Info-panel texts
 
-Each body's `info` object has exactly three string fields: `description`, `composition`, `funFact`. Copy these texts verbatim.
+Each body's `info` object has three string fields: `description`, `composition`, `funFact`. The texts below match `data/bodyInfo.ts`.
 
-> **i18n (v2, S19).** This table is the **canonical English** content. The fr/es/it/de versions are faithful translations living only in `packages/backend/src/data/localized/<lang>.ts` — rules, localized body names and the API `?lang=` contract are in doc 09. If a text below changes, all four translations must be updated in the same commit.
+> **i18n (v2, S19).** This table is the **canonical English** content. The fr/es/it/de versions are faithful translations living only in `packages/backend/src/data/localized/<lang>.ts` — rules, localized body names and the API `?lang=` contract are in doc 09. When a text below changes, the four translations are updated alongside it.
 
 | id | description | composition | funFact |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Each body's `info` object has exactly three string fields: `description`, `compo
 
 ## Table 5 — Rotation phase at J2000 (`rotationAtJ2000Deg`)
 
-The rotation angle is **anchored to the real orientation of each body at J2000** so that the day/night terminator is physically correct at the current date (doc 02, step D). One value per body; the **20 moons not listed here use `rotationAtJ2000Deg = 0`** (the 19 minor moons + Charon, S28) — real rotational phase for minor moons is out of scope (they are tidally locked, so the anchor is invisible anyway).
+The rotation angle is **anchored to the real orientation of each body at J2000** so that the day/night terminator is physically correct at the current date (doc 02, step D). One value per body; the **20 moons not listed here use `rotationAtJ2000Deg = 0`** (the 19 minor moons + Charon, S28) — their real rotational phase is not modeled (they are tidally locked, so the anchor is invisible anyway).
 
 | id | rotationAtJ2000Deg | basis |
 |---|---|---|
@@ -159,13 +159,13 @@ The rotation angle is **anchored to the real orientation of each body at J2000**
 | uranus | 115.865 | Horizons-derived — **indicative only** (see note) |
 | neptune | 276.980 | Horizons-derived |
 | moon | 38.194 | Horizons-derived (cross-checks with IAU W₀ = 38.3213) |
-| pluto | 0 | **indicative only (S28)** — Pluto's exact J2000 rotational phase is out of scope; at 39 au the New Horizons map orientation is cosmetic. The anchor is correct as a deterministic starting phase, not as a real sub-solar longitude. |
+| pluto | 0 | **indicative only (S28)** — Pluto's exact J2000 rotational phase is not modeled; at 39 au the New Horizons map orientation is cosmetic. The anchor is correct as a deterministic starting phase, not as a real sub-solar longitude. |
 
-**Sources.** Rotation rates: B. A. Archinal et al., *Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015*, Celest. Mech. Dyn. Astron. 130:22 (2018). Phase values: derived from **JPL Horizons** sub-solar longitudes at JD 2451545.0 (observer table, quantity 14, center `500@10`, retrieved 2026-06-11), converted to east-positive longitude where Horizons reports west-positive (Mercury, Mars, Jupiter, Saturn, Neptune), corrected for light-time, then expressed in this project's scene frame as `rotationAtJ2000Deg = (orbitalAngleDeg(J2000) + 180 − subSolarLongitudeEast(J2000)) mod 360`. Earth uses GMST(J2000) directly per spec — it agrees with the Horizons-derived value (279.56) to within ~0.9° (ecliptic-vs-equator projection).
+**Sources.** Rotation rates: B. A. Archinal et al., *Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015*, Celest. Mech. Dyn. Astron. 130:22 (2018). Phase values: derived from **JPL Horizons** sub-solar longitudes at JD 2451545.0 (observer table, quantity 14, center `500@10`, retrieved 2026-06-11), converted to east-positive longitude where Horizons reports west-positive (Mercury, Mars, Jupiter, Saturn, Neptune), corrected for light-time, then expressed in this project's scene frame as `rotationAtJ2000Deg = (orbitalAngleDeg(J2000) + 180 − subSolarLongitudeEast(J2000)) mod 360`. Earth uses GMST(J2000) directly — it agrees with the Horizons-derived value (279.56) to within ~0.9° (ecliptic-vs-equator projection).
 
 **Accuracy notes.**
 - The invariant these values guarantee: `subSolarLongitudeDeg = (orbitalAngleDeg + 180 − rotationAngleDeg) mod 360` matches reality at any date, within a few degrees (projection approximations of doc 02/05) — i.e. the lit hemisphere and the texture longitude facing the Sun are correct. For Earth: sub-solar longitude ≈ `(180 − 15 × UTC decimal hours) mod 360` within ±4° (equation of time + approximations).
-- **Venus and Uranus are indicative only**: our retrograde-via-tilt convention (tilt > 90°, positive spin) mirrors the texture's east/west direction, so their sub-solar longitude drifts in the wrong direction over time. Their anchor is correct at J2000 but effectively arbitrary decades later. Accepted: Venus is featureless clouds, Uranus near-featureless. Do not try to fix this with negative rotation rates — out of scope.
+- **Venus and Uranus are indicative only**: our retrograde-via-tilt convention (tilt > 90°, positive spin) mirrors the texture's east/west direction, so their sub-solar longitude drifts in the wrong direction over time. Their anchor is correct at J2000 but effectively arbitrary decades later. Accepted for now: Venus is featureless clouds, Uranus near-featureless. A fix would need a different retrograde encoding (e.g. negative rotation rates), which the data model does not use today.
 
 ## Table 6 — Spin-pole azimuth (`poleEclipticLonDeg`)
 
@@ -202,12 +202,12 @@ Notes:
 - `radiusKm = 0.055` (109 m solar-array span → ~55 m half-extent). The display clamp of doc 05 applies — the ISS renders at the 0.45-unit floor, like Phobos. Hugely out of scale, deliberately: at true scale it would be invisible (~0.00002 units).
 - TLE-derived fields filled by the backend per request: `orbitalAngleDeg`, `orbitalPeriodDays` (≈ 0.0645), `inclinationDeg`, `nodeLonDeg`, `semiMajorAxisKm` (≈ 6 800), `rotationPeriodHours` (= orbitalPeriodDays × 24). Note `inclinationDeg`/`nodeLonDeg` are the **ecliptic-frame** values after the equatorial→ecliptic conversion (doc 02 step E), so `inclinationDeg` is ~63° (TLE's 51.6° equatorial inclination + obliquity), **not** the raw 51.6° TLE value.
 - **ISS orbit-plane constants** (doc 02 step E): Earth's second zonal harmonic `J2 = 1.08263e-3` (dimensionless) and equatorial radius `Re = 6378.137 km` (WGS-84) — used for the J2 nodal regression (~−5°/day). Earth's obliquity ε = 23.44° (Earth `axialTiltDeg`, Table 2) is the equatorial→ecliptic rotation angle.
-- The committed fallback TLE lives in `data/issTle.ts` with its retrieval date in a comment; refresh it occasionally when touching the backend (not a hard requirement — only the phase goes stale, the orbit shape stays right).
+- The committed fallback TLE lives in `data/issTle.ts` with its retrieval date in a comment; refresh it occasionally when touching the backend (only the phase goes stale with age, the orbit shape stays right).
 - The name `ISS` is identical in all five languages (doc 09).
 
 ## How this maps to backend files
 
-Split into three files in `packages/backend/src/data/` (see doc 02 for the exact TypeScript shapes):
+Files in `packages/backend/src/data/` (see doc 02 for the TypeScript shapes):
 
 - `keplerianElements.ts` — Table 1 (planets only).
 - `bodies.ts` — Tables 2 + 2b + 3 + 7 merged: one record per body (32 records) with physical data, moon/dwarf-planet orbital data, parent links, colors, plus `rotationAtJ2000Deg` from Table 5 (0 for the 20 unlisted moons) and `poleEclipticLonDeg` from Table 6 (0 for the 21 moons and the iss). Pluto (Table 2b) is a `dwarfPlanet` carrying `meanLongitudeAtJ2000Deg` like a moon (positioned by Formula C).
@@ -215,4 +215,4 @@ Split into three files in `packages/backend/src/data/` (see doc 02 for the exact
 - `issTle.ts` — committed TLE snapshot (Table 7 note; doc 02 step E).
 - `localized/fr.ts`, `localized/es.ts`, `localized/it.ts`, `localized/de.ts` — localized `name` + `info` for all 32 ids (doc 09; names verbatim from the doc 09 table, texts translated from Table 4).
 
-A unit test must assert: 32 bodies, ids unique, every `parentId` exists, every body has an info entry (doc 02).
+`data/bodies.test.ts` asserts: 32 bodies, ids unique, every `parentId` exists, every body has an info entry (doc 02, tests 12–14c).

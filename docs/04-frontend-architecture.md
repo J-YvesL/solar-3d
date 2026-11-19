@@ -1,6 +1,6 @@
 # 04 — Frontend Architecture
 
-The frontend is split into **four layers** with a strict one-way dependency rule. This is the most important structural constraint of the project.
+The frontend is organized in **four layers** with a one-way dependency direction. This structure keeps the business logic testable without a browser and isolates WebGL from React.
 
 ```mermaid
 flowchart LR
@@ -10,11 +10,11 @@ flowchart LR
     api -- "maps DTOs into domain types" --> domain
 ```
 
-- `domain/` imports **nothing** from `three/`, `react/`, `api/`, or the `three` npm package. Pure TypeScript + `@solar/shared` types only.
-- `three/` imports `domain/` and the `three` npm package. **Never** imports React.
+- `domain/` is pure TypeScript + `@solar/shared` types; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
+- `three/` imports `domain/` and the `three` npm package, and no React.
 - `api/` imports `@solar/shared` and `domain/` (to build domain objects from DTOs).
-- `react/` imports everything else. **No file outside `react/` may import `react` or `react-dom`.**
-- These rules are enforced by ESLint `no-restricted-imports` (doc 07).
+- `react/` imports everything else; it is the only layer that uses `react` / `react-dom`.
+- ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
 
 ## File layout
 
@@ -23,21 +23,23 @@ packages/frontend/src/
 ├── main.tsx                 # ReactDOM.createRoot(...).render(<App />)
 ├── api/
 │   └── client.ts            # fetchBodies(lang): Promise<BodiesResponse> ; throws ApiError on !ok (lang: doc 09)
-├── domain/                  # PURE business logic — fully unit-testable without a browser
+├── domain/                  # pure business logic — unit-testable without a browser
 │   ├── types.ts             # Body (domain model), ViewMode = "system" | "focused"
 │   ├── solarSystemModel.ts  # SolarSystemModel class (see below)
 │   ├── scaling.ts           # displayRadius(), orbitDisplayRadius(), moonOrbitDisplayRadius(), satelliteOrbitDisplayRadius() (S23) — formulas in doc 05
 │   ├── simulationClock.ts   # SimulationClock class (see below)
+│   ├── visitorLongitude.ts  # S15 — visitorLongitudeDeg(): visitor timezone meridian (doc 05)
 │   ├── routes.ts            # S21 — pathForBody(), bodyIdFromPath() (pure URL ↔ body mapping, doc 06)
 │   └── i18n/
 │       ├── locale.ts        # S20 — Locale, SUPPORTED_LOCALES, resolveLocale() (doc 09)
 │       └── strings.ts       # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
 ├── three/                   # everything that touches WebGL
-│   ├── SceneManager.ts      # façade — the ONLY class React talks to
+│   ├── SceneManager.ts      # façade — the class React talks to
 │   ├── buildScene.ts        # createStarfield(), createSun(), createBodyMesh(), createOrbitLine(), createSaturnRings()
 │   ├── CameraDirector.ts    # OrbitControls wrapper + animated focus/reset transitions
 │   ├── Picker.ts            # raycasting: pointer → body id (or null)
-│   ├── textures.ts          # preloadTextures(): Promise<Map<string, Texture>> (doc 08); S24: also preloads the ISS GLB (GLTFLoader)
+│   ├── textures.ts          # preloadTextures(): Promise<Map<string, Texture>> (doc 08)
+│   ├── models.ts            # S24 — preloadModels(): Promise<Map<string, Group>> (ISS GLB, GLTFLoader + MeshoptDecoder)
 │   ├── earthNightLights.ts  # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
 │   └── postprocessing.ts    # EffectComposer + UnrealBloomPass setup
 └── react/
@@ -78,7 +80,7 @@ class SolarSystemModel {
 }
 ```
 
-`stateAt` implements exactly (positive-mod as in doc 02):
+`stateAt` computes (positive-mod as in doc 02):
 
 ```
 orbitalAngleDeg  = (angle0 + 360 · simDays / orbitalPeriodDays) mod 360     // null-orbit bodies: null/0
@@ -89,36 +91,39 @@ rotationAngleDeg = (rot0   + 360 · simDays·24 / rotationPeriodHours) mod 360
 
 ```ts
 class SimulationClock {
-  constructor(daysPerRealSecond: number)   // always constructed with SIM_DAYS_PER_REAL_SECOND = 2 (doc 05)
+  constructor(daysPerRealSecond: number)   // SceneManager uses SIM_DAYS_PER_REAL_SECOND_SYSTEM = 1/86 400 (real time, doc 05)
   tick(realDeltaSeconds: number): void     // advances internal simDays
   get simDaysSinceEpoch(): number
+  setRate(daysPerRealSecond: number): void // switch rate without jumping simDays (system ↔ focused)
 }
 ```
 
-Unit tests for `scaling.ts`, `SolarSystemModel.stateAt`, `SimulationClock` are required (see BACKLOG S5/S9; happy-path + mod-360 wraparound), as well as for `routes.ts` and `i18n/` (S20/S21).
+`domain/` is covered by unit tests: `scaling.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts`, `routes.ts` and `i18n/` (happy paths + mod-360 wraparound).
 
 ## Routing & i18n placement (v2 — stories S20/S21)
 
-Same layering law, applied to the new modules:
+Same layering, applied to these modules:
 
-- `domain/routes.ts` and `domain/i18n/` are **pure**: no `window`, no `navigator`, no `history`, no React. They take strings in, give strings out — fully unit-tested in the node environment.
-- All browser-API access lives in `react/`: `useRoute.ts` is the only file touching `history`/`popstate`/`location`; the locale is resolved once at boot via `resolveLocale(navigator.language)` in the react layer and passed down as a plain value.
-- The **`SceneManager` API does not change** for v2: the nav bar and the router reuse the existing `focus(bodyId)` / `reset()` path of `useSolarSystemScene` — to the three layer, a menu click is indistinguishable from a canvas click.
-- URL state is *derived from* `selectedBodyId` (single source of truth unchanged): `useRoute` pushes when the selection changes and sets the selection on `popstate`/initial load. Guard against loops (don't push what popstate just applied).
+- `domain/routes.ts` and `domain/i18n/` are pure: no `window`, `navigator`, `history` or React. Strings in, strings out — unit-tested in the node environment.
+- Browser-API access lives in `react/`: `useRoute.ts` is the file touching `history`/`popstate`/`location`; the locale is resolved once at boot via `resolveLocale(navigator.language)` in the react layer and passed down as a plain value.
+- The nav bar and the router reuse the `focus(bodyId)` / `reset()` path of `useSolarSystemScene` — to the three layer, a menu click is indistinguishable from a canvas click.
+- URL state is *derived from* `selectedBodyId` (the selection's single source of truth): `useRoute` pushes when the selection changes and sets the selection on `popstate`/initial load, with a loop guard (it does not push what popstate just applied).
 
 ## The React ↔ Three bridge
 
-**Golden rules:**
-1. No Three.js object ever enters React state, props, or context.
-2. React state holds only serializable UI state: `selectedBodyId: string | null`, `loadState`.
-3. Communication Three → React happens through **callbacks registered on SceneManager**; React → Three through **method calls on SceneManager**.
-4. The render loop lives in `SceneManager`, driven by `renderer.setAnimationLoop` — never by React renders.
+**How the bridge works today:**
+1. React state holds serializable UI state (`selectedBodyId: string | null`, `loadState`); Three.js scene objects stay inside the three layer. The preloaded textures/GLBs are handed to `CanvasHost` as opaque maps and passed straight to the `SceneManager` constructor.
+2. Three → React goes through **callbacks registered on SceneManager**; React → Three through **method calls on SceneManager**.
+3. The render loop lives in `SceneManager`, driven by `renderer.setAnimationLoop`, independent of React renders.
 
-### `SceneManager` public API (the only surface React sees)
+This keeps re-renders from touching the scene and lets the scene be recreated (StrictMode, model reload) without React holding stale WebGL objects.
+
+### `SceneManager` public API (the surface React uses)
 
 ```ts
 class SceneManager {
-  constructor(container: HTMLElement, model: SolarSystemModel, textures: Map<string, Texture>)
+  constructor(container: HTMLElement, model: SolarSystemModel, textures: Map<string, Texture>,
+              gltfs: Map<string, Group> = new Map())   // gltfs: preloaded models (ISS, doc 08)
   /** callbacks (each returns an unsubscribe function) */
   onBodySelected(cb: (bodyId: string) => void): () => void
   onSelectionCleared(cb: () => void): () => void
@@ -134,23 +139,21 @@ class SceneManager {
 ### `CanvasHost.tsx`
 
 ```tsx
-function CanvasHost({ model, textures, onSelect, onClear, onSceneReady }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<SceneManager | null>(null);
+function CanvasHost({ sceneRef, model, textures, gltfs, onSelect, onClear, onSceneReady }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const scene = new SceneManager(ref.current!, model, textures);
+    const scene = new SceneManager(containerRef.current!, model, textures, gltfs);
     sceneRef.current = scene;
     const off1 = scene.onBodySelected(onSelect);
     const off2 = scene.onSelectionCleared(onClear);
     onSceneReady();
-    return () => { off1(); off2(); scene.dispose(); };
-  }, [model, textures]);
-  // imperative commands flow through a forwarded ref or returned handle — see useSolarSystemScene
-  return <div ref={ref} className="canvas-host" />;
+    return () => { off1(); off2(); scene.dispose(); sceneRef.current = null; };
+  }, [model, textures, gltfs]);
+  return <div ref={containerRef} className="canvas-host" />;
 }
 ```
 
-`useSolarSystemScene.ts` wraps this wiring: it exposes `{ selectedBody, focus(id), reset() }` to `App.tsx` and internally calls `sceneRef.current?.focusBody(...)`. Keep `App.tsx` free of Three.js knowledge.
+`useSolarSystemScene.ts` owns `sceneRef` and the selection: it returns `{ sceneRef, selectedBodyId, focus(id), reset(), goBack(), onSelect, onClear, onSceneReady }` to `App.tsx` and internally calls `sceneRef.current?.focusBody(...)` / `resetView()`. It also installs the Escape-key listener (active only when focused) and calls `setFocusLayout` when the layout flips. `App.tsx` stays free of Three.js knowledge.
 
 **Scene recreation re-applies the selection (S25).** A `SceneManager` can be created *while React already holds a non-null `selectedBodyId`*: StrictMode's dev-only mount/unmount/mount cycle recreates the scene right after the deep link focused the first instance, and a `model`/`textures` change remounts it too. A fresh scene always starts un-focused, so `CanvasHost` calls `onSceneReady()` immediately after constructing it, and `useSolarSystemScene` re-applies the current selection there (`focusBody(selectedId, layout)`). The hook mirrors the selection in a ref updated **synchronously inside `focus`/`reset`** (not at render time) — the StrictMode remount fires before the next render, so a render-time mirror would still be stale.
 
@@ -163,7 +166,7 @@ sequenceDiagram
     participant App as App.tsx (react)
     participant api as api/client
     participant B as backend
-    participant tex as three/textures
+    participant tex as three/textures + models
     participant SM as SceneManager (three)
 
     Note over App: main.tsx renders App<br/>locale = resolveLocale(navigator.language) — S20, doc 09<br/>loadState = "loading"
@@ -172,14 +175,14 @@ sequenceDiagram
         api->>B: GET /api/bodies?lang=
         B-->>api: BodiesResponse
     and parallel with fetch
-        App->>tex: preloadTextures()
+        App->>tex: preloadTextures() + preloadModels()
     end
-    alt both resolved
+    alt all resolved
         Note over App,api: api mapper: BodyDto[] → Body[]<br/>(adds displayRadius, orbitDisplayRadius via domain/scaling)<br/>new SolarSystemModel(bodies, epochIso)
         App->>SM: loadState = "ready" → render CanvasHost → new SceneManager(...)
         Note over SM: builds scene (doc 05) and starts setAnimationLoop
         Note over App: useRoute: initial path → known body id? focus it (deep link) : replaceState("/") — S21, doc 06
-    else fetch or textures rejected
+    else fetch rejected
         Note over App: loadState = "error" → ErrorScreen with Retry
     end
 ```
@@ -229,12 +232,12 @@ sequenceDiagram
 {
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
+    "build": "vite build",
+    "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit"
   }
 }
 ```
 
-Vitest config: `environment: "node"` is fine — domain and api tests don't need a DOM; do not write tests that instantiate SceneManager (WebGL is untestable here; manual verification per BACKLOG instead).
+Vitest runs with `environment: "node"` (configured in `vite.config.ts`): domain and api code needs no DOM. The three and react layers (WebGL, DOM) are verified manually in a real browser (doc 07).

@@ -1,12 +1,12 @@
 # 02 — Backend Specification
 
-The backend is a tiny Hono app, deployed as a Cloudflare Worker (doc 01), with **one** business endpoint. Its only job: return all 32 bodies with their static data and their **angular state** (position on orbit + spin orientation) at a given instant, computed from Keplerian elements.
+The backend is a small Hono app, deployed as a Cloudflare Worker (doc 01). Today it exposes one business endpoint, `GET /api/bodies`, which returns all 32 bodies with their static data and their **angular state** (position on orbit + spin orientation) at a given instant, computed from Keplerian elements (planets), a circular model (moons, Pluto) or a TLE (ISS).
 
 ## File layout
 
 ```
 packages/backend/src/
-├── worker.ts            # Worker entry: export default createApp() — nothing else
+├── worker.ts            # Worker entry: export default createApp()
 ├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE
 ├── app.ts               # createApp(): new Hono(), request logger, mounts routes
 ├── env.ts               # Bindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE), isTleOffline()
@@ -16,8 +16,9 @@ packages/backend/src/
 ├── ephemeris/
 │   ├── julian.ts        # date → Julian Date / centuries since J2000
 │   ├── kepler.ts        # solveKepler(), trueAnomaly(), planetOrbitalAngle()
-│   ├── tle.ts           # S23 — parseTle(), deriveCircularElements(), getIssTle() (step E)
-│   └── state.ts         # computeBodyStates(date): assembles BodyDto[]
+│   ├── tle.ts           # S23 — parseTle(), deriveCircularElements(), raanRateDegPerDay(), getIssTle() (step E)
+│   ├── frames.ts        # equatorialToEcliptic() — TLE frame conversion (step E)
+│   └── state.ts         # computeBodyStates(date, tleSource?): assembles BodyDto[]
 └── data/
     ├── keplerianElements.ts   # Table 1 of doc 03
     ├── bodies.ts              # Tables 2+2b+3+7 of doc 03 (32 records)
@@ -30,9 +31,9 @@ packages/backend/src/
         └── de.ts
 ```
 
-`app.ts` / `worker.ts` / `dev.ts` are split so tests can import `createApp()` and call `app.request(path, init, bindings)` — no port, no extra test library.
+`app.ts` / `worker.ts` / `dev.ts` are split so tests can import `createApp()` and call `app.request(path, init, bindings)` — no port, no extra test library. `app.ts` also installs a request logger on `/api/*` (doc 07, Logging).
 
-Also expose `GET /api/health` → `{ "status": "ok" }` (used by S1 acceptance).
+Routes today: `GET /api/health` → `{ "status": "ok" }`, and `GET /api/bodies` below. New routes mount in `createApp()` alongside them.
 
 ## API contract
 
@@ -51,7 +52,7 @@ Also expose `GET /api/health` → `{ "status": "ok" }` (used by S1 acceptance).
 }
 ```
 
-### DTO types (defined ONCE in `packages/shared/src/bodies.ts`)
+### DTO types (`packages/shared/src/bodies.ts`, shared by backend and frontend)
 
 ```ts
 export type BodyType = "star" | "planet" | "dwarfPlanet" | "moon" | "satellite"; // "satellite" added in S23 (ISS); "dwarfPlanet" added in S28 (Pluto)
@@ -94,7 +95,7 @@ export interface BodiesResponse {
 
 The sun: `parentId: null`, all orbit fields `null`, but it **does** have `rotationAngleDeg` (it spins).
 
-## Algorithms — implement exactly as written
+## Algorithms (as implemented)
 
 ### A. Time → Julian centuries since J2000 (`ephemeris/julian.ts`)
 
@@ -104,7 +105,7 @@ T(date)   = (JD(date) − 2_451_545.0) / 36_525        // Julian centuries since
 ΔdaysJ2000(date) = JD(date) − 2_451_545.0            // days since J2000 (fractional)
 ```
 
-(We ignore the ~69 s difference between UTC and Terrestrial Time — irrelevant at this precision. Note it in a code comment.)
+(The ~69 s difference between UTC and Terrestrial Time is ignored — irrelevant at this precision; noted in a code comment.)
 
 ### B. Planet orbital angle (`ephemeris/kepler.ts`)
 
@@ -118,7 +119,7 @@ Inputs: the planet's row of Table 1 (doc 03), and `T` from step A. All angle mat
 2. Mean anomaly (deg):        M = (L − ϖ) mod 360    (normalize to [0, 360))
 
 3. Solve Kepler's equation E − e·sin(E) = M for the eccentric anomaly E.
-   Work in radians: Mr = M·π/180. Newton–Raphson, exactly 5 iterations:
+   In radians: Mr = M·π/180. Newton–Raphson, 5 iterations:
        E ← Mr
        repeat 5×:  E ← E − (E − e·sin(E) − Mr) / (1 − e·cos(E))
    (5 iterations converge to machine precision for e < 0.21 — Mercury is the max among planets.
@@ -129,7 +130,7 @@ Inputs: the planet's row of Table 1 (doc 03), and `T` from step A. All angle mat
 5. Result:                    orbitalAngleDeg = (ϖ + ν·180/π) mod 360   (normalize to [0, 360))
 ```
 
-**Documented approximation:** `ϖ + ν` is the heliocentric ecliptic longitude only for zero inclination; since planet inclinations are ≤ 7°, we accept this. The frontend draws circular orbits anyway (doc 05). Do not add node/inclination projection math.
+**Approximation:** `ϖ + ν` is the heliocentric ecliptic longitude only for zero inclination; with planet inclinations ≤ 7° the error is small, and the frontend draws circular orbits anyway (doc 05). No node/inclination projection is applied to planets today.
 
 ### C. Moon orbital angle (circular, uniform) — and Pluto (dwarf planet, S28)
 
@@ -153,21 +154,21 @@ The anchor `W₀` ties the rotation phase to the **real orientation** of each bo
 subSolarLongitudeDeg = ( orbitalAngleDeg + 180 − rotationAngleDeg ) mod 360
 ```
 
-matches the real sub-solar longitude at any date — i.e. the day/night terminator is correct (within a few degrees; for Earth, sub-solar longitude ≈ `(180 − 15 · UTC hours) mod 360`). This requires the 6-decimal `rotationPeriodHours` of doc 03 Table 2 — do not round them.
+matches the real sub-solar longitude at any date — i.e. the day/night terminator is correct (within a few degrees; for Earth, sub-solar longitude ≈ `(180 − 15 · UTC hours) mod 360`). This relies on the 6-decimal `rotationPeriodHours` of doc 03 Table 2 (rounded periods drift the terminator, see doc 03).
 
 ### E. ISS from a TLE (`ephemeris/tle.ts`) — S23
 
-The ISS's orbit changes daily (atmospheric drag + monthly reboosts), so its elements come from a **TLE** (Two-Line Element set) instead of a static table. A TLE is fixed-width text; parse it by hand — **no dependency** (no SGP4: with `e ≈ 0.0005` the project's existing circular approximation applies, same as the moons).
+The ISS's orbit changes daily (atmospheric drag + monthly reboosts), so its elements come from a **TLE** (Two-Line Element set) instead of a static table. A TLE is fixed-width text, parsed by hand without a library. There is no SGP4 propagation: with `e ≈ 0.0005` the circular approximation used for the moons applies.
 
 **Sources (tried in order, first success wins):**
 1. CelesTrak — `https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE` (plain text).
 2. wheretheiss.at — `https://api.wheretheiss.at/v1/satellites/25544/tles` (JSON `{ line1, line2 }`), fallback when CelesTrak is unreachable or blocks the host (it 403s some server IPs).
 
-Both via native Node `fetch`.
+Both via the native `fetch` (injectable as `fetchFn` for tests).
 
 **Offline mode (default):** `getIssTle({ offline, store, fetchFn })` never touches the network unless `offline: false` is passed — it serves the stored cache (even if stale) or the committed snapshot. The route derives `offline` from the `ISS_TLE_OFFLINE` binding: only `"0"`/`"false"` mean online, and only production sets it (`wrangler.jsonc` `vars`). Local development and tests are therefore offline by construction (repeated dev-server restarts otherwise get the host IP blocked); `dev:online` (`ISS_TLE_OFFLINE=0`) is the opt-in for a deliberate local refresh. The J2 propagation keeps the snapshot-based position accurate for weeks, so offline dev still renders the ISS correctly.
 
-**Caching (`getIssTle()`):** lazy in-memory cache (module-level variable, lives as long as the Worker isolate) **backed by a persistent `TleStore`** (`get`/`put` of a string under the key `iss-tle`, value `{ line1, line2, fetchedAt }` as JSON): the `TLE_CACHE` Workers KV namespace in production, a gitignored `packages/backend/.cache/iss-tle.json` file in local dev (`dev.ts`). Without it every cold isolate — and every Cloudflare location — would re-fetch, which is what gets the host IP throttled. The store is read lazily on the first call of an isolate and written after every successful fetch; tests pass no store (or an in-memory fake), and all store I/O is best-effort (a failing or corrupt store never throws). TTL **24 h** (the TLE is published 2–3×/day; fetching more often is pointless). On any failure of **both** sources (network, non-200, malformed body) serve the previous cached TLE, or the committed snapshot in `data/issTle.ts` — a TLE fetch failure must **never** produce a 500 or block `/api/bodies`. Retry no sooner than 30 min after a failure. The committed snapshot keeps the app fully functional offline (orbit shape exact, phase stale — accepted).
+**Caching (`getIssTle()`):** lazy in-memory cache (module-level variable, lives as long as the Worker isolate) **backed by a persistent `TleStore`** (`get`/`put` of a string under the key `iss-tle`, value `{ line1, line2, fetchedAt }` as JSON): the `TLE_CACHE` Workers KV namespace in production, a gitignored `packages/backend/.cache/iss-tle.json` file in local dev (`dev.ts`). Without it every cold isolate — and every Cloudflare location — would re-fetch, which is what gets the host IP throttled. The store is read lazily on the first call of an isolate and written after every successful fetch; tests pass no store (or an in-memory fake), and all store I/O is best-effort (a failing or corrupt store never throws). TTL **24 h** (the TLE is published 2–3×/day). On any failure of **both** sources (network, non-200, malformed body) the previous cached TLE is served, or the committed snapshot in `data/issTle.ts` — a TLE fetch failure never produces a 500 nor blocks `/api/bodies`. After a failure, the next attempt waits at least 30 min. The committed snapshot keeps the app fully functional offline (orbit shape exact, phase stale — accepted).
 
 **Parsing (`parseTle(line1, line2)`)** — 1-indexed fixed columns:
 
@@ -181,7 +182,7 @@ Both via native Node `fetch`.
 | mean anomaly M (deg) | 2 | 44–51 | `325.0288` |
 | mean motion n (rev/day) | 2 | 53–63 | `15.49512571` |
 
-Epoch year: `YY ≤ 56 → 2000+YY`, else `1900+YY`; day-of-year is 1-based fractional UTC (`Date.UTC(year, 0, 1) + (ddd − 1) × 86 400 000`). No checksum validation (out of scope). Reference TLE for the parser unit tests:
+Epoch year: `YY ≤ 56 → 2000+YY`, else `1900+YY`; day-of-year is 1-based fractional UTC (`Date.UTC(year, 0, 1) + (ddd − 1) × 86 400 000`). No checksum validation. Reference TLE for the parser unit tests:
 
 ```
 1 25544U 98067A   24001.50000000  .00016717  00000-0  30571-3 0  9991
@@ -205,9 +206,9 @@ uEq                = u₀ + 360 · n · ΔdaysSinceTleEpoch        // argument o
 ΩEq                = Ω₀ + Ω̇ · ΔdaysSinceTleEpoch             // precessed RAAN (equatorial)
 ```
 
-with `J2 = 1.08263e-3` and `Re = 6378.137 km` (doc 03). The ISS orbit plane regresses ~5°/day, so the RAAN **must** be propagated from the TLE epoch or the rendered position drifts up to ~5° between TLE refreshes.
+with `J2 = 1.08263e-3` and `Re = 6378.137 km` (doc 03). The ISS orbit plane regresses ~5°/day; propagating the RAAN from the TLE epoch keeps the rendered position from drifting up to ~5° between TLE refreshes.
 
-**Equatorial → ecliptic conversion (`ephemeris/frames.ts`).** TLE inclination/RAAN are measured against Earth's **equator** and the vernal point, but the frontend renders every orbit in the **ecliptic** plane (doc 05). Using the raw equatorial elements tilts the orbit plane by the obliquity and shifts the rendered sub-satellite point by up to ~23° (mostly in longitude — the "missing Y rotation" symptom). Convert with `equatorialToEcliptic(i, ΩEq, uEq, ε)`, ε = Earth's obliquity 23.44° (doc 03):
+**Equatorial → ecliptic conversion (`ephemeris/frames.ts`).** TLE inclination/RAAN are measured against Earth's **equator** and the vernal point, but the frontend renders every orbit in the **ecliptic** plane (doc 05). Using the raw equatorial elements tilts the orbit plane by the obliquity and shifts the rendered sub-satellite point by up to ~23° (mostly in longitude — the "missing Y rotation" symptom). Conversion: `equatorialToEcliptic(i, ΩEq, uEq, ε)`, ε = Earth's obliquity 23.44° (doc 03):
 
 ```
 R    = Rx(−ε) · Rz(Ω) · Rx(i)         // orbit orientation, equatorial→ecliptic (z-up)
@@ -224,11 +225,11 @@ rotationAngleDeg = orbitalAngleDeg     // LVLH attitude: the ISS keeps the same 
 
 DTO mapping: `inclinationDeg = i′`, `nodeLonDeg = Ω′`, `orbitalAngleDeg = u′`, `eccentricity: 0`, `rotationPeriodHours = orbitalPeriodDays × 24`. Residual error vs real trackers is < ~1° (TLE freshness + circular approximation). This replaces the earlier POC simplification that fed raw equatorial elements into the ecliptic scene.
 
-All `mod 360` operations must return values in `[0, 360)` **including for negative inputs**: use `((x % 360) + 360) % 360`.
+All `mod 360` operations return values in `[0, 360)` **including for negative inputs**: `((x % 360) + 360) % 360` (`mod360()` in `kepler.ts`).
 
-## Required unit tests (Vitest)
+## Unit tests (Vitest)
 
-These expected values were produced by a reference implementation of the exact algorithms above. Tolerances are generous on purpose.
+The current test suite and its reference values (produced by a reference implementation of the algorithms above; tolerances are generous on purpose).
 
 `ephemeris/julian.test.ts`
 1. `JD(2000-01-01T12:00:00Z)` = 2451545.0 exactly; `T` = 0.
@@ -268,7 +269,12 @@ These expected values were produced by a reference implementation of the exact a
 22. `parseTle` on the reference TLE of step E → epoch `2024-01-01T12:00:00.000Z`, inclination 51.6416, RAAN 247.4627, e 0.0006703, ω 130.5360, M 325.0288, n 15.49512571 (exact field values).
 23. `deriveCircularElements` on the same TLE → `orbitalPeriodDays` = **0.06454 ± 0.0001**, `semiMajorAxisKm` = **6 796 ± 5**, `u₀` = **95.565 ± 0.01**.
 24. `GET /api/bodies` → contains the `iss`: `type === "satellite"`, `parentId === "earth"`, `orbitalAngleDeg` ∈ [0, 360), `inclinationDeg` ∈ [51, 52.5], `nodeLonDeg` ∈ [0, 360), `semiMajorAxisKm` ∈ [6 600, 6 900], `rotationAngleDeg === orbitalAngleDeg`; every **non-satellite** body has `nodeLonDeg === null`. (S23)
-25. Offline fallback: with the CelesTrak fetch failing (injected/mocked — the fetch function must be injectable for this), `getIssTle()` returns the committed snapshot and `/api/bodies` still answers 200 with a valid iss entry. (S23)
+25. Offline fallback: with the CelesTrak fetch failing (injected `fetchFn`), `getIssTle()` returns the committed snapshot and `/api/bodies` still answers 200 with a valid iss entry. (S23)
+
+`tle.test.ts` also covers: J2 nodal regression (`raanRateDegPerDay` ≈ −4.96 °/day for the reference TLE), the wheretheiss.at fallback, offline mode never calling `fetch`, the 24 h in-memory cache, persistence in / reuse from the `TleStore`, and a corrupt store entry being ignored.
+
+`ephemeris/frames.test.ts`
+26. `equatorialToEcliptic`: Ω = 0 tilts the plane by exactly the obliquity with node and u unchanged; an equatorial orbit (i = 0) becomes the ecliptic-vs-equator plane with node at 180°; the reference TLE (i = 51.6416, Ω = 247.4627) gives an ecliptic inclination ≈ 63.26°; every output angle is in `[0, 360)`.
 
 ## package.json scripts (backend)
 
@@ -277,7 +283,7 @@ These expected values were produced by a reference implementation of the exact a
   "scripts": {
     "dev": "tsx watch src/dev.ts",
     "dev:online": "ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit"
   }
