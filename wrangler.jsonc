@@ -13,11 +13,12 @@
   "preview_urls": false,
 
   // Frontend build output (`pnpm --filter @solar/frontend build`). Path-based
-  // routes (/earth, /saturn…) fall back to index.html; /api/* always hits the Worker.
+  // routes (/earth, /saturn…) fall back to index.html; /api/* and the MCP
+  // endpoint /mcp always hit the Worker.
   "assets": {
     "directory": "packages/frontend/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/mcp"]
   },
 
   // Production fetches the ISS TLE (at most once per 24 h). `pnpm dev:worker` overrides

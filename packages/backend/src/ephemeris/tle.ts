@@ -24,7 +24,9 @@ const MU_KM3_S2 = 398_600.4418;
 // Earth's second zonal harmonic and equatorial radius (doc 03) — for the J2
 // nodal precession of the ISS orbit plane (≈ −5°/day).
 const J2 = 1.08263e-3;
-const RE_KM = 6378.137;
+/** Earth's equatorial radius, WGS-84 (doc 03). */
+export const EARTH_EQUATORIAL_RADIUS_KM = 6378.137;
+const RE_KM = EARTH_EQUATORIAL_RADIUS_KM;
 const DEG = Math.PI / 180;
 
 const CELESTRAK_URL =
@@ -60,13 +62,26 @@ export interface TleSource {
 
 const STORE_KEY = "iss-tle";
 
+/** Where the served TLE originally came from. */
+export type TleOrigin = "celestrak" | "wheretheiss" | "snapshot" | "unknown";
+
+/** A TLE with its provenance (for `where_is_iss`, which reports source and age). */
+export interface TleWithMeta {
+  tle: ParsedTle;
+  /** Network source of the TLE; "unknown" for a persisted cache written before origins were stored. */
+  origin: TleOrigin;
+  /** When it was fetched from the network; null for the committed snapshot. */
+  fetchedAt: Date | null;
+}
+
 interface StoredTle {
   line1: string;
   line2: string;
   fetchedAt: number;
+  origin?: TleOrigin;
 }
 
-let tleCache: { tle: ParsedTle; fetchedAt: number } | null = null;
+let tleCache: { tle: ParsedTle; fetchedAt: number; origin: TleOrigin } | null = null;
 let lastFailTime = 0;
 let storeLoaded = false;
 
@@ -82,7 +97,11 @@ async function loadStore(store: TleStore): Promise<void> {
     const raw = await store.get(STORE_KEY);
     if (raw === null) return;
     const data = JSON.parse(raw) as StoredTle;
-    tleCache = { tle: parseTle(data.line1, data.line2), fetchedAt: data.fetchedAt };
+    tleCache = {
+      tle: parseTle(data.line1, data.line2),
+      fetchedAt: data.fetchedAt,
+      origin: data.origin ?? "unknown",
+    };
   } catch (err) {
     // Corrupt or unreadable cache — ignore and fetch fresh.
     logger.warn(`TLE store read failed: ${String(err)}`);
@@ -94,9 +113,13 @@ async function saveStore(
   line1: string,
   line2: string,
   fetchedAt: number,
+  origin: TleOrigin,
 ): Promise<void> {
   try {
-    await store.put(STORE_KEY, JSON.stringify({ line1, line2, fetchedAt } satisfies StoredTle));
+    await store.put(
+      STORE_KEY,
+      JSON.stringify({ line1, line2, fetchedAt, origin } satisfies StoredTle),
+    );
   } catch (err) {
     // Persistence is best-effort — the in-memory cache still holds the TLE.
     logger.warn(`TLE store write failed: ${String(err)}`);
@@ -158,22 +181,57 @@ export function raanRateDegPerDay(tle: ParsedTle, semiMajorAxisKm: number): numb
 }
 
 /**
+ * J2 secular drift of the argument of latitude, in deg/day, on top of the mean
+ * motion (doc 02 step E). For a near-circular orbit it is the sum of the perigee
+ * advance and the mean-anomaly correction:
+ * u̇_J2 = (3/4) · J2 · (Re/a)² · n · [(5 cos²i − 1) + (3 cos²i − 1)], n in deg/day.
+ * For the ISS this is ≈ +4.4 °/day (~500 km along-track per day if ignored).
+ */
+export function argLatJ2RateDegPerDay(tle: ParsedTle, semiMajorAxisKm: number): number {
+  const cos2i = Math.cos(tle.inclination * DEG) ** 2;
+  return (
+    0.75 *
+    J2 *
+    (RE_KM / semiMajorAxisKm) ** 2 *
+    (360 * tle.meanMotion) *
+    (5 * cos2i - 1 + (3 * cos2i - 1))
+  );
+}
+
+/**
  * Return the current ISS TLE, fetching from CelesTrak when needed.
  * Cached 24 h; falls back to the committed snapshot on any failure.
  * A fetch failure never throws — the API must never 500 because of this.
  */
-export async function getIssTle({
+export async function getIssTle(source: TleSource = {}): Promise<ParsedTle> {
+  return (await getIssTleWithMeta(source)).tle;
+}
+
+/** The snapshot fallback with its provenance. */
+function snapshotWithMeta(): TleWithMeta {
+  return { tle: getSnapshotTle(), origin: "snapshot", fetchedAt: null };
+}
+
+/** The in-memory cache entry with its provenance. */
+function cachedWithMeta(entry: { tle: ParsedTle; fetchedAt: number; origin: TleOrigin }): TleWithMeta {
+  // fetchedAt 0 marks the snapshot stored after a double failure.
+  if (entry.fetchedAt === 0) return snapshotWithMeta();
+  return { tle: entry.tle, origin: entry.origin, fetchedAt: new Date(entry.fetchedAt) };
+}
+
+/** `getIssTle()` plus where the TLE came from and when it was fetched — same caching rules. */
+export async function getIssTleWithMeta({
   offline = true,
   store,
   fetchFn = globalThis.fetch,
-}: TleSource = {}): Promise<ParsedTle> {
+}: TleSource = {}): Promise<TleWithMeta> {
   if (!storeLoaded && store !== undefined) await loadStore(store);
   const now = Date.now();
 
   if (tleCache !== null && now - tleCache.fetchedAt < TTL_MS) {
     const ageH = ((now - tleCache.fetchedAt) / 3_600_000).toFixed(1);
     logger.info(`serving cached TLE (age ${ageH}h, epoch ${tleCache.tle.epochDate.toISOString()})`);
-    return tleCache.tle;
+    return cachedWithMeta(tleCache);
   }
 
   // Local/offline: skip the network entirely; the stored cache (even stale) or the
@@ -182,40 +240,40 @@ export async function getIssTle({
   if (offline) {
     const src = tleCache !== null ? "stored cache" : "committed snapshot";
     logger.info(`OFFLINE mode → serving ${src} (no network)`);
-    return tleCache?.tle ?? getSnapshotTle();
+    return tleCache !== null ? cachedWithMeta(tleCache) : snapshotWithMeta();
   }
 
   if (now - lastFailTime < RETRY_COOLDOWN_MS) {
     const src = tleCache !== null ? "cached TLE" : "committed snapshot";
     logger.warn(`in retry cooldown (last failure < 30 min ago) → serving ${src}`);
-    return tleCache?.tle ?? getSnapshotTle();
+    return tleCache !== null ? cachedWithMeta(tleCache) : snapshotWithMeta();
   }
 
   // Primary CelesTrak, then the wheretheiss.at fallback; first success wins.
   logger.info("cache stale/empty → fetching fresh TLE from the network");
   let lines = await fetchCelesTrak(fetchFn);
-  let source = "CelesTrak";
+  let origin: TleOrigin = "celestrak";
   if (lines === null) {
     lines = await fetchWhereTheIss(fetchFn);
-    source = "wheretheiss.at";
+    origin = "wheretheiss";
   }
   if (lines !== null) {
     const tle = parseTle(lines[0], lines[1]);
-    tleCache = { tle, fetchedAt: now };
-    if (store !== undefined) await saveStore(store, lines[0], lines[1], now);
-    logger.info(`fetched fresh TLE from ${source} (epoch ${tle.epochDate.toISOString()})`);
-    return tle;
+    tleCache = { tle, fetchedAt: now, origin };
+    if (store !== undefined) await saveStore(store, lines[0], lines[1], now, origin);
+    logger.info(`fetched fresh TLE from ${origin} (epoch ${tle.epochDate.toISOString()})`);
+    return { tle, origin, fetchedAt: new Date(now) };
   }
 
   lastFailTime = now;
   if (tleCache !== null) {
     logger.warn("both sources failed → serving previously cached TLE");
-    return tleCache.tle;
+    return cachedWithMeta(tleCache);
   }
   logger.warn("both sources failed and no cache → serving committed snapshot");
   const snapshot = getSnapshotTle();
-  tleCache = { tle: snapshot, fetchedAt: 0 }; // fetchedAt 0 → will retry after TTL
-  return snapshot;
+  tleCache = { tle: snapshot, fetchedAt: 0, origin: "snapshot" }; // fetchedAt 0 → will retry after TTL
+  return snapshotWithMeta();
 }
 
 /** Fetch the 2 TLE lines from CelesTrak (plain text), or null on any failure. */

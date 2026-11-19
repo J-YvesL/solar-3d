@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodiesRoute } from "./routes/bodies";
+import { serveMcp } from "./mcp/handler";
 import { createLogger, setLogLevel } from "./logger";
 import type { AppEnv } from "./env";
 
@@ -46,10 +47,14 @@ async function errorDetail(res: Response): Promise<string> {
 export function createApp() {
   const app = new Hono<AppEnv>();
   app.use("/api/*", requestLogger);
+  app.use("/mcp", requestLogger);
 
   app.get("/api/health", (c) => c.json({ status: "ok" }));
 
   app.route("/api/bodies", bodiesRoute);
+
+  // MCP server (Streamable HTTP, stateless) — tools for AI agents.
+  app.all("/mcp", (c) => serveMcp(c.req.raw, c.env));
 
   return app;
 }

@@ -3,6 +3,7 @@ import {
   parseTle,
   deriveCircularElements,
   getIssTle,
+  getIssTleWithMeta,
   raanRateDegPerDay,
   resetTleCache,
 } from "./tle";
@@ -145,5 +146,50 @@ describe("getIssTle — fetch fallback chain", () => {
     const store = { get: async () => "{not json", put: async () => undefined };
     const tle = await getIssTle({ store });
     expect(tle.inclination).toBeCloseTo(51.6, 1);
+  });
+});
+
+describe("getIssTleWithMeta — provenance for where_is_iss", () => {
+  const online = { offline: false } as const;
+
+  it("offline without cache → committed snapshot, no fetch date", async () => {
+    const meta = await getIssTleWithMeta();
+    expect(meta.origin).toBe("snapshot");
+    expect(meta.fetchedAt).toBeNull();
+  });
+
+  it("a CelesTrak fetch is reported as such, and survives a cold isolate via the store", async () => {
+    const kv = new Map<string, string>();
+    const store = {
+      get: async (key: string) => kv.get(key) ?? null,
+      put: async (key: string, value: string) => void kv.set(key, value),
+    };
+    vi.stubGlobal("fetch", async () => {
+      return { ok: true, text: async () => `${REF_LINE1}\n${REF_LINE2}` } as Response;
+    });
+    const fresh = await getIssTleWithMeta({ ...online, store });
+    expect(fresh.origin).toBe("celestrak");
+    expect(fresh.fetchedAt).toBeInstanceOf(Date);
+    resetTleCache();
+    const cold = await getIssTleWithMeta({ store }); // offline: served from the store
+    expect(cold.origin).toBe("celestrak");
+    expect(cold.fetchedAt?.getTime()).toBe(fresh.fetchedAt?.getTime());
+  });
+
+  it("the wheretheiss.at fallback is reported as such", async () => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (String(url).includes("celestrak")) return { ok: false, status: 403 } as Response;
+      return {
+        ok: true,
+        json: async () => ({ line1: FALLBACK_LINE1, line2: FALLBACK_LINE2 }),
+      } as Response;
+    });
+    expect((await getIssTleWithMeta(online)).origin).toBe("wheretheiss");
+  });
+
+  it("both sources failing → snapshot provenance, also on the next call", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    expect((await getIssTleWithMeta(online)).origin).toBe("snapshot");
+    expect((await getIssTleWithMeta(online)).origin).toBe("snapshot");
   });
 });

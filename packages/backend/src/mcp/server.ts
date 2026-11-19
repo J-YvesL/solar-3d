@@ -1,0 +1,38 @@
+import { McpServer, type McpRequestContext } from "@modelcontextprotocol/server";
+import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/validators/cf-worker";
+import pkg from "../../package.json";
+import { isTleOffline, type Bindings } from "../env";
+import { createLogger } from "../logger";
+import { registerWhereIsIss } from "./tools/whereIsIss";
+
+const logger = createLogger("mcp");
+
+/** Tool list and discovery change only with a deploy: let clients cache them for an hour. */
+const STABLE = { ttlMs: 3_600_000, cacheScope: "public" } as const;
+
+const INSTRUCTIONS =
+  "solar-3d computes real positions in the solar system. Use where_is_iss to find where the " +
+  "International Space Station is above Earth, then name the country, region or ocean it is over.";
+
+/**
+ * Builds one MCP server instance. `createMcpHandler` calls this per HTTP request
+ * (stateless), for both the 2026-07-28 era and the 2025-era fallback.
+ */
+export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestContext): McpServer {
+  const server = new McpServer(
+    { name: "solar-3d", title: "Solar System 3D", version: pkg.version },
+    {
+      instructions: INSTRUCTIONS,
+      // @cfworker/json-schema works on Workers (no `new Function`) and on Node alike.
+      jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
+      cacheHints: { "tools/list": STABLE, "server/discover": STABLE },
+    },
+  );
+
+  const protocol = ctx.requestInfo?.headers.get("mcp-protocol-version") ?? "none";
+  const onCall = (tool: string, ms: number): void =>
+    logger.info(`tool ${tool} (${ms}ms) era=${ctx.era} protocol=${protocol}`);
+
+  registerWhereIsIss(server, { offline: isTleOffline(env), store: env?.TLE_CACHE }, onCall);
+  return server;
+}

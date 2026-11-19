@@ -5,7 +5,8 @@ import { type PlanetId } from "../data/keplerianElements";
 import { daysSinceJ2000 } from "./julian";
 import { equatorialToEcliptic } from "./frames";
 import { mod360, planetOrbitalAngle } from "./kepler";
-import { deriveCircularElements, getIssTle, raanRateDegPerDay, type TleSource } from "./tle";
+import { getIssTle, type TleSource } from "./tle";
+import { propagateIss } from "./issOrbit";
 
 // Earth's obliquity (doc 03 Table — Earth axialTiltDeg): the equatorial→ecliptic
 // rotation angle used to place the ISS orbit plane in the scene's ecliptic frame.
@@ -65,19 +66,14 @@ export async function computeBodyStates(date: Date, tleSource?: TleSource): Prom
 
   // ISS: orbit from a live TLE (falls back to committed snapshot on any failure — doc 02 step E)
   const issTle = await getIssTle(tleSource);
-  const { orbitalPeriodDays, semiMajorAxisKm, u0 } = deriveCircularElements(issTle);
-  const deltaFromTleEpoch =
-    (date.getTime() - issTle.epochDate.getTime()) / 86_400_000;
-
   // Propagate the argument of latitude and the J2-precessing node from the TLE epoch,
   // then convert the equatorial elements to the scene's ecliptic frame (doc 02 step E).
-  const argLatEquatorial = u0 + 360 * issTle.meanMotion * deltaFromTleEpoch;
-  const raanEquatorial =
-    issTle.raan + raanRateDegPerDay(issTle, semiMajorAxisKm) * deltaFromTleEpoch;
+  const orbit = propagateIss(issTle, date);
+  const { orbitalPeriodDays, semiMajorAxisKm } = orbit;
   const ecliptic = equatorialToEcliptic(
-    issTle.inclination,
-    raanEquatorial,
-    argLatEquatorial,
+    orbit.inclinationDeg,
+    orbit.raanDeg,
+    orbit.argLatDeg,
     EARTH_OBLIQUITY_DEG,
   );
 
