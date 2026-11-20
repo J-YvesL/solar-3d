@@ -24,6 +24,13 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: fileURLToPath(new URL("./src/widget/body-viewer.html", import.meta.url)),
+      // zod's sources have comments that mention `@__PURE__` in prose; Rollup flags them as
+      // misplaced annotations and drops the comments (no effect on the output). Silence only
+      // that warning, only for zod.
+      onwarn(warning, warn) {
+        if (warning.code === "INVALID_ANNOTATION" && warning.id?.includes("/zod/")) return;
+        warn(warning);
+      },
     },
   },
 });

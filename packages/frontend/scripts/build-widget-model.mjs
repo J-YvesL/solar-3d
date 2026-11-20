@@ -3,20 +3,37 @@
 // The widget runs in a sandboxed iframe whose CSP forbids WebAssembly and fetching blob: or
 // data: URLs, so it cannot load iss.glb as the site does: its geometry is meshopt-compressed
 // (EXT_meshopt_compression, decoded by a WebAssembly module) and its textures are embedded
-// images that GLTFLoader fetches through blob: URLs. This script decodes the meshopt buffers
-// here, under Node, and turns every embedded image into a data: URI, which the widget loads
-// as <img> (img-src data:). Same meshes, materials and textures; larger file (no meshopt).
+// images that GLTFLoader fetches through blob: URLs. Cloudflare does not compress
+// model/gltf-binary either, so the file must also be small on its own (target ≤ 1 MiB).
+//
+// Here, under Node (gltf-transform + meshoptimizer):
+//  1. decode the meshopt buffers;
+//  2. drop the normals — the model is hard-edged, so per-face normals split every vertex and
+//     block simplification; GLTFLoader then renders the meshes with flat shading, which
+//     gives the same faceted look;
+//  3. weld and simplify (meshoptimizer, permissive across UV seams), then re-quantize;
+//  4. turn every embedded image into a data: URI, which the widget loads as <img>
+//     (img-src data:), and write a plain GLB with no compression extension.
 //
 // Usage: node scripts/build-widget-model.mjs — run by `build:widget`; skipped while the
-// output is newer than iss.glb. The output is gitignored.
+// output is newer than iss.glb and this script. The output is gitignored.
 
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { dedup, prune, quantize, simplify, weld } from "@gltf-transform/functions";
+import { MeshoptDecoder, MeshoptSimplifier } from "meshoptimizer";
 
 const SOURCE = fileURLToPath(new URL("../public/models/iss.glb", import.meta.url));
 const OUTPUT = fileURLToPath(new URL("../public/models/iss-widget.glb", import.meta.url));
-const MESHOPT = "EXT_meshopt_compression";
+const SELF = fileURLToPath(import.meta.url);
+
+/** Fraction of the triangles kept, and the maximum error relative to the model's extent. */
+const SIMPLIFY_RATIO = 0.15;
+const SIMPLIFY_ERROR = 0.01;
+const MAX_BYTES = 1024 * 1024;
+
 const JSON_CHUNK = 0x4e4f534a;
 const BIN_CHUNK = 0x004e4942;
 
@@ -28,10 +45,37 @@ const mtime = (path) => {
   }
 };
 
-if (mtime(OUTPUT) > mtime(SOURCE)) {
+if (mtime(OUTPUT) > Math.max(mtime(SOURCE), mtime(SELF))) {
   console.log("build-widget-model: iss-widget.glb is up to date");
   process.exit(0);
 }
+
+await MeshoptDecoder.ready;
+await MeshoptSimplifier.ready;
+
+// gltf-transform calls simplify() without these flags: Permissive lets edges collapse across
+// UV seams (the model has many), Prune drops the small disconnected parts that vanish anyway.
+const simplifier = Object.create(MeshoptSimplifier);
+simplifier.simplify = (indices, positions, stride, target, error, flags = []) =>
+  MeshoptSimplifier.simplify(indices, positions, stride, target, error, [...flags, "Permissive", "Prune"]);
+
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
+const doc = await io.read(SOURCE);
+for (const extension of doc.getRoot().listExtensionsUsed()) {
+  if (extension.extensionName === "EXT_meshopt_compression") extension.dispose();
+}
+for (const mesh of doc.getRoot().listMeshes()) {
+  for (const primitive of mesh.listPrimitives()) primitive.getAttribute("NORMAL")?.dispose();
+}
+await doc.transform(
+  weld(),
+  simplify({ simplifier, ratio: SIMPLIFY_RATIO, error: SIMPLIFY_ERROR }),
+  dedup(),
+  prune(),
+  quantize(),
+);
 
 /** Splits a GLB into its JSON document and its binary chunk. */
 function readGlb(bytes) {
@@ -74,10 +118,8 @@ function writeGlb(json, bin) {
   return out;
 }
 
-await MeshoptDecoder.ready;
-const { json, bin } = readGlb(new Uint8Array(readFileSync(SOURCE)));
-
-// Images become data: URIs; their buffer views are dropped.
+// Images become data: URIs; the remaining buffer views are packed into a new binary chunk.
+const { json, bin } = readGlb(await io.writeBinary(doc));
 const imageViews = new Set();
 for (const image of json.images ?? []) {
   if (image.bufferView === undefined) continue;
@@ -89,46 +131,26 @@ for (const image of json.images ?? []) {
   delete image.mimeType;
 }
 
-// Every other buffer view lands, decoded, in one new binary buffer.
 const parts = [];
 let length = 0;
 const newIndex = new Map();
 const bufferViews = [];
 json.bufferViews.forEach((bv, index) => {
   if (imageViews.has(index)) return;
-  const ext = bv.extensions?.[MESHOPT];
-  let bytes;
-  if (ext !== undefined) {
-    const source = bin.subarray(ext.byteOffset ?? 0, (ext.byteOffset ?? 0) + ext.byteLength);
-    bytes = new Uint8Array(ext.count * ext.byteStride);
-    MeshoptDecoder.decodeGltfBuffer(bytes, ext.count, ext.byteStride, source, ext.mode, ext.filter);
-  } else {
-    bytes = bin.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength);
-  }
+  const bytes = bin.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength);
   const padding = (4 - (length % 4)) % 4;
   if (padding > 0) parts.push(new Uint8Array(padding));
   length += padding;
-  const view = { buffer: 0, byteOffset: length, byteLength: bytes.length };
-  if (bv.byteStride !== undefined) view.byteStride = bv.byteStride;
-  if (bv.target !== undefined) view.target = bv.target;
-  if (bv.name !== undefined) view.name = bv.name;
   parts.push(bytes);
-  length += bytes.length;
   newIndex.set(index, bufferViews.length);
-  bufferViews.push(view);
+  bufferViews.push({ ...bv, buffer: 0, byteOffset: length });
+  length += bytes.length;
 });
-
-const remap = (index) => {
-  const mapped = newIndex.get(index);
-  if (mapped === undefined) throw new Error(`buffer view ${index} dropped but still used`);
-  return mapped;
-};
 for (const accessor of json.accessors ?? []) {
-  if (accessor.bufferView !== undefined) accessor.bufferView = remap(accessor.bufferView);
-  if (accessor.sparse !== undefined) {
-    accessor.sparse.indices.bufferView = remap(accessor.sparse.indices.bufferView);
-    accessor.sparse.values.bufferView = remap(accessor.sparse.values.bufferView);
-  }
+  if (accessor.bufferView === undefined) continue;
+  const mapped = newIndex.get(accessor.bufferView);
+  if (mapped === undefined) throw new Error(`buffer view ${accessor.bufferView} dropped but still used`);
+  accessor.bufferView = mapped;
 }
 
 const newBin = new Uint8Array(length);
@@ -139,11 +161,10 @@ for (const part of parts) {
 }
 json.bufferViews = bufferViews;
 json.buffers = [{ byteLength: newBin.length }];
-const keep = (list) => list?.filter((name) => name !== MESHOPT);
-json.extensionsUsed = keep(json.extensionsUsed);
-json.extensionsRequired = keep(json.extensionsRequired);
-if (json.extensionsRequired?.length === 0) delete json.extensionsRequired;
 
 const glb = writeGlb(json, newBin);
+if (glb.length > MAX_BYTES) {
+  throw new Error(`iss-widget.glb is ${glb.length} bytes, over the ${MAX_BYTES}-byte budget`);
+}
 writeFileSync(OUTPUT, glb);
-console.log(`build-widget-model: iss-widget.glb written (${(glb.length / 1048576).toFixed(1)} MiB)`);
+console.log(`build-widget-model: iss-widget.glb written (${(glb.length / 1024).toFixed(0)} KiB)`);
