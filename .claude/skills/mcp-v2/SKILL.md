@@ -81,6 +81,15 @@ server.registerTool("where_is_iss", {
 - Version de protocole pour les logs : `ctx.era` dans la fabrique, plus l'en-tête `mcp-protocol-version` de `ctx.requestInfo`.
 - Dépréciés en 2026-07-28 : logging MCP (`ctx.mcpReq.log`), sampling, elicitation poussée par le serveur. Pour demander une saisie, utiliser `inputRequired(...)` (MRTR).
 
+## Widget MCP Apps (`@modelcontextprotocol/ext-apps` 2.1.0)
+
+- Côté serveur, importer seulement `@modelcontextprotocol/ext-apps/server` (`registerAppTool`, `registerAppResource`, `RESOURCE_MIME_TYPE`) : quelques lignes sans dépendance, rien de lourd dans le Worker. Les types (`McpUiResourceMeta`) se prennent en `import type` depuis `@modelcontextprotocol/ext-apps`.
+- `registerAppTool(server, name, { ..., _meta: { ui: { resourceUri } } }, cb)` ajoute aussi la clé ancienne `_meta["ui/resourceUri"]`. Le texte de repli (`content`) reste obligatoire pour les hôtes sans MCP Apps.
+- `registerAppResource(server, name, uri, { _meta: { ui } }, read)` met le MIME `text/html;profile=mcp-app` par défaut dans la liste ; le callback de lecture doit remettre `mimeType` et `_meta.ui` (CSP) sur le contenu, qui prime sur la liste.
+- Mettre `resources/list` et `resources/read` dans `cacheHints`, sinon `ttlMs: 0`.
+- Le HTML du widget est embarqué par un module TS généré (`scripts/embed-widget.mjs` → `mcp/widget/bodyViewerHtml.generated.ts`, gitignoré) : c'est le seul import qui marche tel quel avec wrangler, tsx et vitest. Les scripts `dev`, `test` et `typecheck` du backend le régénèrent ; `deploy` exige le vrai widget (`--require`).
+- Faux hôte : `pnpm dev` puis `http://localhost:3001/mcp/preview?body=mars&lang=fr&width=wide|narrow` (`src/mcpPreview.ts` + `preview/host.ts`, jamais dans le Worker). Il suit le vrai cycle (client MCP → `tools/call` → `resources/read` → iframe `sandbox="allow-scripts"` sous la CSP déclarée → `AppBridge`). `document.body.dataset.ready === "true"` quand le premier résultat est affiché.
+
 ## Format des requêtes (curl et tests)
 
 - **2026-07-28**, en POST avec les en-têtes :
@@ -88,7 +97,7 @@ server.registerTool("where_is_iss", {
   - `accept: application/json, text/event-stream` ;
   - `mcp-protocol-version: 2026-07-28` ;
   - **`mcp-method: <méthode>`** (obligatoire, sinon erreur -32020 « headers and body disagree ») ;
-  - **`mcp-name: <tool>`** pour `tools/call`.
+  - **`mcp-name: <tool>`** pour `tools/call`, et **`mcp-name: <uri>`** pour `resources/read` (sinon -32020 aussi).
 
   Le corps porte l'envelope `params._meta` : `{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{...}}`.
 
@@ -104,6 +113,10 @@ server.registerTool("where_is_iss", {
 - Bundle Worker : `npx wrangler deploy --dry-run --outdir <scratch>`. Vérifier qu'il ne contient ni ajv ni `new Function` (environ 260 Ko compressé).
 
 ## Pièges rencontrés
+
+- Faux hôte `AppBridge` : appeler `bridge.connect(new PostMessageTransport(win, win))` **avant** de remplir `iframe.srcdoc`. Le widget envoie `ui/initialize` dès que son script s'exécute ; si l'hôte se branche après l'événement `load`, le message est perdu et le widget reste vide. La `WindowProxy` de l'iframe est la même avant et après la navigation srcdoc.
+- Chromium `--screenshot --virtual-time-budget` ne laisse pas le temps à l'aller-retour postMessage + `fetch` : capturer par CDP en temps réel (attendre quelques secondes, ou `document.body.dataset.ready`). Les violations de CSP d'une iframe srcdoc arrivent dans la console de la page.
+- Dans les logs du faux hôte, un 405 sur `GET /mcp` est normal : le client tente un flux SSE, que le serveur sans état refuse.
 
 - `pkill -f "src/dev.ts"` tue aussi le shell qui lance la commande, car sa propre ligne de commande correspond au motif. Arrêter le serveur de dev par PID. Lancé via `npx tsx`, il laisse deux processus `node` enfants : les tuer aussi (`pgrep -af src/dev.ts` puis `kill <pids>`).
 - Dans `claude -p`, les tools MCP sont différés : l'agent appelle d'abord `ToolSearch` puis le tool. C'est normal, il suffit de mettre le tool dans `--allowedTools`.

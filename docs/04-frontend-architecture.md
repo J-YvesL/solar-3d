@@ -14,6 +14,7 @@ flowchart LR
 - `three/` imports `domain/`, `@solar/shared/three` and the `three` npm package, and no React.
 - `api/` imports `@solar/shared`, `@solar/shared/text` and `domain/` (to build domain objects from DTOs).
 - `react/` imports everything else, including `@solar/shared/react`; it is the only frontend layer that uses `react` / `react-dom`.
+- `widget/` is not a layer of the site: it is the MCP App view of the `show_body` tool, built separately (see **MCP widget** below). It imports `@solar/shared` (types, `text`, `react`) and `@modelcontextprotocol/ext-apps`, never `domain/`, `three/`, `api/` or `react/`; the site does not import it.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
 
 **What lives in `@solar/shared` (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in `@solar/shared`, split into sub-modules that follow the same layering: `text` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`), `three` (scene building blocks and asset loaders — no React), `react` (the `InfoPanel` component and its card styles). The frontend keeps what is specific to the site: the domain model and scaling, `SceneManager` with its camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
@@ -47,12 +48,20 @@ packages/frontend/src/
     ├── useSolarSystemScene.ts # the React ↔ Three bridge hook (see below)
     ├── useLayout.ts         # "horizontal" | "vertical" from matchMedia (doc 06)
     └── styles.css           # plain CSS, no framework (doc 06 has the layout rules); info-panel placement + card sizing
+└── widget/                  # MCP App view of show_body — separate build, not part of the site bundle
+    ├── body-viewer.html     # entry page of the widget build
+    ├── main.tsx             # ext-apps App: connect to the host, render on each tool result
+    ├── zodJitless.ts        # imported first: zod without JIT (no `new Function` under the host CSP)
+    ├── Widget.tsx           # InfoPanel (@solar/shared/react) + texture credit footer
+    ├── showBodyResult.ts    # parseShowBodyResult(): structuredContent → ShowBodyResult | null
+    └── widget.css           # page background, card placement and sizing (the card look is shared)
 ```
 
 From `@solar/shared` (doc 01), shared with the MCP side:
 
 ```
 packages/shared/src/
+├── showBody.ts              # ShowBodyResult — the show_body structuredContent (backend tool → widget)
 ├── text/                    # pure TS (domain-like)
 │   ├── locale.ts            # S20 — Locale, SUPPORTED_LOCALES, resolveLocale() (doc 09)
 │   ├── strings.ts           # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
@@ -248,11 +257,22 @@ sequenceDiagram
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:widget": "vite build --config vite.widget.config.ts",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit"
   }
 }
 ```
+
+## MCP widget
+
+The `show_body` MCP tool (doc 02) declares a UI resource; its HTML is the widget built from `src/widget/`. `pnpm --filter @solar/frontend build:widget` runs a second Vite build (`vite.widget.config.ts`, root `src/widget/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `packages/frontend/dist-widget/body-viewer.html` (JS and CSS inline, about 395 KB, 113 KB gzip). The backend embeds that file into the Worker source (doc 02); the site build (`vite.config.ts`) does not include it.
+
+- **Host protocol**: `main.tsx` creates the ext-apps `App` and connects to the host over `postMessage`. Each `toolresult` notification whose `structuredContent` parses as a `ShowBodyResult` replaces the view, so successive results reuse the same widget; error results and other content are ignored. The page `lang` follows the result.
+- **Same panel as the site**: `Widget.tsx` renders `InfoPanel` from `@solar/shared/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06). `widget.css` only sets the black page background and the card size (full width up to 480 px); the size the host gives the frame follows the content (ext-apps auto-resize).
+- **Links**: the view runs in a sandboxed iframe and cannot open windows; the texture credit link (doc 08) goes through the host (`app.openLink`).
+- **CSP**: the widget needs nothing beyond inline script and style (no network, no external asset), so it runs under a host's default CSP. zod's JIT is turned off before ext-apps loads (`zodJitless.ts`), and ext-apps' per-message `console.debug` calls are dropped from the bundle (`esbuild.pure`), so the iframe console stays clean.
+- **Checking it**: `pnpm dev` serves a fake host at `/mcp/preview` (doc 02) that calls the tool through `/mcp` and loads the widget like a real host; headless Chromium captures cover it (doc 07).
 
 Vitest runs with `environment: "node"` (configured in `vite.config.ts`): domain and api code needs no DOM. The three and react layers (WebGL, DOM) are verified manually in a real browser (doc 07).

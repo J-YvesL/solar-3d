@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import type { BodyDto } from "@solar/shared";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import type { BodyDto, ShowBodyResult } from "@solar/shared";
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
@@ -13,6 +14,7 @@ import { BODIES } from "../../data/bodies";
 import { localizeBodies } from "../../data/localize";
 import { computeBodyStates } from "../../ephemeris/state";
 import type { TleSource } from "../../ephemeris/tle";
+import { BODY_VIEWER_URI } from "../widget/bodyViewer";
 
 export const SHOW_BODY = "show_body";
 
@@ -64,13 +66,17 @@ export const showBodyOutput = z.object({
 
 export type ShowBodyOutput = z.infer<typeof showBodyOutput>;
 
-/** The tool result for one body among all localized bodies — pure, for tests. */
+/**
+ * The tool result for one body among all localized bodies — pure, for tests. Typed with
+ * the shared `ShowBodyResult` that the widget renders; the registration checks it also
+ * satisfies the output schema above.
+ */
 export function showBody(
   bodies: readonly BodyDto[],
   bodyId: string,
   lang: Locale,
   date: Date,
-): ShowBodyOutput {
+): ShowBodyResult {
   const body = bodies.find((b) => b.id === bodyId);
   if (body === undefined) throw new Error(`Unknown body: ${bodyId}`);
   const context = panelContextFor(body, bodies);
@@ -108,7 +114,10 @@ export function registerShowBody(
   tleSource: TleSource,
   onCall: (tool: string, ms: number) => void,
 ): void {
-  server.registerTool(
+  // registerAppTool links the tool to its widget (_meta.ui.resourceUri, plus the legacy
+  // "ui/resourceUri" key); hosts without MCP Apps ignore it and use the text content.
+  registerAppTool(
+    server,
     SHOW_BODY,
     {
       title: "Show a solar system body",
@@ -121,6 +130,7 @@ export function registerShowBody(
       inputSchema: showBodyInput,
       outputSchema: showBodyOutput,
       annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
+      _meta: { ui: { resourceUri: BODY_VIEWER_URI } },
     },
     async ({ bodyId, lang, date }) => {
       const start = Date.now();
@@ -128,7 +138,10 @@ export function registerShowBody(
       const bodies = localizeBodies(await computeBodyStates(at, tleSource), lang);
       const out = showBody(bodies, bodyId, lang, at);
       onCall(SHOW_BODY, Date.now() - start);
-      return { content: [{ type: "text", text: panelText(out.panel) }], structuredContent: out };
+      // The shared result type must fit the output schema (checked here at compile time);
+      // spreading the DTO gives it the index signature of the schema's loose object.
+      const structuredContent: ShowBodyOutput = { ...out, body: { ...out.body } };
+      return { content: [{ type: "text", text: panelText(out.panel) }], structuredContent };
     },
   );
 }

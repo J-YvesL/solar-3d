@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @solar/backend dev\" \"pnpm --filter @solar/frontend dev\"",
     "build": "pnpm -r build",
-    "deploy": "pnpm --filter @solar/frontend build && wrangler deploy",
-    "dev:worker": "wrangler dev --port 3001 --var ISS_TLE_OFFLINE:1",
+    "deploy": "pnpm --filter @solar/frontend build:widget && pnpm --filter @solar/frontend build && pnpm --filter @solar/backend embed-widget --require && wrangler deploy",
+    "dev:worker": "pnpm --filter @solar/backend embed-widget && wrangler dev --port 3001 --var ISS_TLE_OFFLINE:1",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",

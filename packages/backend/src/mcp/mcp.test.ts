@@ -5,6 +5,8 @@ import { parseTle } from "../ephemeris/tle";
 import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "../data/issTle";
 import { whereIsIss, whereIsIssOutput, whereIsIssText } from "./tools/whereIsIss";
 import { showBodyOutput } from "./tools/showBody";
+import { BODY_VIEWER_URI } from "./widget/bodyViewer";
+import { BODY_VIEWER_BUILT, BODY_VIEWER_HTML } from "./widget/bodyViewerHtml.generated";
 
 // Integration tests of /mcp through the Hono app (no port, no network; no bindings → TLE offline).
 // Hand-built requests carry no Host header, so each sets one as a real HTTP client would.
@@ -45,6 +47,7 @@ async function modern(method: string, params: Record<string, unknown> = {}): Pro
     "mcp-method": method,
   };
   if (typeof params["name"] === "string") headers["mcp-name"] = params["name"];
+  if (typeof params["uri"] === "string") headers["mcp-name"] = params["uri"];
   const body = {
     jsonrpc: "2.0",
     id: 1,
@@ -152,6 +155,69 @@ describe("/mcp — protocol 2026-07-28", () => {
   });
 });
 
+const MCP_APP_MIME = "text/html;profile=mcp-app";
+
+interface ResourceContents {
+  contents: { uri: string; mimeType?: string; text?: string; _meta?: { ui?: unknown } }[];
+}
+
+/** Checks the resources/read result of the widget, whatever the protocol era. */
+function expectWidget(result: Record<string, unknown> | undefined): void {
+  const [content] = (result as unknown as ResourceContents).contents;
+  expect(content?.uri).toBe(BODY_VIEWER_URI);
+  expect(content?.mimeType).toBe(MCP_APP_MIME);
+  expect(content?.text).toBe(BODY_VIEWER_HTML);
+  expect(content?.text).toMatch(/^<!doctype html>/i);
+  expect(content?._meta?.ui).toEqual({
+    csp: { connectDomains: [], resourceDomains: [] },
+    prefersBorder: false,
+  });
+}
+
+describe("/mcp — MCP Apps widget (2026-07-28)", () => {
+  it("resources/list lists the ui:// widget with the MCP App MIME type", async () => {
+    const { result } = await modern("resources/list");
+    const resources = result?.["resources"] as { uri: string; mimeType?: string }[];
+    expect(resources).toContainEqual(
+      expect.objectContaining({ uri: BODY_VIEWER_URI, mimeType: MCP_APP_MIME }),
+    );
+    expect(result?.["ttlMs"]).toBeGreaterThan(0);
+  });
+
+  it("resources/read returns the embedded widget HTML with its CSP metadata", async () => {
+    const { result } = await modern("resources/read", { uri: BODY_VIEWER_URI });
+    expectWidget(result);
+  });
+
+  it("show_body links to the widget; where_is_iss has no UI", async () => {
+    const { result } = await modern("tools/list");
+    const tools = (
+      result as unknown as { tools: { name: string; _meta?: Record<string, unknown> }[] }
+    ).tools;
+    const show = tools.find((t) => t.name === "show_body");
+    expect(show?._meta?.["ui"]).toEqual({ resourceUri: BODY_VIEWER_URI });
+    expect(show?._meta?.["ui/resourceUri"]).toBe(BODY_VIEWER_URI);
+    expect(tools.find((t) => t.name === "where_is_iss")?._meta?.["ui"]).toBeUndefined();
+  });
+
+  it("show_body keeps its text fallback for hosts without MCP Apps", async () => {
+    const { result } = await modern("tools/call", {
+      name: "show_body",
+      arguments: { bodyId: "mars" },
+    });
+    const content = result?.["content"] as { type: string; text: string }[];
+    expect(content[0]?.type).toBe("text");
+    expect(content[0]?.text).toMatch(/^Mars — /);
+  });
+
+  it.runIf(BODY_VIEWER_BUILT)(
+    "the embedded HTML is the real widget build, not the placeholder",
+    () => {
+      expect(BODY_VIEWER_HTML).not.toMatch(/widget is not built/);
+    },
+  );
+});
+
 describe("/mcp — 2025-era fallback (stateless)", () => {
   it("initialize negotiates 2025-11-25", async () => {
     const { result } = await legacy("initialize", {
@@ -169,6 +235,18 @@ describe("/mcp — 2025-era fallback (stateless)", () => {
     expect(() => whereIsIssOutput.parse(call.result?.["structuredContent"])).not.toThrow();
     const body = await legacy("tools/call", { name: "show_body", arguments: { bodyId: "titan" } });
     expect(showBodyOutput.parse(body.result?.["structuredContent"]).parent?.id).toBe("saturn");
+  });
+
+  it("serves the widget resource and the tool link too", async () => {
+    const list = await legacy("resources/list");
+    const resources = list.result?.["resources"] as { uri: string; mimeType?: string }[];
+    expect(resources.map((r) => r.uri)).toContain(BODY_VIEWER_URI);
+    expectWidget((await legacy("resources/read", { uri: BODY_VIEWER_URI })).result);
+    const tools = (await legacy("tools/list")).result as unknown as {
+      tools: { name: string; _meta?: Record<string, unknown> }[];
+    };
+    const show = tools.tools.find((t) => t.name === "show_body");
+    expect(show?._meta?.["ui"]).toEqual({ resourceUri: BODY_VIEWER_URI });
   });
 });
 

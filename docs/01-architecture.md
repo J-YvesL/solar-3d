@@ -14,7 +14,7 @@ solar-3d/
 ├── tsconfig.base.json        # shared compiler options, packages extend it
 ├── .prettierrc
 ├── wrangler.jsonc            # Cloudflare Workers deployment descriptor (see Deployment)
-├── .gitignore                # node_modules, dist, .env, *.local, .cache/, .wrangler/, .dev.vars
+├── .gitignore                # node_modules, dist, dist-widget, .env, *.local, .cache/, .wrangler/, .dev.vars
 ├── scripts/
 │   └── download-textures.mjs # one-shot dev script (doc 08)
 └── packages/
@@ -22,6 +22,7 @@ solar-3d/
     │   └── src/
     │       ├── index.ts      # entry "@solar/shared": API DTO types
     │       ├── bodies.ts     # BodyDto, BodiesResponse, BodyType…
+    │       ├── showBody.ts   # ShowBodyResult: structuredContent of the MCP tool show_body
     │       ├── text/         # entry "@solar/shared/text": UI strings, fact formatting, panel content (pure TS)
     │       ├── three/        # entry "@solar/shared/three": scene building blocks and asset loaders
     │       └── react/        # entry "@solar/shared/react": InfoPanel + infoPanel.css
@@ -32,6 +33,7 @@ solar-3d/
         ├── public/
         │   ├── textures/     # committed assets (doc 08)
         │   └── models/       # committed iss.glb (doc 08)
+        ├── vite.widget.config.ts # second build: the MCP widget → dist-widget/body-viewer.html (doc 04)
         └── src/              # layout in doc 04
 ```
 
@@ -49,8 +51,8 @@ packages:
 | Package | Name | Dependencies |
 |---|---|---|
 | `packages/shared` | `@solar/shared` | peer (optional): `three`, `react` — needed only by the `three` and `react` entries; dev: `three`, `react`, `@types/three`, `@types/react` |
-| `packages/backend` | `@solar/backend` | `@solar/shared` (workspace:\*), `hono`; dev: `@hono/node-server`, `tsx`, `@types/node` |
-| `packages/frontend` | `@solar/frontend` | `@solar/shared` (workspace:\*), `react`, `react-dom`, `three`; dev: `vite`, `@vitejs/plugin-react`, `@types/*` |
+| `packages/backend` | `@solar/backend` | `@solar/shared` (workspace:\*), `hono`, `@modelcontextprotocol/server`, `@modelcontextprotocol/ext-apps`, `zod`; dev: `@hono/node-server`, `tsx`, `@types/node`, `@modelcontextprotocol/client` and `esbuild` (widget preview, dev only) |
+| `packages/frontend` | `@solar/frontend` | `@solar/shared` (workspace:\*), `react`, `react-dom`, `three`; for the MCP widget only: `@modelcontextprotocol/ext-apps` and its peers `@modelcontextprotocol/client`, `@modelcontextprotocol/core`, `zod`; dev: `vite`, `@vitejs/plugin-react`, `vite-plugin-singlefile` (widget build), `@types/*` |
 
 All three packages share the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (frontend and shared add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler`. All packages carry the same version (currently `2.3.0`).
 
@@ -58,7 +60,7 @@ All three packages share the dev toolchain: `typescript`, `vitest`, `eslint`, `@
 
 | Entry | Contents | May import |
 |---|---|---|
-| `@solar/shared` | API DTO types (doc 02) | nothing |
+| `@solar/shared` | API DTO types (doc 02), `ShowBodyResult` (the `show_body` result, produced by the backend tool and rendered by the widget) | types of `text` only |
 | `@solar/shared/text` | `Locale` + `resolveLocale`, UI dictionaries + `t()` (doc 09), `isPlanetLike`, fact formatters (`formatInteger`, `humanizeOrbitalPeriod`, `humanizeRotation`, `typeLabel`), `buildPanelContent()` — the info-panel texts (doc 06) | DTO types only — no `three`, no `react` |
 | `@solar/shared/three` | `createStarfield`, `createSun`, `createBodyMesh`, `prepareSatelliteGltf`, `createSaturnRings`, `createEarthClouds`, `applyEarthNightLights`, `preloadTextures`, `preloadModels` (optional `baseUrl` for the assets' origin) | `three`, DTO types — no `react` |
 | `@solar/shared/react` | `InfoPanel` and `infoPanel.css` (the card look; placement and card sizing stay with the host page) | `react`, `text` — no `three` |
@@ -73,8 +75,8 @@ The separate entries keep the Worker free of `three` and `react`: importing `@so
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @solar/backend dev\" \"pnpm --filter @solar/frontend dev\"",
     "build": "pnpm -r build",
-    "deploy": "pnpm --filter @solar/frontend build && wrangler deploy",
-    "dev:worker": "wrangler dev --port 3001 --var ISS_TLE_OFFLINE:1",
+    "deploy": "pnpm --filter @solar/frontend build:widget && pnpm --filter @solar/frontend build && pnpm --filter @solar/backend embed-widget --require && wrangler deploy",
+    "dev:worker": "pnpm --filter @solar/backend embed-widget && wrangler dev --port 3001 --var ISS_TLE_OFFLINE:1",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
@@ -101,7 +103,7 @@ The separate entries keep the Worker free of `three` and `react`: importing `@so
 
 ## Ports & proxy
 
-- Backend listens on **3001** (`http://localhost:3001`).
+- Backend listens on **3001** (`http://localhost:3001`); the MCP endpoint is `/mcp`, and `pnpm dev` adds the widget preview `/mcp/preview` (doc 02).
 - Frontend dev server on **5173** (Vite default).
 - Vite proxies `/api` → `http://localhost:3001`, so the frontend always calls relative `/api/bodies`:
 
@@ -128,7 +130,7 @@ A **single Worker** serves everything, described by the root `wrangler.jsonc`:
 - `kv_namespaces`: `TLE_CACHE` — the persistent ISS TLE cache (doc 02 step E), namespace id committed in `wrangler.jsonc`.
 - `observability.enabled: true` — logs land in Workers Logs.
 
-`pnpm run deploy` builds the frontend then runs `wrangler deploy`. Local development does not need workerd: `pnpm dev` runs the same Hono app on Node (`packages/backend/src/dev.ts`, `@hono/node-server`), with a file-backed `TLE_CACHE` in `packages/backend/.cache/`. `pnpm dev:worker` runs `wrangler dev` (API only, :3001) instead, on hosts where workerd works (it does not on 39-bit-VA kernels such as Raspberry Pi OS).
+`pnpm run deploy` builds the MCP widget and the frontend, embeds the widget HTML into the Worker source (`embed-widget --require` fails if the widget is missing, doc 02 — MCP server), then runs `wrangler deploy`. The embedded widget adds about 110 KiB gzip to the Worker (≈ 257 → 367 KiB gzip). Local development does not need workerd: `pnpm dev` runs the same Hono app on Node (`packages/backend/src/dev.ts`, `@hono/node-server`), with a file-backed `TLE_CACHE` in `packages/backend/.cache/`. `pnpm dev:worker` runs `wrangler dev` (API only, :3001) instead, on hosts where workerd works (it does not on 39-bit-VA kernels such as Raspberry Pi OS).
 
 ## Runtime data flow
 

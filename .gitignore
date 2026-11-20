@@ -1,8 +1,12 @@
 node_modules/
 dist/
+dist-widget/
 .env
 *.local
 .cache/
 .wrangler/
 .dev.vars
 todo.md
+
+# MCP widget HTML embedded into the backend (packages/backend/scripts/embed-widget.mjs)
+packages/backend/src/mcp/widget/*.generated.ts

@@ -5,6 +5,8 @@ import { createApp } from "./app";
 import type { Bindings } from "./env";
 import type { TleStore } from "./ephemeris/tle";
 import { createLogger } from "./logger";
+import { mountMcpPreview } from "./mcpPreview";
+import { watchWidget } from "../scripts/embed-widget.mjs";
 
 // Local Node entry (`pnpm dev`). Serves the same Hono app as the Worker, for hosts
 // where `wrangler dev` cannot run (workerd needs a 48-bit VA kernel — not the
@@ -28,6 +30,10 @@ const env: Bindings = {
 };
 
 const app = createApp();
+// Dev only: the fake MCP Apps host, and re-embedding the widget when the frontend
+// rebuilds it (`build:widget`); tsx watch then restarts on the regenerated module.
+mountMcpPreview(app);
+watchWidget();
 serve({ fetch: (request) => app.fetch(request, env), port: 3001 }, () => {
-  logger.info("Backend listening on http://localhost:3001");
+  logger.info("Backend listening on http://localhost:3001 (MCP widget preview: /mcp/preview)");
 });

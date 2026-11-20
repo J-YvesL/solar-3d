@@ -5,10 +5,11 @@ import { isTleOffline, type Bindings } from "../env";
 import { createLogger } from "../logger";
 import { registerShowBody } from "./tools/showBody";
 import { registerWhereIsIss } from "./tools/whereIsIss";
+import { registerBodyViewer } from "./widget/bodyViewer";
 
 const logger = createLogger("mcp");
 
-/** Tool list and discovery change only with a deploy: let clients cache them for an hour. */
+/** Tools, discovery and the widget change only with a deploy: let clients cache them for an hour. */
 const STABLE = { ttlMs: 3_600_000, cacheScope: "public" } as const;
 
 const INSTRUCTIONS =
@@ -28,7 +29,12 @@ export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestC
       instructions: INSTRUCTIONS,
       // @cfworker/json-schema works on Workers (no `new Function`) and on Node alike.
       jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
-      cacheHints: { "tools/list": STABLE, "server/discover": STABLE },
+      cacheHints: {
+        "tools/list": STABLE,
+        "server/discover": STABLE,
+        "resources/list": STABLE,
+        "resources/read": STABLE,
+      },
     },
   );
 
@@ -39,5 +45,6 @@ export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestC
   const tleSource = { offline: isTleOffline(env), store: env?.TLE_CACHE };
   registerShowBody(server, tleSource, onCall);
   registerWhereIsIss(server, tleSource, onCall);
+  registerBodyViewer(server);
   return server;
 }

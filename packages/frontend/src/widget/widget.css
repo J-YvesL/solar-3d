@@ -1,0 +1,40 @@
+/* Widget page (MCP App view of show_body). The card look comes from @solar/shared
+   (infoPanel.css); this file only places the card, as styles.css does on the site. */
+
+html,
+body {
+  margin: 0;
+  background: #000;
+}
+
+.widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+
+/* Card sizing, same bounds as the site (styles.css). */
+.info-panel {
+  width: 100%;
+  max-width: 480px;
+}
+
+.widget-footer {
+  align-self: stretch;
+  font-family: sans-serif;
+  font-size: 11px;
+  text-align: right;
+  color: #fff;
+  opacity: 0.45;
+}
+
+.widget-footer a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.widget-footer a:hover {
+  text-decoration: underline;
+}

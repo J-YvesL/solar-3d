@@ -66,5 +66,35 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // The MCP App widget is built separately (vite.widget.config.ts): it shares code with
+    // the site only through @solar/shared, never through the site's layers.
+    files: ["src/widget/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["../domain", "../domain/*"],
+              message: "widget/ shares code via @solar/shared only",
+            },
+            {
+              group: ["../three", "../three/*"],
+              message: "widget/ shares code via @solar/shared only",
+            },
+            {
+              group: ["../api", "../api/*"],
+              message: "widget/ shares code via @solar/shared only",
+            },
+            {
+              group: ["../react", "../react/*"],
+              message: "widget/ shares code via @solar/shared only",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettierConfig,
 );

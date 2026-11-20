@@ -6,7 +6,7 @@ The app is **standalone**: every texture and model is downloaded once at develop
 
 ## Source & license
 
-[Solar System Scope textures](https://www.solarsystemscope.com/textures/) — **CC BY 4.0**, 2k resolution. The license requires attribution: the HUD footer (doc 06) and the README carry `Textures: Solar System Scope (CC BY 4.0) — https://www.solarsystemscope.com/textures/`.
+[Solar System Scope textures](https://www.solarsystemscope.com/textures/) — **CC BY 4.0**, 2k resolution. The license requires attribution: the HUD footer (doc 06), the footer of the MCP widget (doc 04) and the README carry `Textures: Solar System Scope (CC BY 4.0) — https://www.solarsystemscope.com/textures/`.
 
 **Pluto & Charon (S28) come from a second source.** Solar System Scope has no Pluto/Charon map, and the raw NASA New Horizons mosaics only cover the imaged encounter hemisphere (the southern hemisphere was in polar night, leaving a large black no-data region that renders as a black cap on the sphere). So these two use **community texture maps derived from the New Horizons data with the un-imaged areas completed**, hosted on DeviantArt — full-globe, no black no-data. Provenance and authors are recorded in the "Pluto & Charon maps" section below; both are handled the same way (downloaded once, normalised, committed).
 

@@ -7,13 +7,15 @@ The backend is a small Hono app, deployed as a Cloudflare Worker (doc 01). Today
 ```
 packages/backend/src/
 ├── worker.ts            # Worker entry: export default createApp()
-├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE
+├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE, widget preview
+├── mcpPreview.ts        # dev only: GET /mcp/preview, fake MCP Apps host (mounted by dev.ts, not by the Worker)
 ├── app.ts               # createApp(): new Hono(), request logger, mounts routes
 ├── env.ts               # Bindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE), isTleOffline()
 ├── logger.ts            # createLogger(component) (doc 07)
 ├── routes/
 │   └── bodies.ts        # GET /api/bodies handler
-├── mcp/                 # MCP server on /mcp (SDK v2): server.ts, handler.ts, tools/whereIsIss.ts, tools/showBody.ts
+├── mcp/                 # MCP server on /mcp (SDK v2): server.ts, handler.ts, tools/whereIsIss.ts, tools/showBody.ts,
+│                        # widget/bodyViewer.ts (ui:// resource) + widget/bodyViewerHtml.generated.ts (gitignored)
 ├── ephemeris/
 │   ├── julian.ts        # date → Julian Date / centuries since J2000
 │   ├── kepler.ts        # solveKepler(), trueAnomaly(), planetOrbitalAngle()
@@ -35,9 +37,26 @@ packages/backend/src/
         └── de.ts
 ```
 
+Outside `src/`: `scripts/embed-widget.mjs` (embeds the widget HTML, see MCP server below) and `preview/host.ts` (browser code of the fake host, own `tsconfig.json` with the DOM lib).
+
 `app.ts` / `worker.ts` / `dev.ts` are split so tests can import `createApp()` and call `app.request(path, init, bindings)` — no port, no extra test library. `app.ts` also installs a request logger on `/api/*` (doc 07, Logging).
 
-Routes today: `GET /api/health` → `{ "status": "ok" }`, and `GET /api/bodies` below. New routes mount in `createApp()` alongside them.
+Routes today: `GET /api/health` → `{ "status": "ok" }`, `GET /api/bodies` below, and the MCP endpoint `/mcp` (next section). New routes mount in `createApp()` alongside them; `GET /mcp/preview` exists only under `pnpm dev`.
+
+## MCP server (`/mcp`)
+
+Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 2026-07-28 plus the 2025-11-25 fallback, one server instance per request (`mcp/handler.ts`, `mcp/server.ts`). Host and Origin are checked before the SDK handler. `tools/list`, `server/discover`, `resources/list` and `resources/read` carry a one-hour public cache hint.
+
+| Tool | Input | Result |
+|---|---|---|
+| `where_is_iss` | `date?` (ISO 8601) | ISS ground point (latitude, longitude, altitude, speed) and TLE provenance; the agent names the country or ocean |
+| `show_body` | `bodyId` (enum from the data), `lang` (5 locales, default `en`), `date?` | `structuredContent` = `ShowBodyResult` (`@solar/shared`): the localized `BodyDto`, parent, moons, epoch, `panel` (`buildPanelContent()`); text fallback = the same card as plain text |
+
+**Widget (MCP Apps, extension `io.modelcontextprotocol/ui`).** `show_body` is registered with `registerAppTool` (`@modelcontextprotocol/ext-apps/server`) and declares `_meta.ui.resourceUri = "ui://solar-3d/body-viewer.html"` (plus the legacy `_meta["ui/resourceUri"]`). Hosts that support MCP Apps read that resource and render it in a sandboxed iframe, then pass it the tool input and result; others use the text content.
+
+- `mcp/widget/bodyViewer.ts` registers the resource with `registerAppResource`: MIME `text/html;profile=mcp-app`, `_meta.ui = { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: false }` on both the listing and the read result. The widget is a single self-contained HTML file (inline script and styles, system font) that needs no network origin; the info panel draws its own card, hence no host border.
+- **Embedding.** The frontend builds the widget into `packages/frontend/dist-widget/body-viewer.html` (`build:widget`, doc 04). `scripts/embed-widget.mjs` writes it as a string into `mcp/widget/bodyViewerHtml.generated.ts` (gitignored, rewritten only when it changes), so wrangler/esbuild, tsx and vitest import it the same way, with no loader rule. If the widget is not built, a placeholder page is embedded (with a console notice); `--require` fails instead (used by `deploy`). The backend `dev`, `test` and `typecheck` scripts run it first, `dev.ts` re-embeds whenever the built file changes (tsx watch then restarts), and the root `deploy` and `dev:worker` scripts run it too (doc 01).
+- **Preview (dev only).** `GET /mcp/preview?body=<id>&lang=<locale>&width=wide|narrow` serves a fake MCP Apps host. Its script (`preview/host.ts`, bundled by esbuild on each request) behaves like a real host: an MCP client (`@modelcontextprotocol/client`) on `/mcp` calls `show_body`, reads the tool's `ui://` resource, loads it in an `<iframe sandbox="allow-scripts">` (opaque origin) under a CSP derived from `_meta.ui.csp` (`default-src 'none'`, inline script and style, `data:`/`blob:` images and fonts, `connect-src 'none'` unless declared), and drives it with the ext-apps `AppBridge`: tool input and result, size changes, open-link and display-mode requests, successive calls from the form. Events go to the console (`[host] …`) and the page log; `document.body.dataset.ready` turns `true` (or `error`) for headless checks. It is mounted by `dev.ts` only, so neither the route nor esbuild is in the Worker bundle (and `/mcp/preview` is not in `run_worker_first`).
 
 ## API contract
 
@@ -296,16 +315,19 @@ The current test suite and its reference values (produced by a reference impleme
 `ephemeris/frames.test.ts`
 26. `equatorialToEcliptic`: Ω = 0 tilts the plane by exactly the obliquity with node and u unchanged; an equatorial orbit (i = 0) becomes the ecliptic-vs-equator plane with node at 180°; the reference TLE (i = 51.6416, Ω = 247.4627) gives an ecliptic inclination ≈ 63.26°; every output angle is in `[0, 360)`.
 
+`mcp/mcp.test.ts` (`createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback, tool errors for an unknown id or an invalid date), the widget (`resources/list` and `resources/read` of `ui://solar-3d/body-viewer.html` with MIME `text/html;profile=mcp-app` and its CSP metadata, `show_body` linked to it, `where_is_iss` without UI, the real build embedded when present), Host/Origin rejection. `mcp/tools/showBody.test.ts` checks that the text fallback has the same facts as the site panel.
+
 ## package.json scripts (backend)
 
 ```jsonc
 {
   "scripts": {
-    "dev": "tsx watch src/dev.ts",
-    "dev:online": "ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
-    "test": "vitest run --passWithNoTests",
-    "lint": "eslint src",
-    "typecheck": "tsc --noEmit"
+    "dev": "node scripts/embed-widget.mjs && tsx watch src/dev.ts",
+    "dev:online": "node scripts/embed-widget.mjs && ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
+    "embed-widget": "node scripts/embed-widget.mjs",
+    "test": "node scripts/embed-widget.mjs && vitest run --passWithNoTests",
+    "lint": "eslint src scripts preview",
+    "typecheck": "node scripts/embed-widget.mjs && tsc --noEmit && tsc --noEmit -p preview"
   }
 }
 ```
