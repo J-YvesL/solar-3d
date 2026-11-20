@@ -61,7 +61,14 @@ apps/mcp/widget/             # MCP App view of show_body — its own Vite build 
     ├── scene/
     │   └── BodyView.ts      # single-body Three.js view: shared building blocks, own camera and render loop
     ├── showBodyResult.ts    # parseShowBodyResult(): structuredContent → ShowBodyResult | null
-    └── widget.css           # transparent page, view and card placement, theme, fullscreen (the card look is shared)
+    ├── widget.css           # transparent page, view and card placement, theme, fullscreen (the card look is shared)
+    ├── HostLink.tsx         # footer links opened by the host, texture credit (both widgets)
+    ├── iss-map.html         # entry page of the ISS map build
+    └── iss-map/             # MCP App view of where_is_iss
+        ├── main.tsx         # ext-apps App: host context, tool result, model context once a minute while live
+        ├── IssMap.tsx       # SVG world map: Earth texture, ground track, ISS marker, facts line, footer
+        ├── issMapResult.ts  # parseWhereIsIssResult(), tleOf(), issMapState() (position + track), trackSegments()
+        └── issMap.css       # transparent page, 2:1 map, track and marker styles, fullscreen
 ```
 
 From the libs (doc 01), shared with the MCP side:
@@ -277,7 +284,7 @@ sequenceDiagram
 
 ## MCP widget
 
-The `show_body` MCP tool (doc 02) declares a UI resource; its HTML is the widget built from `apps/mcp/widget/src/`. `pnpm --filter @solar/mcp build:widget` first rebuilds the widget's ISS model (`apps/web/scripts/build-widget-model.mjs`, doc 08 — the model is a site asset, served from the same origin), then runs the widget's Vite build (`apps/mcp/widget/vite.config.ts`, root `src/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `apps/mcp/widget/dist/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The MCP Worker embeds that file into its source (doc 02); the site build does not include it. The widget's own tests (`showBodyResult.test.ts`) run with the MCP app's tests.
+Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer described here, `where_is_iss` the ISS map (see **ISS map widget** below). Their HTML is built from `apps/mcp/widget/src/`, one Vite build per widget (`--mode body-viewer`, `--mode iss-map`): vite-plugin-singlefile inlines a single entry per build. `pnpm --filter @solar/mcp build:widget` first rebuilds the widget's ISS model (`apps/web/scripts/build-widget-model.mjs`, doc 08 — the model is a site asset, served from the same origin), then runs the widget's Vite build (`apps/mcp/widget/vite.config.ts`, root `src/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `apps/mcp/widget/dist/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The MCP Worker embeds that file into its source (doc 02); the site build does not include it. The widget's own tests (`showBodyResult.test.ts`) run with the MCP app's tests.
 
 - **Host protocol**: `main.tsx` creates the ext-apps `App` and connects to the host over `postMessage`; it keeps the widget state (`WidgetState`: result, loading, error, locale, fullscreen) and re-renders `Widget.tsx` on each change. A `toolinput` notification shows the loading state (a "Loading…" line before the first result, a badge over the 3D view after); each `toolresult` whose `structuredContent` parses as a `ShowBodyResult` replaces the view, so successive results of the same widget reuse it; an error result shows the localized `widgetError` line followed by the tool's message (above the last body, if any). The page `lang` follows the result.
 - **Moons**: the panel's moon names are buttons (`InfoPanel`'s optional `onMoonSelect`; the site does not pass it). A click calls `show_body` through the host (`app.callServerTool`, same `lang` and `date` as the model's call), shows the moon in the same widget, then tells the model what the user now sees (`app.updateModelContext`, the moon's card text; hosts pass it on with the next user message). The way back is the same call: on a body with a parent (a moon, the ISS), a `← <parent>` button over the top left of the 3D view shows the parent (the loading badge sits top right). These two are the widget's only navigation: a body asked in the conversation is a new tool call, hence a new widget.
@@ -292,5 +299,16 @@ The `show_body` MCP tool (doc 02) declares a UI resource; its HTML is the widget
 - **Links**: the view runs in a sandboxed iframe and cannot open windows; the footer's "Open in solar-3d" link (`<assetBaseUrl>/<bodyId>`, the body's page on the site, doc 06 — the site picks its language from the browser, the URL carries none) and the texture credit (doc 08) go through the host (`app.openLink`).
 - **CSP**: the resource declares one origin, the server's own (doc 02). Nothing else is allowed, so the widget avoids what a default MCP Apps CSP blocks: zod's JIT is turned off before ext-apps loads (`zodJitless.ts`, no `new Function`); the ISS model is the meshopt-free `iss-widget.glb` (no WebAssembly) with its textures as `data:` URIs decoded through `<img>` (no fetch of `blob:`/`data:`); ext-apps' per-message `console.debug` calls are dropped from the bundle (`esbuild.pure`). The iframe console stays clean.
 - **Checking it**: `pnpm dev` serves a fake host at `/mcp/preview` (doc 02) that calls the tool through `/mcp` and loads the widget like a real host, under the CSP the resource declares; the widget sets `document.body.dataset.view` to the id of the body it has rendered, which headless Chromium captures wait for (doc 07).
+
+## ISS map widget
+
+The view of `where_is_iss` (`apps/mcp/widget/src/iss-map/`, about 410 KB, 118 KB gzip: React and ext-apps, no three.js).
+
+- **Map**: an SVG in a 360 × 180 frame (x = longitude + 180, y = 90 − latitude) over Earth's day texture (`earth.jpg`, equirectangular, loaded from `assetBaseUrl` as an SVG `<image>`), kept at 2:1. The ground track covers one orbit before (solid) and after (dashed) the shown instant, one point every 30 s, cut at the antimeridian (`trackSegments`); the ISS is a white dot ringed in red, with a pulse while live (none under `prefers-reduced-motion`).
+- **Live**: when the call had no `date` (`live: true`), the widget propagates the ISS itself every second from the result's TLE elements (`issGroundPoint`, `issGroundTrack` from `@solar/ephemeris`): no call to the server, so the per-IP rate limit (shared by every Claude user behind the same egress IP) is not spent; the clock stops while the page is hidden. With a `date`, the map shows that instant and the facts line its local date and time.
+- **Model context**: while live, once a minute, `app.updateModelContext` with the current latitude and longitude; the host keeps only the latest context and sends it with the next user message, so nothing is added to the conversation by itself.
+- **Texts**: facts line "ISS · latitude · longitude · altitude · speed · Live" in the host locale (`where_is_iss` has no `lang`), numbers with `Intl.NumberFormat`, cardinal letters from `@solar/body-card` (`compassN`… — W is O in French, Spanish and Italian, E is O in German; doc 09); footer as in the body viewer ("Open in solar-3d" → `/iss`, texture credit).
+- **Layout**: the page is transparent like the body viewer; the frame's height follows the map's width, so the page scrollbar is hidden (a scrollbar would narrow the map, change its height and leave a stray bar). Fullscreen: the map fills the height, letterboxed.
+- **Checking it**: `/mcp/preview?tool=where_is_iss` (doc 02); the widget sets `document.body.dataset.view = "iss-map"` once Earth's texture is drawn.
 
 Vitest runs with `environment: "node"` (configured in `vite.config.ts`): domain and api code needs no DOM. The three and react layers (WebGL, DOM) are verified manually in a real browser (doc 07).

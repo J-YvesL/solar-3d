@@ -5,7 +5,13 @@ import { resetTleCache } from "@solar/worker-kit";
 import { whereIsIss, whereIsIssOutput, whereIsIssText } from "./tools/whereIsIss";
 import { WIDGET_NOTE, showBodyOutput } from "./tools/showBody";
 import { BODY_VIEWER_URI } from "./resource/bodyViewer";
-import { BODY_VIEWER_BUILT, BODY_VIEWER_HTML } from "./resource/bodyViewerHtml.generated";
+import { ISS_MAP_URI } from "./resource/issMap";
+import {
+  BODY_VIEWER_BUILT,
+  BODY_VIEWER_HTML,
+  ISS_MAP_BUILT,
+  ISS_MAP_HTML,
+} from "./resource/widgets.generated";
 
 // Integration tests of /mcp through the Hono app (no port, no network; no bindings → TLE offline).
 // Hand-built requests carry no Host header, so each sets one as a real HTTP client would.
@@ -112,6 +118,10 @@ describe("/mcp — protocol 2026-07-28", () => {
     const out = whereIsIssOutput.parse(result?.["structuredContent"]);
     expect(out.timestampIso).toBe("2026-06-12T20:00:00.000Z");
     expect(out.tle.source).toBe("snapshot");
+    // A dated call is not live; the map widget gets the TLE elements and the asset origin.
+    expect(out.live).toBe(false);
+    expect(out.elements.inclinationDeg).toBeCloseTo(51.6, 0);
+    expect(out.assetBaseUrl).toBe(TEST_ORIGIN);
     const content = result?.["content"] as { type: string; text: string }[];
     expect(content[0]?.text).toMatch(/^ISS position at 2026-06-12T20:00:00\.000Z/);
   });
@@ -164,12 +174,16 @@ interface ResourceContents {
   contents: { uri: string; mimeType?: string; text?: string; _meta?: { ui?: unknown } }[];
 }
 
-/** Checks the resources/read result of the widget, whatever the protocol era. */
-function expectWidget(result: Record<string, unknown> | undefined): void {
+/** Checks the resources/read result of a widget, whatever the protocol era. */
+function expectWidget(
+  result: Record<string, unknown> | undefined,
+  uri = BODY_VIEWER_URI,
+  html = BODY_VIEWER_HTML,
+): void {
   const [content] = (result as unknown as ResourceContents).contents;
-  expect(content?.uri).toBe(BODY_VIEWER_URI);
+  expect(content?.uri).toBe(uri);
   expect(content?.mimeType).toBe(MCP_APP_MIME);
-  expect(content?.text).toBe(BODY_VIEWER_HTML);
+  expect(content?.text).toBe(html);
   expect(content?.text).toMatch(/^<!doctype html>/i);
   // The only CSP origin is the server's own (app.request URLs are http://localhost/…).
   expect(content?._meta?.ui).toEqual({
@@ -179,21 +193,23 @@ function expectWidget(result: Record<string, unknown> | undefined): void {
 }
 
 describe("/mcp — MCP Apps widget (2026-07-28)", () => {
-  it("resources/list lists the ui:// widget with the MCP App MIME type", async () => {
+  it("resources/list lists both ui:// widgets with the MCP App MIME type", async () => {
     const { result } = await modern("resources/list");
     const resources = result?.["resources"] as { uri: string; mimeType?: string }[];
-    expect(resources).toContainEqual(
-      expect.objectContaining({ uri: BODY_VIEWER_URI, mimeType: MCP_APP_MIME }),
-    );
+    for (const uri of [BODY_VIEWER_URI, ISS_MAP_URI]) {
+      expect(resources).toContainEqual(expect.objectContaining({ uri, mimeType: MCP_APP_MIME }));
+    }
     expect(result?.["ttlMs"]).toBeGreaterThan(0);
   });
 
   it("resources/read returns the embedded widget HTML with its CSP metadata", async () => {
     const { result } = await modern("resources/read", { uri: BODY_VIEWER_URI });
     expectWidget(result);
+    const map = await modern("resources/read", { uri: ISS_MAP_URI });
+    expectWidget(map.result, ISS_MAP_URI, ISS_MAP_HTML);
   });
 
-  it("show_body links to the widget; where_is_iss has no UI", async () => {
+  it("show_body links to the body viewer, where_is_iss to the ISS map", async () => {
     const { result } = await modern("tools/list");
     const tools = (
       result as unknown as { tools: { name: string; _meta?: Record<string, unknown> }[] }
@@ -201,7 +217,9 @@ describe("/mcp — MCP Apps widget (2026-07-28)", () => {
     const show = tools.find((t) => t.name === "show_body");
     expect(show?._meta?.["ui"]).toEqual({ resourceUri: BODY_VIEWER_URI });
     expect(show?._meta?.["ui/resourceUri"]).toBe(BODY_VIEWER_URI);
-    expect(tools.find((t) => t.name === "where_is_iss")?._meta?.["ui"]).toBeUndefined();
+    expect(tools.find((t) => t.name === "where_is_iss")?._meta?.["ui"]).toEqual({
+      resourceUri: ISS_MAP_URI,
+    });
   });
 
   it("show_body keeps its text fallback for hosts without MCP Apps", async () => {
@@ -219,9 +237,13 @@ describe("/mcp — MCP Apps widget (2026-07-28)", () => {
   it.runIf(BODY_VIEWER_BUILT)(
     "the embedded HTML is the real widget build, not the placeholder",
     () => {
-      expect(BODY_VIEWER_HTML).not.toMatch(/widget is not built/);
+      expect(BODY_VIEWER_HTML).not.toMatch(/widget .*is not built/);
     },
   );
+
+  it.runIf(ISS_MAP_BUILT)("the embedded ISS map is the real build, not the placeholder", () => {
+    expect(ISS_MAP_HTML).not.toMatch(/widget .*is not built/);
+  });
 });
 
 describe("/mcp — 2025-era fallback (stateless)", () => {
@@ -316,6 +338,7 @@ describe("/mcp — rate limit", () => {
 });
 
 describe("whereIsIss — pure result", () => {
+  const ORIGIN = "https://solar.jynfra.com";
   const meta = {
     tle: snapshotTle(),
     origin: "snapshot",
@@ -324,12 +347,16 @@ describe("whereIsIss — pure result", () => {
 
   it("a recent TLE gets the short accuracy note; an old one warns", () => {
     const epoch = meta.tle.epochDate.getTime();
-    expect(whereIsIss(meta, new Date(epoch + 3_600_000)).accuracyNote).toMatch(/about 100 km/);
-    expect(whereIsIss(meta, new Date(epoch + 30 * 86_400_000)).accuracyNote).toMatch(/30 days/);
+    expect(whereIsIss(meta, new Date(epoch + 3_600_000), true, ORIGIN).accuracyNote).toMatch(
+      /about 100 km/,
+    );
+    expect(whereIsIss(meta, new Date(epoch + 30 * 86_400_000), false, ORIGIN).accuracyNote).toMatch(
+      /30 days/,
+    );
   });
 
   it("text uses N/S and E/W hemispheres", () => {
-    const out = whereIsIss(meta, meta.tle.epochDate);
+    const out = whereIsIss(meta, meta.tle.epochDate, false, ORIGIN);
     const text = whereIsIssText(out);
     expect(text).toMatch(/latitude \d+\.\d{2}° [NS], longitude \d+\.\d{2}° [EW]/);
   });

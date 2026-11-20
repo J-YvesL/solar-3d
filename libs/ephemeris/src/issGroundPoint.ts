@@ -69,3 +69,31 @@ export function issGroundPoint(tle: ParsedTle, date: Date): IssGroundPoint {
     orbitalPeriodMin: orbit.orbitalPeriodDays * 1440,
   };
 }
+
+/** One point of the ISS ground track. */
+export interface GroundTrackPoint {
+  /** Milliseconds since the Unix epoch. */
+  timeMs: number;
+  latitudeDeg: number;
+  longitudeDeg: number;
+}
+
+/**
+ * The ISS ground track from `fromMs` to `toMs` (inclusive), one point every `stepMs`: the
+ * line the MCP map widget draws. Longitudes stay in −180..180, so the line jumps at the
+ * antimeridian; the caller splits it there.
+ */
+export function issGroundTrack(
+  tle: ParsedTle,
+  fromMs: number,
+  toMs: number,
+  stepMs: number,
+): GroundTrackPoint[] {
+  if (!(stepMs > 0) || toMs < fromMs) return [];
+  const points: GroundTrackPoint[] = [];
+  for (let t = fromMs; t <= toMs; t += stepMs) {
+    const date = new Date(t);
+    points.push({ timeMs: t, ...subpoint(propagateIss(tle, date), greenwichSiderealDeg(date)) });
+  }
+  return points;
+}

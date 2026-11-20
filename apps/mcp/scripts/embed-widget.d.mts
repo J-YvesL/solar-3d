@@ -1,6 +1,6 @@
-/** Path of the built widget (apps/mcp/widget/dist/body-viewer.html). */
-export declare const WIDGET_HTML: string;
-/** Writes src/mcp/widget/bodyViewerHtml.generated.ts; returns whether the real widget was embedded. */
-export declare function embedWidget(options?: { require?: boolean }): boolean;
-/** Re-embeds whenever the built widget changes (dev only). */
+/** The widgets embedded by this script: built file name and exported constant prefix. */
+export declare const WIDGETS: readonly { file: string; name: string }[];
+/** Writes the generated module; returns the files that were not built (placeholders). */
+export declare function embedWidget(options?: { require?: boolean }): string[];
+/** Re-embeds whenever a built widget changes (dev only). */
 export declare function watchWidget(): void;

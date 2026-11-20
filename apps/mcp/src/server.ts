@@ -6,6 +6,7 @@ import type { Bindings } from "./env";
 import { registerShowBody } from "./tools/showBody";
 import { registerWhereIsIss } from "./tools/whereIsIss";
 import { registerBodyViewer } from "./resource/bodyViewer";
+import { registerIssMap } from "./resource/issMap";
 
 const logger = createLogger("mcp");
 
@@ -51,12 +52,13 @@ export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestC
   const onCall = (tool: string, ms: number): void =>
     logger.info(`tool ${tool} (${ms}ms) era=${ctx.era} protocol=${protocol}`);
 
-  // The widget's assets come from the Worker that serves /mcp: its origin (the Host was
-  // validated before the handler) is the asset base and the widget's only CSP origin.
+  // The widgets' assets come from the origin that serves /mcp: its origin (the Host was
+  // validated before the handler) is the asset base and the widgets' only CSP origin.
   const origin = requestOrigin(ctx);
   const tleSource = tleSourceFor(env);
   registerShowBody(server, tleSource, origin, onCall);
-  registerWhereIsIss(server, tleSource, onCall);
+  registerWhereIsIss(server, tleSource, origin, onCall);
   registerBodyViewer(server, origin);
+  registerIssMap(server, origin);
   return server;
 }

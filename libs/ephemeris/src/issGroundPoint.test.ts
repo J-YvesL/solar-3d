@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { greenwichSiderealDeg, issGroundPoint, normalize180, subpoint } from "./issGroundPoint";
+import {
+  greenwichSiderealDeg,
+  issGroundPoint,
+  issGroundTrack,
+  normalize180,
+  subpoint,
+} from "./issGroundPoint";
 import { parseTle } from "./tle";
 import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "./data/issTle";
 
@@ -63,5 +69,38 @@ describe("issGroundPoint", () => {
     const shift = normalize180(p1.longitudeDeg - p0.longitudeDeg);
     expect(shift).toBeLessThan(-22);
     expect(shift).toBeGreaterThan(-24);
+  });
+});
+
+describe("issGroundTrack", () => {
+  const tle = parseTle(SNAPSHOT_LINE1, SNAPSHOT_LINE2);
+  const start = Date.UTC(2026, 5, 12, 0, 0, 0);
+
+  it("one point per step, both ends included, matching issGroundPoint", () => {
+    const track = issGroundTrack(tle, start, start + 90 * 60_000, 60_000);
+    expect(track).toHaveLength(91);
+    expect(track[0]?.timeMs).toBe(start);
+    expect(track.at(-1)?.timeMs).toBe(start + 90 * 60_000);
+    const mid = track[45];
+    const point = issGroundPoint(tle, new Date(start + 45 * 60_000));
+    expect(mid?.latitudeDeg).toBeCloseTo(point.latitudeDeg, 9);
+    expect(mid?.longitudeDeg).toBeCloseTo(point.longitudeDeg, 9);
+  });
+
+  it("consecutive points a minute apart are close, except across the antimeridian", () => {
+    const track = issGroundTrack(tle, start, start + 3 * 3_600_000, 60_000);
+    for (let k = 1; k < track.length; k++) {
+      const a = track[k - 1];
+      const b = track[k];
+      if (a === undefined || b === undefined) continue;
+      expect(Math.abs(b.latitudeDeg - a.latitudeDeg)).toBeLessThan(4.5);
+      const dLon = Math.abs(b.longitudeDeg - a.longitudeDeg);
+      expect(dLon < 6 || dLon > 354).toBe(true);
+    }
+  });
+
+  it("empty for a non-positive step or a reversed range", () => {
+    expect(issGroundTrack(tle, start, start + 60_000, 0)).toEqual([]);
+    expect(issGroundTrack(tle, start + 60_000, start, 1_000)).toEqual([]);
   });
 });

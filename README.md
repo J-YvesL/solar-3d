@@ -23,7 +23,7 @@ Tools:
 | Tool | What it does |
 |---|---|
 | `show_body` | Shows a body (Sun, planets, Pluto, moons, ISS) in 5 languages: a widget with the body in 3D next to its info card, the same as on the site. Clicking a moon switches the widget to it. Hosts without MCP Apps (e.g. Claude Code) get the card as text. |
-| `where_is_iss` | Returns the ISS ground point (latitude, longitude, altitude, speed) from its latest TLE; the agent names the country or ocean below it. |
+| `where_is_iss` | Returns the ISS ground point (latitude, longitude, altitude, speed) from its latest TLE; the agent names the country or ocean below it. Hosts with MCP Apps show a world map with the ISS and its ground track, followed live. |
 
 Try: *"Where is the ISS right now?"*, *"Show me Saturn"*.
 

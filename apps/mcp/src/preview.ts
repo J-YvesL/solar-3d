@@ -6,7 +6,8 @@ import type { AppEnv } from "./env";
 // Development only: mounted by src/dev.ts (Node), never by the Worker entry, so the
 // preview is absent from the deployed bundle. GET /mcp/preview serves a fake MCP Apps
 // host (preview/host.ts, bundled on each request so edits show on reload) that loads
-// the show_body widget through /mcp. Query: ?body=<id>&lang=<locale>&width=wide|narrow
+// a tool's widget through /mcp. Query: ?tool=show_body|where_is_iss (default show_body)
+// &body=<id>&lang=<locale>&width=wide|narrow
 // &theme=dark|light&date=<ISO 8601> (optional; empty = now; an invalid date shows the
 // widget's error state). The "fullscreen" button plays the host's display-mode switch.
 
@@ -38,7 +39,7 @@ const PAGE = `<!doctype html>
   <label>width <select id="width"><option value="wide">wide</option><option value="narrow">narrow</option></select></label>
   <label>theme <select id="theme"><option value="dark">dark</option><option value="light">light</option></select></label>
   <label>date <input id="date" size="22" placeholder="now (ISO 8601)"></label>
-  <button id="call" type="button">call show_body</button>
+  <button id="call" type="button">call the tool</button>
   <button id="fullscreen" type="button">fullscreen</button>
 </form>
 <div id="frame"></div>

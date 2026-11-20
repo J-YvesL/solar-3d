@@ -1,0 +1,189 @@
+/* ISS map page (MCP App view of where_is_iss). Like the body viewer (widget.css), the page is
+   transparent so the host's background shows; the map is the widget's only dark surface. */
+
+:root {
+  --iss-muted: #6b7280;
+  --iss-text: #111827;
+}
+
+:root[data-theme="dark"] {
+  --iss-muted: #9ca3af;
+  --iss-text: #e5e7eb;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+}
+
+/* The map's height follows its width (2:1): a page scrollbar would narrow it, change the
+   height the host sizes the frame to, and leave a stray scrollbar. Hide it; the page stays
+   scrollable if the host caps the height. */
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+.iss {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  font-family: var(--font-sans, sans-serif);
+  color: var(--color-text-primary, var(--iss-text));
+}
+
+/* The map keeps Earth's 2:1 ratio. */
+.iss-map {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  aspect-ratio: 2 / 1;
+}
+
+.iss-map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.iss-track {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.85;
+  vector-effect: non-scaling-stroke;
+}
+
+.iss-track-ahead {
+  stroke-dasharray: 4 4;
+  opacity: 0.6;
+}
+
+.iss-dot {
+  fill: #fff;
+  stroke: #ef4444;
+  stroke-width: 1.2;
+}
+
+.iss-pulse {
+  fill: none;
+  stroke: #ef4444;
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: iss-pulse 2s ease-out infinite;
+}
+
+@keyframes iss-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iss-pulse {
+    animation: none;
+  }
+}
+
+/* Fullscreen (host display mode): the map as large as the viewport allows, still 2:1. */
+.iss-fullscreen {
+  box-sizing: border-box;
+  height: 100vh;
+}
+
+.iss-fullscreen .iss-map {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.iss-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #e5e7eb;
+  background: rgba(17, 24, 39, 0.75);
+  pointer-events: none;
+}
+
+.iss-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.iss-name {
+  font-weight: 600;
+}
+
+/* Live marker: a red dot before the word. */
+.iss-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.iss-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.iss-status {
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--color-text-secondary, var(--iss-muted));
+  background: var(--color-background-secondary, rgba(127, 127, 127, 0.08));
+}
+
+.iss-status-error {
+  color: var(--color-text-danger, #b91c1c);
+  background: var(--color-background-danger, rgba(220, 38, 38, 0.08));
+}
+
+:root[data-theme="dark"] .iss-status-error {
+  color: var(--color-text-danger, #fca5a5);
+}
+
+.iss-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 11px;
+  color: var(--color-text-secondary, var(--iss-muted));
+}
+
+.iss-footer a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.iss-footer a:hover {
+  text-decoration: underline;
+}

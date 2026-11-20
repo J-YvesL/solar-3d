@@ -11,7 +11,7 @@ One screen, with lightweight path routing:
 - Click a body → the camera flies to it, its moons appear orbiting around it, and an information panel shows facts about the body.
 - A top navigation bar jumps straight to the Sun, any planet or Pluto; the URL mirrors the focused body (`/earth`, `/mars`, …) with working deep links and browser back/forward.
 
-The same data is also reachable by AI agents: an **MCP server** on `/mcp` gives Claude (web, Desktop, Code) two tools — `show_body`, which shows a body's card in a widget with a 3D view of the body, and `where_is_iss`, which returns the ISS ground point so the agent can say which country or ocean it is flying over (doc 02).
+The same data is also reachable by AI agents: an **MCP server** on `/mcp` gives Claude (web, Desktop, Code) two tools — `show_body`, which shows a body's card in a widget with a 3D view of the body, and `where_is_iss`, which returns the ISS ground point so the agent can say which country or ocean it is flying over, with a world map widget that follows the ISS live (doc 02).
 
 The project is a pnpm monorepo of three apps (the site, the API Worker, the MCP Worker with its widget) and five libs, deployed as two Cloudflare Workers on `solar.jynfra.com` (doc 01).
 

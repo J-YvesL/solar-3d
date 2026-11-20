@@ -27,7 +27,13 @@ export type UiKey =
   | "madeBy"
   | "widgetLoading"
   | "widgetError"
-  | "openInSite";
+  | "openInSite"
+  | "issMapError"
+  | "issLive"
+  | "compassN"
+  | "compassS"
+  | "compassE"
+  | "compassW";
 
 type Dict = Record<UiKey, string>;
 
@@ -60,6 +66,12 @@ const dicts: Record<Locale, Dict> = {
     widgetLoading: "Loading…",
     widgetError: "This body couldn't be shown.",
     openInSite: "Open in solar-3d",
+    issMapError: "The ISS position couldn't be shown.",
+    issLive: "Live",
+    compassN: "N",
+    compassS: "S",
+    compassE: "E",
+    compassW: "W",
   },
   fr: {
     loading: "Chargement du système solaire…",
@@ -89,6 +101,12 @@ const dicts: Record<Locale, Dict> = {
     widgetLoading: "Chargement…",
     widgetError: "Impossible d’afficher cet astre.",
     openInSite: "Ouvrir dans solar-3d",
+    issMapError: "Impossible d’afficher la position de l’ISS.",
+    issLive: "En direct",
+    compassN: "N",
+    compassS: "S",
+    compassE: "E",
+    compassW: "O",
   },
   es: {
     loading: "Cargando el sistema solar…",
@@ -118,6 +136,12 @@ const dicts: Record<Locale, Dict> = {
     widgetLoading: "Cargando…",
     widgetError: "No se pudo mostrar este astro.",
     openInSite: "Abrir en solar-3d",
+    issMapError: "No se pudo mostrar la posición de la ISS.",
+    issLive: "En directo",
+    compassN: "N",
+    compassS: "S",
+    compassE: "E",
+    compassW: "O",
   },
   it: {
     loading: "Caricamento del sistema solare…",
@@ -147,6 +171,12 @@ const dicts: Record<Locale, Dict> = {
     widgetLoading: "Caricamento…",
     widgetError: "Impossibile mostrare questo corpo celeste.",
     openInSite: "Apri in solar-3d",
+    issMapError: "Impossibile mostrare la posizione della ISS.",
+    issLive: "In diretta",
+    compassN: "N",
+    compassS: "S",
+    compassE: "E",
+    compassW: "O",
   },
   de: {
     loading: "Sonnensystem wird geladen…",
@@ -176,6 +206,12 @@ const dicts: Record<Locale, Dict> = {
     widgetLoading: "Wird geladen…",
     widgetError: "Dieser Himmelskörper konnte nicht angezeigt werden.",
     openInSite: "In solar-3d öffnen",
+    issMapError: "Die Position der ISS konnte nicht angezeigt werden.",
+    issLive: "Live",
+    compassN: "N",
+    compassS: "S",
+    compassE: "O",
+    compassW: "W",
   },
 };
 

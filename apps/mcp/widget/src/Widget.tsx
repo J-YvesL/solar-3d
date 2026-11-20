@@ -2,9 +2,7 @@ import { InfoPanel } from "@solar/body-card/react";
 import type { NamedBody, ShowBodyResult, Locale } from "@solar/contracts";
 import { t } from "@solar/body-card";
 import { BodyCanvas } from "./BodyCanvas";
-
-/** Same credit as the site footer (doc 08): the textures are CC BY 4.0. */
-export const TEXTURES_CREDIT_URL = "https://www.solarsystemscope.com/textures/";
+import { HostLink, TEXTURES_CREDIT_URL } from "./HostLink";
 
 /** What the widget shows; driven by main.tsx from the host's notifications. */
 export interface WidgetState {
@@ -26,29 +24,6 @@ interface Props {
   openLink: (url: string) => void;
   /** Shows another body (a moon of the current one, or its parent) in this same widget. */
   selectBody: (target: NamedBody) => void;
-}
-
-/** A link opened by the host instead of the sandboxed page. */
-function HostLink({
-  url,
-  label,
-  openLink,
-}: {
-  url: string;
-  label: string;
-  openLink: Props["openLink"];
-}) {
-  return (
-    <a
-      href={url}
-      onClick={(event) => {
-        event.preventDefault();
-        openLink(url);
-      }}
-    >
-      {label}
-    </a>
-  );
 }
 
 /**
@@ -92,7 +67,10 @@ export function Widget({ state, openLink, selectBody }: Props) {
               disabled={loading}
               onClick={() => selectBody(back)}
             >
-              ← {back.name}
+              <svg className="widget-back-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M10 3 5 8l5 5" />
+              </svg>
+              {back.name}
             </button>
           )}
           {loading && <div className="widget-loading">{t(locale, "widgetLoading")}</div>}

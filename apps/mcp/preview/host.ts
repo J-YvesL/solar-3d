@@ -1,6 +1,6 @@
 // Fake MCP Apps host for local development (served by `pnpm dev` at /mcp/preview,
 // never deployed). It does what a real host does, with the ext-apps AppBridge:
-// MCP client on /mcp → tools/call show_body → resources/read of the tool's ui://
+// MCP client on /mcp → tools/call show_body (or ?tool=where_is_iss) → resources/read of the tool's ui://
 // resource → sandboxed iframe under the CSP the resource declares → tool input and
 // result sent to the widget. Every event is logged to the console and the page log.
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
@@ -13,7 +13,7 @@ import {
   type McpUiResourceMeta,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 
-const TOOL = "show_body";
+const TOOL = new URLSearchParams(location.search).get("tool") ?? "show_body";
 const HOST_INFO = { name: "solar-3d-preview-host", version: "1.0.0" };
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -75,7 +75,12 @@ async function main(): Promise<void> {
     for (const v of values ?? []) select.add(new Option(v, v, false, v === chosen));
   };
   fill(bodySelect, props?.["bodyId"]?.enum, params.get("body") ?? "mars");
-  fill(langSelect, props?.["lang"]?.enum, params.get("lang") ?? "fr");
+  // where_is_iss has no lang: the list then only sets the host locale.
+  fill(
+    langSelect,
+    props?.["lang"]?.enum ?? ["en", "fr", "es", "it", "de"],
+    params.get("lang") ?? "fr",
+  );
   widthSelect.value = params.get("width") ?? "wide";
   themeSelect.value = params.get("theme") === "light" ? "light" : "dark";
   const theme = () => (themeSelect.value === "light" ? "light" : "dark");
@@ -129,7 +134,9 @@ async function main(): Promise<void> {
     changeContext({
       displayMode: next,
       containerDimensions:
-        next === "fullscreen" ? { height: FULLSCREEN_HEIGHT, maxWidth: 960 } : { maxHeight: 2000, maxWidth: 720 },
+        next === "fullscreen"
+          ? { height: FULLSCREEN_HEIGHT, maxWidth: 960 }
+          : { maxHeight: 2000, maxWidth: 720 },
     });
     log("display-mode", { mode: next });
   };
@@ -165,11 +172,12 @@ async function main(): Promise<void> {
 
   const call = async (): Promise<void> => {
     const date = dateInput.value.trim();
-    const args = {
-      bodyId: bodySelect.value,
-      lang: langSelect.value,
-      ...(date === "" ? {} : { date }),
-    };
+    const args =
+      TOOL === "show_body"
+        ? { bodyId: bodySelect.value, lang: langSelect.value, ...(date === "" ? {} : { date }) }
+        : date === ""
+          ? {}
+          : { date };
     await bridge.sendToolInput({ arguments: args });
     const result = await client.callTool({ name: TOOL, arguments: args });
     log("tool-result", { args, isError: result.isError ?? false });

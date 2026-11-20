@@ -16,5 +16,5 @@ export {
 } from "./tle";
 export type { IssOrbitState } from "./issOrbit";
 export { propagateIss } from "./issOrbit";
-export type { IssGroundPoint } from "./issGroundPoint";
-export { issGroundPoint } from "./issGroundPoint";
+export type { GroundTrackPoint, IssGroundPoint } from "./issGroundPoint";
+export { issGroundPoint, issGroundTrack } from "./issGroundPoint";

@@ -108,14 +108,30 @@ body {
   position: absolute;
   top: 10px;
   left: 10px;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 4px 6px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
   font: inherit;
   font-size: 12px;
+  line-height: 16px;
   color: #e5e7eb;
   background: rgba(17, 24, 39, 0.75);
   cursor: pointer;
+}
+
+/* The arrow is drawn, not a text glyph: "←" sits on the baseline, too low and font-dependent. */
+.widget-back-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .widget-back:hover:not(:disabled) {
