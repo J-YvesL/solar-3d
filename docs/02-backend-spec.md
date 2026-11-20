@@ -8,6 +8,7 @@ The backend is a small Hono app, deployed as a Cloudflare Worker (doc 01). Today
 packages/backend/src/
 ├── worker.ts            # Worker entry: export default createApp()
 ├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE, widget preview
+├── rateLimit.ts         # withinRateLimit(): per-client budget check shared by /api and /mcp
 ├── mcpPreview.ts        # dev only: GET /mcp/preview, fake MCP Apps host (mounted by dev.ts, not by the Worker)
 ├── app.ts               # createApp(): new Hono(), request logger, mounts routes
 ├── env.ts               # Bindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE), isTleOffline()
@@ -45,7 +46,7 @@ Routes today: `GET /api/health` → `{ "status": "ok" }`, `GET /api/bodies` belo
 
 ## MCP server (`/mcp`)
 
-Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 2026-07-28 plus the 2025-11-25 fallback, one server instance per request (`mcp/handler.ts`, `mcp/server.ts`). Host and Origin are checked before the SDK handler. `tools/list`, `server/discover`, `resources/list` and `resources/read` carry a one-hour public cache hint.
+Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 2026-07-28 plus the 2025-11-25 fallback, one server instance per request (`mcp/handler.ts`, `mcp/server.ts`). Host and Origin are checked before the SDK handler, then the per-client rate limit (`MCP_RATE_LIMITER`, see Rate limits below), answered with a JSON-RPC error body. `tools/list`, `server/discover`, `resources/list` and `resources/read` carry a one-hour public cache hint.
 
 | Tool | Input | Result |
 |---|---|---|
@@ -57,6 +58,10 @@ Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 20
 - `mcp/widget/bodyViewer.ts` registers the resource with `registerAppResource`: MIME `text/html;profile=mcp-app`, `_meta.ui = { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: false }` on both the listing and the read result. The widget is a single self-contained HTML file (inline script and styles, system font) that needs no network origin; the info panel draws its own card, hence no host border.
 - **Embedding.** The frontend builds the widget into `packages/frontend/dist-widget/body-viewer.html` (`build:widget`, doc 04). `scripts/embed-widget.mjs` writes it as a string into `mcp/widget/bodyViewerHtml.generated.ts` (gitignored, rewritten only when it changes), so wrangler/esbuild, tsx and vitest import it the same way, with no loader rule. If the widget is not built, a placeholder page is embedded (with a console notice); `--require` fails instead (used by `deploy`). The backend `dev`, `test` and `typecheck` scripts run it first, `dev.ts` re-embeds whenever the built file changes (tsx watch then restarts), and the root `deploy` and `dev:worker` scripts run it too (doc 01).
 - **Preview (dev only).** `GET /mcp/preview?body=<id>&lang=<locale>&width=wide|narrow` serves a fake MCP Apps host. Its script (`preview/host.ts`, bundled by esbuild on each request) behaves like a real host: an MCP client (`@modelcontextprotocol/client`) on `/mcp` calls `show_body`, reads the tool's `ui://` resource, loads it in an `<iframe sandbox="allow-scripts">` (opaque origin) under a CSP derived from `_meta.ui.csp` (`default-src 'none'`, inline script and style, `data:`/`blob:` images and fonts, `connect-src 'none'` unless declared), and drives it with the ext-apps `AppBridge`: tool input and result, size changes, open-link and display-mode requests, successive calls from the form. Events go to the console (`[host] …`) and the page log; `document.body.dataset.ready` turns `true` (or `error`) for headless checks. It is mounted by `dev.ts` only, so neither the route nor esbuild is in the Worker bundle (and `/mcp/preview` is not in `run_worker_first`).
+
+## Rate limits
+
+Two Workers rate limiting bindings (`wrangler.jsonc`) give each client IP (`CF-Connecting-IP`) a budget, counted per Cloudflare location: `API_RATE_LIMITER` on `/api/*` (60 requests per 60 s; the site calls `/api/bodies` once per page load) and `MCP_RATE_LIMITER` on `/mcp` (120 per 60 s). Past the budget the Worker answers 429 with `Retry-After: 60` — `{ "error": "Rate limit exceeded" }` on `/api`, a JSON-RPC error on `/mcp`. The shared check is `withinRateLimit()` (`rateLimit.ts`): without the binding (Node dev, tests) or if the limiter throws, the request passes. Calls through Claude come from Anthropic's servers, so the `/mcp` budget is shared by every Claude user reaching the server from the same egress IP.
 
 ## API contract
 
@@ -315,7 +320,7 @@ The current test suite and its reference values (produced by a reference impleme
 `ephemeris/frames.test.ts`
 26. `equatorialToEcliptic`: Ω = 0 tilts the plane by exactly the obliquity with node and u unchanged; an equatorial orbit (i = 0) becomes the ecliptic-vs-equator plane with node at 180°; the reference TLE (i = 51.6416, Ω = 247.4627) gives an ecliptic inclination ≈ 63.26°; every output angle is in `[0, 360)`.
 
-`mcp/mcp.test.ts` (`createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback, tool errors for an unknown id or an invalid date), the widget (`resources/list` and `resources/read` of `ui://solar-3d/body-viewer.html` with MIME `text/html;profile=mcp-app` and its CSP metadata, `show_body` linked to it, `where_is_iss` without UI, the real build embedded when present), Host/Origin rejection. `mcp/tools/showBody.test.ts` checks that the text fallback has the same facts as the site panel.
+`mcp/mcp.test.ts` (`createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback, tool errors for an unknown id or an invalid date), the widget (`resources/list` and `resources/read` of `ui://solar-3d/body-viewer.html` with MIME `text/html;profile=mcp-app` and its CSP metadata, `show_body` linked to it, `where_is_iss` without UI, the real build embedded when present), Host/Origin rejection, the `/mcp` rate limit (429 and its key with a stub limiter, pass-through when allowed or when the limiter fails); `routes/bodies.test.ts` covers the same for `/api`. `mcp/tools/showBody.test.ts` checks that the text fallback has the same facts as the site panel.
 
 ## package.json scripts (backend)
 

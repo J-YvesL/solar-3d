@@ -3,6 +3,7 @@ import { bodiesRoute } from "./routes/bodies";
 import { serveMcp } from "./mcp/handler";
 import { createLogger, setLogLevel } from "./logger";
 import type { AppEnv } from "./env";
+import { RETRY_AFTER_SECONDS, withinRateLimit } from "./rateLimit";
 
 const logger = createLogger("http");
 
@@ -24,6 +25,13 @@ const requestLogger: MiddlewareHandler<AppEnv> = async (c, next) => {
     // Read a clone so the client still receives the original body.
     logger.warn(`${line} — ${await errorDetail(c.res.clone())}`);
   }
+};
+
+/** 429 once the client's /api budget is spent (`API_RATE_LIMITER`, doc 02). */
+const apiRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (await withinRateLimit(c.env?.API_RATE_LIMITER, c.req.raw)) return next();
+  c.header("retry-after", String(RETRY_AFTER_SECONDS));
+  return c.json({ error: "Rate limit exceeded" }, 429);
 };
 
 /** Best-effort extraction of an error message from a response body. */
@@ -48,6 +56,7 @@ export function createApp() {
   const app = new Hono<AppEnv>();
   app.use("/api/*", requestLogger);
   app.use("/mcp", requestLogger);
+  app.use("/api/*", apiRateLimit);
 
   app.get("/api/health", (c) => c.json({ status: "ok" }));
 

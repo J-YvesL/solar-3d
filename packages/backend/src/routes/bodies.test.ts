@@ -127,3 +127,29 @@ describe("GET /api/bodies", () => {
     expect(iss.orbitalAngleDeg).toBeLessThan(360);
   });
 });
+
+describe("/api rate limit", () => {
+  const init = { headers: { "cf-connecting-ip": "203.0.113.9" } };
+
+  it("returns 429 with Retry-After when the client's budget is spent", async () => {
+    const keys: string[] = [];
+    const limiter = {
+      limit: ({ key }: { key: string }) => {
+        keys.push(key);
+        return Promise.resolve({ success: false });
+      },
+    };
+    const res = await app.request("/api/bodies", init, { API_RATE_LIMITER: limiter });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("60");
+    expect(await res.json()).toEqual({ error: "Rate limit exceeded" });
+    expect(keys).toEqual(["203.0.113.9"]);
+  });
+
+  it("serves the request when the budget allows it or the limiter fails", async () => {
+    const ok = { limit: () => Promise.resolve({ success: true }) };
+    expect((await app.request("/api/health", init, { API_RATE_LIMITER: ok })).status).toBe(200);
+    const broken = { limit: () => Promise.reject(new Error("down")) };
+    expect((await app.request("/api/health", init, { API_RATE_LIMITER: broken })).status).toBe(200);
+  });
+});

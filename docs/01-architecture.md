@@ -128,6 +128,7 @@ A **single Worker** serves everything, described by the root `wrangler.jsonc`:
 - `assets.not_found_handling: "single-page-application"` so path routes (`/earth`, doc 06) return `index.html`; `assets.run_worker_first: ["/api/*"]` so the API always reaches the Worker.
 - `vars`: `ISS_TLE_OFFLINE: "0"` (production fetches the TLE), `LOG_LEVEL: "info"`.
 - `kv_namespaces`: `TLE_CACHE` — the persistent ISS TLE cache (doc 02 step E), namespace id committed in `wrangler.jsonc`.
+- `ratelimits`: `API_RATE_LIMITER` (60 requests per 60 s per client IP on `/api/*`) and `MCP_RATE_LIMITER` (120 per 60 s on `/mcp`) — doc 02; no dashboard rule needed.
 - `observability.enabled: true` — logs land in Workers Logs.
 
 `pnpm run deploy` builds the MCP widget and the frontend, embeds the widget HTML into the Worker source (`embed-widget --require` fails if the widget is missing, doc 02 — MCP server), then runs `wrangler deploy`. The embedded widget adds about 110 KiB gzip to the Worker (≈ 257 → 367 KiB gzip). Local development does not need workerd: `pnpm dev` runs the same Hono app on Node (`packages/backend/src/dev.ts`, `@hono/node-server`), with a file-backed `TLE_CACHE` in `packages/backend/.cache/`. `pnpm dev:worker` runs `wrangler dev` (API only, :3001) instead, on hosts where workerd works (it does not on 39-bit-VA kernels such as Raspberry Pi OS).
@@ -173,6 +174,6 @@ Principle: the site and the MCP side (tool text and widget) show the same texts 
 
 ## Runtime configuration and state
 
-- Configuration comes from Worker bindings (`ISS_TLE_OFFLINE`, `LOG_LEVEL`, `TLE_CACHE` — `packages/backend/src/env.ts`); `dev.ts` maps the same names from `process.env`. Ports are fixed (3001 / 5173).
+- Configuration comes from Worker bindings (`ISS_TLE_OFFLINE`, `LOG_LEVEL`, `TLE_CACHE`, `API_RATE_LIMITER`, `MCP_RATE_LIMITER` — `packages/backend/src/env.ts`); `dev.ts` maps the same names from `process.env`. Ports are fixed (3001 / 5173).
 - State: the only cache is the ISS TLE (module-level in-memory variable + `TLE_CACHE` KV / `.cache/` file). No database.
 - No Docker image or CI pipeline today; deployment is `pnpm run deploy` from a workstation.
