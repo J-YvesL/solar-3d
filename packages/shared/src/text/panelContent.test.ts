@@ -56,7 +56,7 @@ describe("formatters", () => {
     expect(humanizeOrbitalPeriod(2 / 24, "fr")).toBe("2 heures");
     expect(humanizeOrbitalPeriod(0.3189, "es")).toBe("8 horas"); // Phobos, unchanged
     expect(humanizeOrbitalPeriod(15.9454, "de")).toBe("16 Tage");
-    expect(humanizeOrbitalPeriod(10759.22, "fr")).toBe("29.5 ans");
+    expect(humanizeOrbitalPeriod(10759.22, "fr")).toBe("29,5 ans");
   });
 
   it("humanizes rotation: minutes < 2 h, hours < 48 h, else days with 1 decimal", () => {
@@ -64,7 +64,15 @@ describe("formatters", () => {
     expect(humanizeRotation(1.99, "it")).toBe("119 min");
     expect(humanizeRotation(2, "it")).toBe("2 ore");
     expect(humanizeRotation(10.656, "fr")).toBe("11 heures");
-    expect(humanizeRotation(382.6896, "de")).toBe("15.9 Tage");
+    expect(humanizeRotation(382.6896, "de")).toBe("15,9 Tage");
+  });
+
+  it("uses the locale's decimal separator: '.' in English, ',' in fr/es/it/de", () => {
+    expect(humanizeOrbitalPeriod(10759.22, "en")).toBe("29.5 years");
+    expect(humanizeOrbitalPeriod(10759.22, "es")).toBe("29,5 años");
+    expect(humanizeOrbitalPeriod(10759.22, "it")).toBe("29,5 anni");
+    expect(humanizeRotation(382.6896, "en")).toBe("15.9 days");
+    expect(humanizeRotation(382.6896, "fr")).toBe("15,9 jours");
   });
 
   it("uses the same unit symbols in every locale", () => {
@@ -99,7 +107,7 @@ describe("buildPanelContent", () => {
     expect(c.facts).toEqual([
       { key: "composition", label: "Composition", value: "comp" },
       { key: "radius", label: "Rayon", value: `58${NNBSP}232 km` },
-      { key: "orbitalPeriod", label: "Période orbitale", value: "29.5 ans" },
+      { key: "orbitalPeriod", label: "Période orbitale", value: "29,5 ans" },
       { key: "dayLength", label: "Durée du jour (rotation)", value: "11 heures" },
       {
         key: "distance",

@@ -7,6 +7,7 @@ export { t } from "./strings";
 export { isPlanetLike } from "./bodyKind";
 export {
   formatInteger,
+  formatDecimal1,
   formatRadius,
   humanizeOrbitalPeriod,
   humanizeRotation,

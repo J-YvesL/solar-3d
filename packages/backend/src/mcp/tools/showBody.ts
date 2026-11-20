@@ -130,6 +130,16 @@ export function panelText(
 }
 
 /**
+ * Second text block of the result, for the model: hosts with MCP Apps show the card in the
+ * widget, so repeating it in the reply is noise; hosts without show nothing but the text.
+ */
+export const WIDGET_NOTE =
+  "Note for the assistant: hosts that support MCP Apps show this card to the user in the " +
+  "solar-3d widget (3D view and info card). If the widget is displayed, do not repeat the " +
+  "card: answer the user's actual question, or add one short sentence. If it is not " +
+  "displayed, present the card's information to the user.";
+
+/**
  * Registers `show_body` on a server; `tleSource` says where the ISS TLE may come from,
  * `assetBaseUrl` where the widget loads the textures and the ISS model from.
  */
@@ -151,7 +161,9 @@ export function registerShowBody(
         "their main moons, or the ISS — as on the solar-3d site: description, composition, " +
         "radius, orbital period, day length, distance, moons and a fun fact, in the requested " +
         "language. Use it whenever the user asks about one of these bodies, then answer from " +
-        "the card. The values are those of the site.",
+        "the card. The values are those of the site. Hosts that support MCP Apps display the " +
+        "card with a 3D view of the body in a widget, where the user can also open its moons: " +
+        "then do not repeat the card in the reply.",
       inputSchema: showBodyInput,
       outputSchema: showBodyOutput,
       annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
@@ -166,7 +178,13 @@ export function registerShowBody(
       // The shared result type must fit the output schema (checked here at compile time);
       // spreading the DTO gives it the index signature of the schema's loose object.
       const structuredContent: ShowBodyOutput = { ...out, body: { ...out.body } };
-      return { content: [{ type: "text", text: panelText(out.panel) }], structuredContent };
+      return {
+        content: [
+          { type: "text", text: panelText(out.panel) },
+          { type: "text", text: WIDGET_NOTE },
+        ],
+        structuredContent,
+      };
     },
   );
 }

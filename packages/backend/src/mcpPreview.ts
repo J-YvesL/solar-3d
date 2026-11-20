@@ -7,7 +7,8 @@ import type { AppEnv } from "./env";
 // preview is absent from the deployed bundle. GET /mcp/preview serves a fake MCP Apps
 // host (preview/host.ts, bundled on each request so edits show on reload) that loads
 // the show_body widget through /mcp. Query: ?body=<id>&lang=<locale>&width=wide|narrow
-// &date=<ISO 8601> (optional; empty = now).
+// &theme=dark|light&date=<ISO 8601> (optional; empty = now; an invalid date shows the
+// widget's error state). The "fullscreen" button plays the host's display-mode switch.
 
 const HOST_ENTRY = fileURLToPath(new URL("../preview/host.ts", import.meta.url));
 
@@ -19,10 +20,13 @@ const PAGE = `<!doctype html>
 <title>solar-3d — MCP widget preview</title>
 <style>
   body { margin: 0; padding: 16px; font-family: sans-serif; background: #1a1a1f; color: #ddd; }
+  body[data-theme="light"] { background: #faf9f5; color: #333; }
   form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   #frame { border: 1px dashed #555; margin-bottom: 12px; }
   #frame[data-width="wide"] { width: 720px; }
   #frame[data-width="narrow"] { width: 360px; }
+  #frame[data-mode="fullscreen"] { width: 960px; }
+  #frame[data-mode="fullscreen"][data-width="narrow"] { width: 390px; }
   #frame iframe { display: block; width: 100%; height: 480px; border: 0; }
   #log { font-size: 12px; white-space: pre-wrap; max-height: 240px; overflow: auto; color: #9a9; }
 </style>
@@ -32,8 +36,10 @@ const PAGE = `<!doctype html>
   <label>body <select id="body"></select></label>
   <label>lang <select id="lang"></select></label>
   <label>width <select id="width"><option value="wide">wide</option><option value="narrow">narrow</option></select></label>
+  <label>theme <select id="theme"><option value="dark">dark</option><option value="light">light</option></select></label>
   <label>date <input id="date" size="22" placeholder="now (ISO 8601)"></label>
   <button id="call" type="button">call show_body</button>
+  <button id="fullscreen" type="button">fullscreen</button>
 </form>
 <div id="frame"></div>
 <pre id="log"></pre>

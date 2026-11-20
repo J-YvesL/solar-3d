@@ -39,7 +39,13 @@ export function embedWidget({ require = false } = {}) {
 
 /** Re-embeds whenever the built widget changes (dev only). */
 export function watchWidget() {
-  watchFile(WIDGET_HTML, { interval: 1000 }, () => embedWidget());
+  // Vite empties dist-widget/ before writing the new build: skip that "file missing" moment,
+  // so the dev server keeps the previous widget instead of flipping to the placeholder (and
+  // restarting on it) while the rebuild runs.
+  watchFile(WIDGET_HTML, { interval: 1000 }, (curr) => {
+    if (curr.mtimeMs === 0) return;
+    embedWidget();
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

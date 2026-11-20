@@ -8,7 +8,7 @@ const ALL_KEYS: UiKey[] = [
   "distanceFromSun", "distanceFromParent", "moons",
   "hours", "days", "years",
   "typeStar", "typePlanet", "typeDwarfPlanet", "typeMoon", "typeSatellite",
-  "madeBy",
+  "madeBy", "widgetLoading", "widgetError", "openInSite",
 ];
 
 describe("t — completeness", () => {

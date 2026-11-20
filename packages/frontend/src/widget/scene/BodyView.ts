@@ -79,6 +79,7 @@ export class BodyView {
     this.controls.dampingFactor = 0.08;
     this.controls.enableZoom = false;
     this.controls.enablePan = false;
+    this.setInline(true);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -89,6 +90,16 @@ export class BodyView {
     this.intersectionObserver.observe(container);
     document.addEventListener("visibilitychange", this.onVisibility);
     this.resize();
+  }
+
+  /**
+   * Inline in a conversation, a vertical swipe on the view must scroll the page: touch
+   * gestures keep `pan-y` for the browser, so one finger turns the body horizontally only.
+   * Fullscreen (nothing to scroll) hands every gesture to the orbit controls.
+   * OrbitControls sets `touch-action: none` on its element; this overrides it.
+   */
+  setInline(inline: boolean): void {
+    this.renderer.domElement.style.touchAction = inline ? "pan-y" : "none";
   }
 
   /** Id of the body on screen, null before the first one is rendered. */

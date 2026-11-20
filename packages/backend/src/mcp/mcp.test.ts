@@ -4,7 +4,7 @@ import { resetTleCache } from "../ephemeris/tle";
 import { parseTle } from "../ephemeris/tle";
 import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "../data/issTle";
 import { whereIsIss, whereIsIssOutput, whereIsIssText } from "./tools/whereIsIss";
-import { showBodyOutput } from "./tools/showBody";
+import { WIDGET_NOTE, showBodyOutput } from "./tools/showBody";
 import { BODY_VIEWER_URI } from "./widget/bodyViewer";
 import { BODY_VIEWER_BUILT, BODY_VIEWER_HTML } from "./widget/bodyViewerHtml.generated";
 
@@ -213,6 +213,8 @@ describe("/mcp — MCP Apps widget (2026-07-28)", () => {
     const content = result?.["content"] as { type: string; text: string }[];
     expect(content[0]?.type).toBe("text");
     expect(content[0]?.text).toMatch(/^Mars — /);
+    // Second block: tells the model not to repeat the card when the widget shows it.
+    expect(content[1]?.text).toBe(WIDGET_NOTE);
   });
 
   it.runIf(BODY_VIEWER_BUILT)(

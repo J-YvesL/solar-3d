@@ -24,7 +24,10 @@ export type UiKey =
   | "typeDwarfPlanet"
   | "typeMoon"
   | "typeSatellite"
-  | "madeBy";
+  | "madeBy"
+  | "widgetLoading"
+  | "widgetError"
+  | "openInSite";
 
 type Dict = Record<UiKey, string>;
 
@@ -54,6 +57,9 @@ const dicts: Record<Locale, Dict> = {
     typeMoon: "moon",
     typeSatellite: "satellite",
     madeBy: "Made by {author} with ❤️",
+    widgetLoading: "Loading…",
+    widgetError: "This body couldn't be shown.",
+    openInSite: "Open in solar-3d",
   },
   fr: {
     loading: "Chargement du système solaire…",
@@ -80,6 +86,9 @@ const dicts: Record<Locale, Dict> = {
     typeMoon: "lune",
     typeSatellite: "satellite",
     madeBy: "Réalisé par {author} avec ❤️",
+    widgetLoading: "Chargement…",
+    widgetError: "Impossible d’afficher cet astre.",
+    openInSite: "Ouvrir dans solar-3d",
   },
   es: {
     loading: "Cargando el sistema solar…",
@@ -106,6 +115,9 @@ const dicts: Record<Locale, Dict> = {
     typeMoon: "luna",
     typeSatellite: "satélite",
     madeBy: "Hecho por {author} con ❤️",
+    widgetLoading: "Cargando…",
+    widgetError: "No se pudo mostrar este astro.",
+    openInSite: "Abrir en solar-3d",
   },
   it: {
     loading: "Caricamento del sistema solare…",
@@ -132,6 +144,9 @@ const dicts: Record<Locale, Dict> = {
     typeMoon: "luna",
     typeSatellite: "satellite",
     madeBy: "Realizzato da {author} con ❤️",
+    widgetLoading: "Caricamento…",
+    widgetError: "Impossibile mostrare questo corpo celeste.",
+    openInSite: "Apri in solar-3d",
   },
   de: {
     loading: "Sonnensystem wird geladen…",
@@ -158,6 +173,9 @@ const dicts: Record<Locale, Dict> = {
     typeMoon: "Mond",
     typeSatellite: "Satellit",
     madeBy: "Erstellt von {author} mit ❤️",
+    widgetLoading: "Wird geladen…",
+    widgetError: "Dieser Himmelskörper konnte nicht angezeigt werden.",
+    openInSite: "In solar-3d öffnen",
   },
 };
 

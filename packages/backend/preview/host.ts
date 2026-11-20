@@ -7,7 +7,9 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import {
   AppBridge,
   PostMessageTransport,
+  type McpUiHostContext,
   type McpUiResourceCsp,
+  type McpUiStyles,
   type McpUiResourceMeta,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 
@@ -21,6 +23,14 @@ const bodySelect = $<HTMLSelectElement>("body");
 const langSelect = $<HTMLSelectElement>("lang");
 const dateInput = $<HTMLInputElement>("date");
 const widthSelect = $<HTMLSelectElement>("width");
+const themeSelect = $<HTMLSelectElement>("theme");
+
+/** A few host style variables, as a real host would send them for each theme. */
+const STYLE_VARIABLES = {
+  light: { "--color-text-secondary": "#5f5e5a", "--color-background-secondary": "#f0eee6" },
+  dark: { "--color-text-secondary": "#a6a39a", "--color-background-secondary": "#262624" },
+} as const;
+const FULLSCREEN_HEIGHT = 640;
 
 function log(kind: string, detail?: unknown): void {
   const line = detail === undefined ? kind : `${kind} ${JSON.stringify(detail)}`;
@@ -67,6 +77,9 @@ async function main(): Promise<void> {
   fill(bodySelect, props?.["bodyId"]?.enum, params.get("body") ?? "mars");
   fill(langSelect, props?.["lang"]?.enum, params.get("lang") ?? "fr");
   widthSelect.value = params.get("width") ?? "wide";
+  themeSelect.value = params.get("theme") === "light" ? "light" : "dark";
+  const theme = () => (themeSelect.value === "light" ? "light" : "dark");
+  document.body.dataset["theme"] = theme();
   dateInput.value = params.get("date") ?? "";
 
   const read = await client.readResource({ uri: ui.resourceUri });
@@ -83,26 +96,48 @@ async function main(): Promise<void> {
   applyWidth();
   frameBox.append(iframe);
 
+  // The host context is kept here: setHostContext takes the whole object and sends the diff.
+  let hostContext: McpUiHostContext = {
+    theme: theme(),
+    styles: { variables: STYLE_VARIABLES[theme()] as McpUiStyles },
+    displayMode: "inline",
+    availableDisplayModes: ["inline", "fullscreen"],
+    locale: langSelect.value,
+    platform: "web",
+  };
   const bridge = new AppBridge(
     client,
     HOST_INFO,
-    { openLinks: {}, serverTools: {}, logging: {} },
-    {
-      hostContext: {
-        theme: "dark",
-        displayMode: "inline",
-        availableDisplayModes: ["inline", "fullscreen"],
-        locale: langSelect.value,
-        platform: "web",
-      },
-    },
+    { openLinks: {}, serverTools: {}, logging: {}, updateModelContext: {} },
+    { hostContext },
   );
+  const changeContext = (patch: McpUiHostContext) => {
+    hostContext = { ...hostContext, ...patch };
+    bridge.setHostContext(hostContext);
+  };
+  let mode: "inline" | "fullscreen" = "inline";
   bridge.onsizechange = ({ width, height }) => {
     log("size-changed", { width, height });
-    if (height !== undefined) iframe.style.height = `${height}px`;
+    if (height !== undefined && mode === "inline") iframe.style.height = `${height}px`;
   };
   bridge.onopenlink = async (p) => (log("open-link", p), {});
-  bridge.onrequestdisplaymode = async (p) => (log("request-display-mode", p), { mode: p.mode });
+  bridge.onupdatemodelcontext = async (p) => (log("update-model-context", p), {});
+  const setMode = (next: "inline" | "fullscreen") => {
+    mode = next;
+    frameBox.dataset["mode"] = next;
+    if (next === "fullscreen") iframe.style.height = `${FULLSCREEN_HEIGHT}px`;
+    changeContext({
+      displayMode: next,
+      containerDimensions:
+        next === "fullscreen" ? { height: FULLSCREEN_HEIGHT, maxWidth: 960 } : { maxHeight: 2000, maxWidth: 720 },
+    });
+    log("display-mode", { mode: next });
+  };
+  bridge.onrequestdisplaymode = async (p) => {
+    log("request-display-mode", p);
+    if (p.mode === "inline" || p.mode === "fullscreen") setMode(p.mode);
+    return { mode };
+  };
   bridge.onmessage = async (p) => (log("message", p), {});
   bridge.onloggingmessage = (p) => log("app-log", p);
 
@@ -118,6 +153,13 @@ async function main(): Promise<void> {
   const win = iframe.contentWindow;
   if (win === null) throw new Error("iframe has no window");
   await bridge.connect(new PostMessageTransport(win, win));
+  // The widget's own tools/call (a moon click): connect() installs a plain forwarder to the
+  // server; this one also logs it. Clearing first avoids ext-apps' "handler replaced" warning.
+  bridge.oncalltool = undefined;
+  bridge.oncalltool = async (p) => {
+    log("app-call-tool", { name: p.name, arguments: p.arguments });
+    return (await client.callTool(p)) as Awaited<ReturnType<NonNullable<AppBridge["oncalltool"]>>>;
+  };
   iframe.srcdoc = withCsp(content.text, policy);
   await initialized;
 
@@ -134,6 +176,17 @@ async function main(): Promise<void> {
     await bridge.sendToolResult(result as Parameters<AppBridge["sendToolResult"]>[0]);
   };
   $<HTMLButtonElement>("call").addEventListener("click", () => void call().catch(fail));
+  $<HTMLButtonElement>("fullscreen").addEventListener("click", () =>
+    setMode(mode === "inline" ? "fullscreen" : "inline"),
+  );
+  themeSelect.addEventListener("change", () => {
+    document.body.dataset["theme"] = theme();
+    changeContext({
+      theme: theme(),
+      styles: { variables: STYLE_VARIABLES[theme()] as McpUiStyles },
+    });
+    log("theme", { theme: theme() });
+  });
   widthSelect.addEventListener("change", applyWidth);
   await call();
   document.body.dataset["ready"] = "true"; // for headless checks

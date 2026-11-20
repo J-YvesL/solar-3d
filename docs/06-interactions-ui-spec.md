@@ -118,10 +118,10 @@ Content, top to bottom (all data comes from the `Body` object — no extra fetch
 3. Fact rows (label left, value right; omit a row when the field is null):
    - **Composition** — `info.composition`
    - **Radius** — `radiusKm` formatted `6 371 km`; below 1 km, in whole meters (`55 m` for the ISS)
-   - **Orbital period** — humanized: `< 2 h` → `"X min"`; `< 2 days` → `"X hours"`; `< 730 days` → `"X days"`; else `"X years"` (1 decimal, divide by 365.25)
-   - **Day length (rotation)** — `rotationPeriodHours` humanized: `< 2 h` → minutes (`min`), `< 48 h` → hours, else days (1 decimal)
+   - **Orbital period** — humanized: `< 2 h` → `"X min"`; `< 2 days` → `"X hours"`; `< 730 days` → `"X days"`; else `"X years"` (1 decimal, divide by 365.25; decimal separator of the language: `29.5 years`, `29,5 ans`)
+   - **Day length (rotation)** — `rotationPeriodHours` humanized: `< 2 h` → minutes (`min`), `< 48 h` → hours, else days (1 decimal, same separator rule: `15,9 jours`)
    - **Distance from parent** — `semiMajorAxisKm` formatted with thin spaces, label "Distance from Sun" for planets and the dwarf planet (Pluto) / "Distance from <parent name>" for moons and satellites
-   - **Moons** — for planets and the dwarf planet with moons: comma-separated names (from `model.childrenOf(id)` filtered to `type === "moon"`; Pluto lists Charon, S28)
+   - **Moons** — for planets and the dwarf planet with moons: comma-separated names (from `model.childrenOf(id)` filtered to `type === "moon"`; Pluto lists Charon, S28). Plain text on the site; with the optional `onMoonSelect` prop (the MCP widget) each name is a button that shows that moon (doc 04)
    - **Your local time** — Earth only: live clock in the visitor's own time zone, ticking every second (`toLocaleTimeString` + `Intl.DateTimeFormat().resolvedOptions().timeZone`), formatted `14:32:07 (Europe/Paris)`. Purely client-side; no astronomical meaning.
 4. **Fun fact** — `info.funFact`, italic, separated by a thin rule.
 
