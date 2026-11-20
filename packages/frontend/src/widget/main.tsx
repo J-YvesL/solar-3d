@@ -7,6 +7,7 @@ import {
   applyHostStyleVariables,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
+import type { NamedBody } from "@solar/shared";
 import { DEFAULT_LOCALE, isLocale, resolveLocale } from "@solar/shared/text";
 import { Widget, type WidgetState } from "./Widget";
 import { parseShowBodyResult } from "./showBodyResult";
@@ -35,7 +36,7 @@ function update(patch: Partial<WidgetState>): void {
   if (state.result !== null) document.documentElement.lang = state.result.lang;
   root.render(
     <React.StrictMode>
-      <Widget state={state} openLink={openLink} selectMoon={selectMoon} />
+      <Widget state={state} openLink={openLink} selectBody={selectBody} />
     </React.StrictMode>,
   );
 }
@@ -77,13 +78,15 @@ function applyResult(result: ToolResultLike): boolean {
   return true;
 }
 
-/** A moon name was clicked: call show_body through the host and show the moon here. */
-function selectMoon(index: number): void {
+/**
+ * A moon name or the back-to-parent button was clicked: call show_body through the host
+ * and show that body here.
+ */
+function selectBody(target: NamedBody): void {
   const current = state.result;
-  const moon = current?.moons[index];
-  if (current === null || moon === undefined) return;
+  if (current === null || state.loading) return;
   update({ loading: true, error: null });
-  const args = { bodyId: moon.id, lang: current.lang, ...(callDate ? { date: callDate } : {}) };
+  const args = { bodyId: target.id, lang: current.lang, ...(callDate ? { date: callDate } : {}) };
   app
     .callServerTool({ name: TOOL, arguments: args })
     .then((result) => {
@@ -93,7 +96,7 @@ function selectMoon(index: number): void {
         content: [
           {
             type: "text",
-            text: `The user opened ${moon.name} from the ${TOOL} widget, which now shows it:\n${firstText(result)}`,
+            text: `The user opened ${target.name} from the ${TOOL} widget, which now shows it:\n${firstText(result)}`,
           },
         ],
       });
@@ -118,7 +121,11 @@ app.addEventListener("toolinput", (params) => {
   const args = params.arguments ?? {};
   callDate = typeof args["date"] === "string" ? args["date"] : undefined;
   const lang = args["lang"];
-  update({ loading: true, error: null, ...(typeof lang === "string" && isLocale(lang) ? { locale: lang } : {}) });
+  update({
+    loading: true,
+    error: null,
+    ...(typeof lang === "string" && isLocale(lang) ? { locale: lang } : {}),
+  });
 });
 app.addEventListener("toolresult", (params) => void applyResult(params));
 app.addEventListener("toolcancelled", () => update({ loading: false }));

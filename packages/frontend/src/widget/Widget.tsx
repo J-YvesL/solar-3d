@@ -1,5 +1,5 @@
 import { InfoPanel } from "@solar/shared/react";
-import type { ShowBodyResult } from "@solar/shared";
+import type { NamedBody, ShowBodyResult } from "@solar/shared";
 import { t, type Locale } from "@solar/shared/text";
 import { BodyCanvas } from "./BodyCanvas";
 
@@ -24,12 +24,20 @@ interface Props {
   state: WidgetState;
   /** Opens a URL through the host (a sandboxed view cannot open windows itself). */
   openLink: (url: string) => void;
-  /** Shows a moon of the current body (index in `result.moons`) in this same widget. */
-  selectMoon: (index: number) => void;
+  /** Shows another body (a moon of the current one, or its parent) in this same widget. */
+  selectBody: (target: NamedBody) => void;
 }
 
 /** A link opened by the host instead of the sandboxed page. */
-function HostLink({ url, label, openLink }: { url: string; label: string; openLink: Props["openLink"] }) {
+function HostLink({
+  url,
+  label,
+  openLink,
+}: {
+  url: string;
+  label: string;
+  openLink: Props["openLink"];
+}) {
   return (
     <a
       href={url}
@@ -46,9 +54,10 @@ function HostLink({ url, label, openLink }: { url: string; label: string; openLi
 /**
  * The MCP App view of `show_body`: the body in 3D next to the site's info panel (stacked
  * when narrow), a link to the body's page on the site and the texture credit. A moon name
- * in the panel shows that moon here, without going through the model.
+ * in the panel shows that moon here, without going through the model; on a moon (or the
+ * ISS) a back button over the view shows its parent.
  */
-export function Widget({ state, openLink, selectMoon }: Props) {
+export function Widget({ state, openLink, selectBody }: Props) {
   const { result, loading, error, fullscreen } = state;
   const locale = result?.lang ?? state.locale;
 
@@ -62,6 +71,10 @@ export function Widget({ state, openLink, selectMoon }: Props) {
     );
   }
 
+  // Only moons and the ISS go back up; a planet's parent (the Sun) is not offered.
+  const back =
+    result.body.type === "moon" || result.body.type === "satellite" ? result.parent : null;
+
   return (
     <main className={fullscreen ? "widget widget-fullscreen" : "widget"} aria-busy={loading}>
       {error !== null && (
@@ -72,6 +85,16 @@ export function Widget({ state, openLink, selectMoon }: Props) {
       <div className="widget-body">
         <div className="widget-view-box">
           <BodyCanvas result={result} inline={!fullscreen} />
+          {back !== null && (
+            <button
+              type="button"
+              className="widget-back"
+              disabled={loading}
+              onClick={() => selectBody(back)}
+            >
+              ← {back.name}
+            </button>
+          )}
           {loading && <div className="widget-loading">{t(locale, "widgetLoading")}</div>}
         </div>
         <InfoPanel
@@ -80,7 +103,14 @@ export function Widget({ state, openLink, selectMoon }: Props) {
           parentName={result.parent?.name ?? null}
           moonNames={result.moons.map((m) => m.name)}
           locale={result.lang}
-          onMoonSelect={loading ? undefined : selectMoon}
+          onMoonSelect={
+            loading
+              ? undefined
+              : (index) => {
+                  const moon = result.moons[index];
+                  if (moon !== undefined) selectBody(moon);
+                }
+          }
         />
       </div>
       <footer className="widget-footer">

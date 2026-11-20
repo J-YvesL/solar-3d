@@ -103,11 +103,35 @@ body {
   }
 }
 
+/* Back to the parent body (moons, ISS), over the 3D view. */
+.widget-back {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  color: #e5e7eb;
+  background: rgba(17, 24, 39, 0.75);
+  cursor: pointer;
+}
+
+.widget-back:hover:not(:disabled) {
+  background: rgba(31, 41, 55, 0.9);
+}
+
+.widget-back:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /* Loading badge over the 3D view while a call is in flight. */
 .widget-loading {
   position: absolute;
   top: 10px;
-  left: 10px;
+  right: 10px;
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 12px;
