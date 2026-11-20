@@ -1,5 +1,5 @@
 /* Widget page (MCP App view of show_body). The card look comes from @solar/shared
-   (infoPanel.css); this file only places the card, as styles.css does on the site. */
+   (infoPanel.css); this file places the 3D view and the card, as styles.css does on the site. */
 
 html,
 body {
@@ -10,15 +10,52 @@ body {
 .widget {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 8px;
   padding: 12px;
+}
+
+/* Wide: the 3D view and the card side by side, the view as tall as the card. */
+.widget-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  align-items: stretch;
+  gap: 12px;
+}
+
+.widget-view {
+  position: relative;
+  min-height: 340px;
+  overflow: hidden;
+  border-radius: 12px;
+  cursor: grab;
+}
+
+.widget-view canvas {
+  position: absolute;
+  inset: 0;
 }
 
 /* Card sizing, same bounds as the site (styles.css). */
 .info-panel {
   width: 100%;
   max-width: 480px;
+  box-sizing: border-box;
+}
+
+/* Narrow (phones, narrow chat column): view above the card. */
+@media (max-width: 639px) {
+  .widget-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .widget-view {
+    min-height: 0;
+    height: 260px;
+  }
+
+  .info-panel {
+    max-width: none;
+  }
 }
 
 .widget-footer {

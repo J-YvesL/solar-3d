@@ -118,6 +118,8 @@ flowchart TD
 
 `bodyMesh.userData.bodyId = body.id` on every body mesh — the Picker (doc 06) relies on it.
 
+The graph's building steps live in `@solar/shared/three`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights). `SceneManager` adds what only the site has: orbit lines, hitboxes, moons groups.
+
 **Pluto in the scene graph (S28).** The dwarf planet is built as a `planetSystem` exactly like the 8 planets (it is planet-like — `isPlanetLike`, doc 04), with its real tilt/pole from doc 03 Tables 5–6 and Charon living in its `moonsGroup` under the standard moon pattern above. No new graph node — only the `planetSystem` filter in `SceneManager` widens from `"planet"` to `isPlanetLike`.
 
 ### Satellites in the scene graph (S23/S24)
@@ -367,3 +369,13 @@ On `window.resize`: update `camera.aspect` + `updateProjectionMatrix()`, `render
 ## Disposal
 
 `SceneManager.dispose()`: `renderer.setAnimationLoop(null)`, traverse scene disposing geometries/materials/textures, `renderer.dispose()`, remove the canvas element, remove window listeners.
+
+## MCP widget: single-body view
+
+The `show_body` widget (doc 04) renders one body with the building blocks above, in `packages/frontend/src/widget/scene/BodyView.ts`:
+
+- **Same lighting as the site**: the Sun's `PointLight` (no falloff) and the 0.07 ambient light (`createSun()`), at the world origin. The body sits in its orbit plane at its `orbitalAngleDeg`, at an arbitrary distance (100 units) — only the direction to the Sun matters. A moon or the ISS sits on its planet's spot, inside its own orbit frame (`createOrbitFrame(moon)`): its offset from the planet does not change the Sun's direction noticeably. The result carries the angles as `sunOrbit` (doc 02). So at the result's epoch the terminator and Earth's night lights fall where the site has them.
+- **Size**: spheres at radius 1 (`createBodyMesh` with `displayRadius: 1`), the ISS model normalized as on the site; the Sun is its own mesh at the origin.
+- **Spin**: real time from the result's `rotationAngleDeg` (`360° × elapsed hours / rotationPeriodHours`, `spinRadians()`); no orbital motion.
+- **Camera**: field of view 35°, distance fitting the body's bounding sphere (rings and clouds included) in the narrower of the two fields of view, with a 10 % margin. Direction: the Sun direction turned 75° about the ecliptic pole and lifted (0.45) above or below the ecliptic, so the day side, the terminator and part of the night side show; of the four sides (±75°, above or below), the one that sees the pole best is kept, which opens Saturn's rings. Drag orbits around the body (no zoom, no pan).
+- **No bloom**, pixel ratio ≤ 1.5, loop stopped when off screen or hidden; every mesh, material and texture of a body is disposed when the next result replaces it.

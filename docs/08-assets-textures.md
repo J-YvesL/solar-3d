@@ -50,7 +50,7 @@ Plain Node 24 (built-in `fetch`), no dependencies:
 
 ## Frontend loading — `@solar/shared/three`, `textures.ts`
 
-Shared with the MCP widget; an optional `baseUrl` (default `""`, same origin) lets a page load the assets from another origin. The site calls `preloadTextures()` with no argument.
+Shared with the MCP widget; an optional `baseUrl` (default `""`, same origin) lets a page load the assets from another origin, and an optional `only` restricts the load to some names. The site calls `preloadTextures()` with no argument (every texture); the widget passes its asset origin and `only: textureNamesFor(bodyId)` — the body's map plus `saturn-ring`, or `earth-night` and `earth-clouds`; none for a body without a map (most moons, the ISS).
 
 ```ts
 const TEXTURED_BODY_IDS = ["sun","mercury","venus","earth","mars","jupiter","saturn","uranus","neptune","moon","pluto","charon"];
@@ -58,17 +58,18 @@ const RING_TEXTURE = "saturn-ring";
 const NIGHT_TEXTURE = "earth-night";   // S14 — Earth emissive night map
 const CLOUD_TEXTURE = "earth-clouds";  // S29 — Earth cloud layer (alphaMap, NoColorSpace)
 
-export async function preloadTextures({ baseUrl = "" }: AssetOptions = {}): Promise<Map<string, THREE.Texture>> {
+export async function preloadTextures({ baseUrl = "", only }: TextureOptions = {}): Promise<Map<string, THREE.Texture>> {
   const loader = new THREE.TextureLoader();
   const load = (name: string, ext: string, colorSpace = THREE.SRGBColorSpace) =>
     loader.loadAsync(`${baseUrl}/textures/${name}.${ext}`)
       .then((t) => { t.colorSpace = colorSpace; return [name, t] as const; })
       .catch(() => { console.warn(`texture missing: ${name}`); return null; });
+  const wanted = (name: string) => only === undefined || only.includes(name);
   const entries = await Promise.all([
-    ...TEXTURED_BODY_IDS.map((id) => load(id, "jpg")),
-    load(RING_TEXTURE, "png"),
-    load(NIGHT_TEXTURE, "jpg"),
-    load(CLOUD_TEXTURE, "jpg", THREE.NoColorSpace),
+    ...TEXTURED_BODY_IDS.filter(wanted).map((id) => load(id, "jpg")),
+    ...(wanted(RING_TEXTURE) ? [load(RING_TEXTURE, "png")] : []),
+    ...(wanted(NIGHT_TEXTURE) ? [load(NIGHT_TEXTURE, "jpg")] : []),
+    ...(wanted(CLOUD_TEXTURE) ? [load(CLOUD_TEXTURE, "jpg", THREE.NoColorSpace)] : []),
   ]);
   return new Map(entries.filter((e) => e !== null));
 }
@@ -77,7 +78,8 @@ export async function preloadTextures({ baseUrl = "" }: AssetOptions = {}): Prom
 - Called during app boot **in parallel** with the API fetch and `preloadModels()` (doc 04 boot sequence); the scene is built once all resolve.
 - **colorSpace.** Every color map is `SRGBColorSpace` (the default). The one exception is `earth-clouds` (S29): it is used as an **`alphaMap`** (data, not color), so it loads with `THREE.NoColorSpace` — sRGB would skew its midtone alpha (doc 05, "Earth cloud layer").
 - A missing texture is non-fatal: the body falls back to flat color (`map` absent ⇒ use `color` — doc 05). A missing `earth-night` entry is also non-fatal: Earth simply renders without city lights (doc 05, "Earth night lights"). A missing `earth-clouds` entry is non-fatal too: Earth renders without the cloud layer (doc 05, "Earth cloud layer").
-- `public/textures/` and `public/models/` are committed (not in `.gitignore`); `public/textures/.gitkeep` keeps the folder in git.
+- `public/textures/` and `public/models/` are committed (not in `.gitignore`), except the generated `iss-widget.glb` (see "ISS model"); `public/textures/.gitkeep` keeps the folder in git.
+- **CORS** (for the MCP widget, whose sandboxed iframe has an opaque origin and needs CORS to use an image as a WebGL texture): `public/_headers` gives `/textures/*` and `/models/*` the header `Access-Control-Allow-Origin: *` on Workers static assets (the file is copied to `dist/` and read by Cloudflare, not served). The Node dev server (`pnpm dev`, doc 02) serves the same two folders from `public/` with the same header.
 
 ## ISS model — `public/models/iss.glb` (S24)
 
@@ -94,6 +96,7 @@ Same handling as the textures: downloaded once at development time, committed, s
   - No attribution required by the license; the NASA credit is noted here for provenance.
 - **Download**: manual (one file, not in the download script).
 - **Loading**: `preloadModels()` (`@solar/shared/three`, `models.ts`, same optional `baseUrl`) at boot alongside the textures, via `GLTFLoader` + `MeshoptDecoder` (both bundled with three), same `Promise.all`, same graceful-fallback policy: a missing/corrupt GLB → `console.warn`, the ISS renders as the S23 flat-color sphere, no crash. Scaling and `userData.bodyId` rules in doc 05 ("Satellites in the scene graph").
+- **Widget variant — `public/models/iss-widget.glb`** (generated, gitignored): the MCP widget's CSP allows neither WebAssembly (the meshopt decoder) nor fetching the `blob:` URLs through which `GLTFLoader` reads embedded images. `packages/frontend/scripts/build-widget-model.mjs` (run by `build:widget`, skipped while up to date) rebuilds `iss.glb` with its meshopt buffers decoded under Node and its 19 WebP images turned into `data:` URIs: same meshes, materials and textures, 6.1 MB (2.6 MB gzip) instead of 2.7 MB. The widget loads it with `preloadSandboxedModels()`, which decodes the images through `<img>` (`img-src data:`) instead of `fetch` + `createImageBitmap`, and bundles no meshopt decoder.
 
 ## Pluto & Charon maps — `public/textures/{pluto,charon}.jpg` (S28)
 

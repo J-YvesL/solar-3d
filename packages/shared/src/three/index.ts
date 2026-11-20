@@ -11,6 +11,15 @@ export {
   createEarthClouds,
 } from "./bodyMeshes";
 export { applyEarthNightLights } from "./earthNightLights";
-export type { AssetOptions } from "./textures";
-export { preloadTextures } from "./textures";
-export { preloadModels } from "./models";
+export type { OrientedBody } from "./bodyFrame";
+export {
+  setOrbitPosition,
+  createOrbitFrame,
+  createTiltGroup,
+  spinRadians,
+  createBodyObject,
+  decorateBody,
+} from "./bodyFrame";
+export type { AssetOptions, TextureOptions } from "./textures";
+export { preloadTextures, textureNamesFor } from "./textures";
+export { preloadModels, preloadSandboxedModels } from "./models";

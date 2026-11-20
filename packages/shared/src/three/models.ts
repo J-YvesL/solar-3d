@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { AssetOptions } from "./textures";
 
 const ISS_MODEL_PATH = "/models/iss.glb";
+/** iss.glb rebuilt without meshopt and with data: images (frontend scripts/build-widget-model.mjs). */
+const ISS_SANDBOX_MODEL_PATH = "/models/iss-widget.glb";
 
 /**
  * Preloads the ISS GLB at boot, alongside the textures (doc 05, S24).
@@ -27,19 +29,36 @@ export async function preloadModels({ baseUrl = "" }: AssetOptions = {}): Promis
     console.warn("MeshoptDecoder unavailable; meshopt-compressed GLBs will not load");
   }
 
-  const loadGlb = async (
-    key: string,
-    path: string,
-  ): Promise<[string, THREE.Group] | null> => {
-    try {
-      const gltf = await loader.loadAsync(path);
-      return [key, gltf.scene];
-    } catch {
-      console.warn(`model missing or failed to load: ${path}`);
-      return null;
-    }
-  };
+  return loadModels(loader, `${baseUrl}${ISS_MODEL_PATH}`);
+}
 
-  const entries = await Promise.all([loadGlb("iss", `${baseUrl}${ISS_MODEL_PATH}`)]);
-  return new Map(entries.filter((e): e is [string, THREE.Group] => e !== null));
+/**
+ * The same models for a sandboxed page whose CSP forbids WebAssembly and fetching blob: or
+ * data: URLs — the MCP widget (doc 04). Loads iss-widget.glb, whose geometry is already
+ * decoded and whose textures are data: URIs, and decodes those textures through <img>
+ * (img-src data:) instead of fetch + createImageBitmap. No meshopt decoder is bundled.
+ */
+export async function preloadSandboxedModels({ baseUrl = "" }: AssetOptions = {}): Promise<
+  Map<string, THREE.Group>
+> {
+  const loader = new GLTFLoader();
+  loader.register((parser) => {
+    const textureLoader = new THREE.TextureLoader(parser.options.manager);
+    textureLoader.setCrossOrigin(parser.options.crossOrigin);
+    parser.textureLoader = textureLoader;
+    // A plugin needs a name; this one only swaps the texture loader, it hooks nothing.
+    return { name: "solar3d_img_textures", beforeRoot: () => null };
+  });
+  return loadModels(loader, `${baseUrl}${ISS_SANDBOX_MODEL_PATH}`);
+}
+
+/** Loads the ISS GLB; a missing or corrupt file logs a warning and yields an empty map. */
+async function loadModels(loader: GLTFLoader, url: string): Promise<Map<string, THREE.Group>> {
+  try {
+    const gltf = await loader.loadAsync(url);
+    return new Map([["iss", gltf.scene]]);
+  } catch {
+    console.warn(`model missing or failed to load: ${url}`);
+    return new Map();
+  }
 }

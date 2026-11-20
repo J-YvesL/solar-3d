@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import type { BodyDto, ShowBodyResult } from "@solar/shared";
+import type { BodyDto, ShowBodyResult, SunOrbit } from "@solar/shared";
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
@@ -41,6 +41,7 @@ export const showBodyInput = z.object({
 });
 
 const fact = z.object({ key: z.string(), label: z.string(), value: z.string() });
+const sunOrbit = z.object({ orbitalAngleDeg: z.number(), inclinationDeg: z.number() });
 const namedBody = z.object({ id: z.string(), name: z.string() });
 
 export const showBodyOutput = z.object({
@@ -62,6 +63,13 @@ export const showBodyOutput = z.object({
       showLocalTime: z.boolean(),
     })
     .describe("The info-card content, identical to the solar-3d site's panel."),
+  sunOrbit: sunOrbit
+    .nullable()
+    .describe(
+      "Orbit around the Sun of the body, or of its parent planet for a moon or the ISS " +
+        "(null for the Sun): the widget's lighting direction.",
+    ),
+  assetBaseUrl: z.string().describe("Origin of the textures and 3D model the widget loads."),
 });
 
 export type ShowBodyOutput = z.infer<typeof showBodyOutput>;
@@ -76,6 +84,7 @@ export function showBody(
   bodyId: string,
   lang: Locale,
   date: Date,
+  assetBaseUrl: string,
 ): ShowBodyResult {
   const body = bodies.find((b) => b.id === bodyId);
   if (body === undefined) throw new Error(`Unknown body: ${bodyId}`);
@@ -91,7 +100,19 @@ export function showBody(
     parent: parent ? { id: parent.id, name: parent.name } : null,
     moons: context.moonNames.length > 0 ? moons.map((m) => ({ id: m.id, name: m.name })) : [],
     panel: buildPanelContent(body, context, lang),
+    sunOrbit: sunOrbitOf(body, bodies),
+    assetBaseUrl,
   };
+}
+
+/** The body's own orbit around the Sun, or its parent planet's for a moon or satellite. */
+function sunOrbitOf(body: BodyDto, bodies: readonly BodyDto[]): SunOrbit | null {
+  const around =
+    body.type === "moon" || body.type === "satellite"
+      ? bodies.find((b) => b.id === body.parentId)
+      : body;
+  if (around === undefined || around.orbitalAngleDeg === null) return null;
+  return { orbitalAngleDeg: around.orbitalAngleDeg, inclinationDeg: around.inclinationDeg ?? 0 };
 }
 
 /** The info card as plain text: the same name, type, description, facts and fun fact as the site. */
@@ -108,10 +129,14 @@ export function panelText(
   ].join("\n");
 }
 
-/** Registers `show_body` on a server; `tleSource` says where the ISS TLE may come from. */
+/**
+ * Registers `show_body` on a server; `tleSource` says where the ISS TLE may come from,
+ * `assetBaseUrl` where the widget loads the textures and the ISS model from.
+ */
 export function registerShowBody(
   server: McpServer,
   tleSource: TleSource,
+  assetBaseUrl: string,
   onCall: (tool: string, ms: number) => void,
 ): void {
   // registerAppTool links the tool to its widget (_meta.ui.resourceUri, plus the legacy
@@ -136,7 +161,7 @@ export function registerShowBody(
       const start = Date.now();
       const at = date === undefined ? new Date() : new Date(date);
       const bodies = localizeBodies(await computeBodyStates(at, tleSource), lang);
-      const out = showBody(bodies, bodyId, lang, at);
+      const out = showBody(bodies, bodyId, lang, at, assetBaseUrl);
       onCall(SHOW_BODY, Date.now() - start);
       // The shared result type must fit the output schema (checked here at compile time);
       // spreading the DTO gives it the index signature of the schema's loose object.

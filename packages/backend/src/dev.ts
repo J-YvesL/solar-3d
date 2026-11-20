@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app";
 import type { Bindings } from "./env";
 import type { TleStore } from "./ephemeris/tle";
@@ -33,6 +34,15 @@ const app = createApp();
 // Dev only: the fake MCP Apps host, and re-embedding the widget when the frontend
 // rebuilds it (`build:widget`); tsx watch then restarts on the regenerated module.
 mountMcpPreview(app);
+// Dev only: the widget's assets, from the frontend's public/ folder with the CORS header
+// that public/_headers gives them on Workers (the widget's asset base is this origin).
+for (const path of ["/textures/*", "/models/*"]) {
+  app.use(path, async (c, next) => {
+    await next();
+    c.res.headers.set("access-control-allow-origin", "*");
+  });
+  app.use(path, serveStatic({ root: "../frontend/public" }));
+}
 watchWidget();
 serve({ fetch: (request) => app.fetch(request, env), port: 3001 }, () => {
   logger.info("Backend listening on http://localhost:3001 (MCP widget preview: /mcp/preview)");

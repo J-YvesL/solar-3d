@@ -6,7 +6,8 @@ import type { AppEnv } from "./env";
 // Development only: mounted by src/dev.ts (Node), never by the Worker entry, so the
 // preview is absent from the deployed bundle. GET /mcp/preview serves a fake MCP Apps
 // host (preview/host.ts, bundled on each request so edits show on reload) that loads
-// the show_body widget through /mcp. Query: ?body=<id>&lang=<locale>&width=wide|narrow.
+// the show_body widget through /mcp. Query: ?body=<id>&lang=<locale>&width=wide|narrow
+// &date=<ISO 8601> (optional; empty = now).
 
 const HOST_ENTRY = fileURLToPath(new URL("../preview/host.ts", import.meta.url));
 
@@ -31,6 +32,7 @@ const PAGE = `<!doctype html>
   <label>body <select id="body"></select></label>
   <label>lang <select id="lang"></select></label>
   <label>width <select id="width"><option value="wide">wide</option><option value="narrow">narrow</option></select></label>
+  <label>date <input id="date" size="22" placeholder="now (ISO 8601)"></label>
   <button id="call" type="button">call show_body</button>
 </form>
 <div id="frame"></div>

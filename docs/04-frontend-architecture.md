@@ -14,7 +14,7 @@ flowchart LR
 - `three/` imports `domain/`, `@solar/shared/three` and the `three` npm package, and no React.
 - `api/` imports `@solar/shared`, `@solar/shared/text` and `domain/` (to build domain objects from DTOs).
 - `react/` imports everything else, including `@solar/shared/react`; it is the only frontend layer that uses `react` / `react-dom`.
-- `widget/` is not a layer of the site: it is the MCP App view of the `show_body` tool, built separately (see **MCP widget** below). It imports `@solar/shared` (types, `text`, `react`) and `@modelcontextprotocol/ext-apps`, never `domain/`, `three/`, `api/` or `react/`; the site does not import it.
+- `widget/` is not a layer of the site: it is the MCP App view of the `show_body` tool, built separately (see **MCP widget** below). It imports `@solar/shared` (types, `text`, `three`, `react`), the `three` npm package and `@modelcontextprotocol/ext-apps`, never `domain/`, `three/`, `api/` or `react/`; the site does not import it. Inside it, `widget/scene/` holds the WebGL code and no React, like the site's `three/`.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
 
 **What lives in `@solar/shared` (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in `@solar/shared`, split into sub-modules that follow the same layering: `text` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`), `three` (scene building blocks and asset loaders — no React), `react` (the `InfoPanel` component and its card styles). The frontend keeps what is specific to the site: the domain model and scaling, `SceneManager` with its camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
@@ -52,9 +52,14 @@ packages/frontend/src/
     ├── body-viewer.html     # entry page of the widget build
     ├── main.tsx             # ext-apps App: connect to the host, render on each tool result
     ├── zodJitless.ts        # imported first: zod without JIT (no `new Function` under the host CSP)
-    ├── Widget.tsx           # InfoPanel (@solar/shared/react) + texture credit footer
+    ├── Widget.tsx           # 3D view + InfoPanel (@solar/shared/react) + texture credit footer
+    ├── BodyCanvas.tsx       # React host of the 3D view: one BodyView, fed each new result
+    ├── scene/
+    │   └── BodyView.ts      # single-body Three.js view: shared building blocks, own camera and render loop
     ├── showBodyResult.ts    # parseShowBodyResult(): structuredContent → ShowBodyResult | null
-    └── widget.css           # page background, card placement and sizing (the card look is shared)
+    └── widget.css           # page background, view and card placement (the card look is shared)
+scripts/
+└── build-widget-model.mjs   # iss.glb → public/models/iss-widget.glb for the widget (doc 08), run by build:widget
 ```
 
 From `@solar/shared` (doc 01), shared with the MCP side:
@@ -70,9 +75,10 @@ packages/shared/src/
 │   └── panelContent.ts      # buildPanelContent(body, { parentName, moonNames }, locale) → name, badge, description, facts, fun fact
 ├── three/                   # scene building blocks (no React)
 │   ├── bodyMeshes.ts        # createStarfield(), createSun(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
+│   ├── bodyFrame.ts         # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
 │   ├── earthNightLights.ts  # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
-│   ├── textures.ts          # preloadTextures({ baseUrl? }): Promise<Map<string, Texture>> (doc 08)
-│   └── models.ts            # S24 — preloadModels({ baseUrl? }): ISS GLB, GLTFLoader + MeshoptDecoder
+│   ├── textures.ts          # preloadTextures({ baseUrl?, only? }), textureNamesFor(bodyId) (doc 08)
+│   └── models.ts            # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder; preloadSandboxedModels() for the widget
 └── react/
     ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
@@ -257,7 +263,7 @@ sequenceDiagram
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:widget": "vite build --config vite.widget.config.ts",
+    "build:widget": "node scripts/build-widget-model.mjs && vite build --config vite.widget.config.ts",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit"
@@ -267,12 +273,17 @@ sequenceDiagram
 
 ## MCP widget
 
-The `show_body` MCP tool (doc 02) declares a UI resource; its HTML is the widget built from `src/widget/`. `pnpm --filter @solar/frontend build:widget` runs a second Vite build (`vite.widget.config.ts`, root `src/widget/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `packages/frontend/dist-widget/body-viewer.html` (JS and CSS inline, about 395 KB, 113 KB gzip). The backend embeds that file into the Worker source (doc 02); the site build (`vite.config.ts`) does not include it.
+The `show_body` MCP tool (doc 02) declares a UI resource; its HTML is the widget built from `src/widget/`. `pnpm --filter @solar/frontend build:widget` first rebuilds the widget's ISS model (`scripts/build-widget-model.mjs`, doc 08), then runs a second Vite build (`vite.widget.config.ts`, root `src/widget/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `packages/frontend/dist-widget/body-viewer.html` (JS and CSS inline, three.js included: about 970 KB, 263 KB gzip). The backend embeds that file into the Worker source (doc 02); the site build (`vite.config.ts`) does not include it.
 
 - **Host protocol**: `main.tsx` creates the ext-apps `App` and connects to the host over `postMessage`. Each `toolresult` notification whose `structuredContent` parses as a `ShowBodyResult` replaces the view, so successive results reuse the same widget; error results and other content are ignored. The page `lang` follows the result.
-- **Same panel as the site**: `Widget.tsx` renders `InfoPanel` from `@solar/shared/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06). `widget.css` only sets the black page background and the card size (full width up to 480 px); the size the host gives the frame follows the content (ext-apps auto-resize).
+- **Layout**: `Widget.tsx` puts the 3D view and the card side by side (view column flexible, card 280–380 px, view as tall as the card, at least 340 px); below 640 px the view (260 px high) sits above the full-width card. The page background is black; the size the host gives the frame follows the content (ext-apps auto-resize).
+- **Same panel as the site**: `InfoPanel` from `@solar/shared/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06).
+- **Same body as the site**: `scene/BodyView.ts` builds the body only from `@solar/shared/three` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, starfield, the Sun's point light and ambient light — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
+- **Assets**: textures and the ISS model load from `result.assetBaseUrl` (the MCP server's origin), only those of the shown body (`textureNamesFor`, plus `iss-widget.glb` for the ISS through `preloadSandboxedModels`). A load that finishes after a newer result is dropped; the previous body's meshes, materials and textures are disposed when the next one replaces it.
+- **Performance**: pixel ratio capped at 1.5, no post-processing (no bloom, unlike the site), and the render loop stops while the view is off screen (`IntersectionObserver`) or the page is hidden (`visibilitychange`).
+- **Interaction**: drag turns the camera around the body (`OrbitControls`, damping); zoom and pan are off so the mouse wheel keeps scrolling the conversation.
 - **Links**: the view runs in a sandboxed iframe and cannot open windows; the texture credit link (doc 08) goes through the host (`app.openLink`).
-- **CSP**: the widget needs nothing beyond inline script and style (no network, no external asset), so it runs under a host's default CSP. zod's JIT is turned off before ext-apps loads (`zodJitless.ts`), and ext-apps' per-message `console.debug` calls are dropped from the bundle (`esbuild.pure`), so the iframe console stays clean.
-- **Checking it**: `pnpm dev` serves a fake host at `/mcp/preview` (doc 02) that calls the tool through `/mcp` and loads the widget like a real host; headless Chromium captures cover it (doc 07).
+- **CSP**: the resource declares one origin, the server's own (doc 02): textures load as images (`img-src`), the GLB through fetch (`connect-src`). Nothing else is allowed, so the widget avoids what a default MCP Apps CSP blocks: zod's JIT is turned off before ext-apps loads (`zodJitless.ts`, no `new Function`); the ISS model is the meshopt-free `iss-widget.glb` (no WebAssembly) with its textures as `data:` URIs decoded through `<img>` (no fetch of `blob:`/`data:`); ext-apps' per-message `console.debug` calls are dropped from the bundle (`esbuild.pure`). The iframe console stays clean.
+- **Checking it**: `pnpm dev` serves a fake host at `/mcp/preview` (doc 02) that calls the tool through `/mcp` and loads the widget like a real host, under the CSP the resource declares; the widget sets `document.body.dataset.view` to the id of the body it has rendered, which headless Chromium captures wait for (doc 07).
 
 Vitest runs with `environment: "node"` (configured in `vite.config.ts`): domain and api code needs no DOM. The three and react layers (WebGL, DOM) are verified manually in a real browser (doc 07).

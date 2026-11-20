@@ -9,22 +9,20 @@ import {
 import type { SolarSystemModel } from "../domain/solarSystemModel";
 import { isPlanetLike } from "../domain/types";
 import {
-  applyEarthNightLights,
-  createBodyMesh,
-  createEarthClouds,
-  createSaturnRings,
+  createBodyObject,
+  createOrbitFrame,
   createStarfield,
   createSun,
-  prepareSatelliteGltf,
+  createTiltGroup,
+  decorateBody,
+  setOrbitPosition,
+  spinRadians,
 } from "@solar/shared/three";
 import { createHitbox, createOrbitLine } from "./buildScene";
 import { CameraDirector } from "./CameraDirector";
 import { visitorLongitudeDeg } from "../domain/visitorLongitude";
 import { createComposer } from "./postprocessing";
 import { Picker } from "./Picker";
-
-const DEG = Math.PI / 180;
-const degToRad = (d: number) => d * DEG;
 
 export interface SceneBodyEntry {
   anchor: THREE.Object3D;
@@ -55,9 +53,8 @@ export class SceneManager {
   private readonly _selectionClearedCbs = new Set<() => void>();
   private readonly onWindowResize = () => this.resize();
 
-  // S14 — Earth city lights: updater + mesh, both null when the night map is absent
-  private earthNightUpdate: ((earthMesh: THREE.Object3D) => void) | null = null;
-  private earthMesh: THREE.Mesh | null = null;
+  // S14 — Earth city lights: per-frame updater, null when the night map is absent
+  private earthNightUpdate: (() => void) | null = null;
 
   // S15 — pre-allocated vectors for Earth focus direction (click-time, not per-frame)
   private readonly _earthFocusWorldPos = new THREE.Vector3();
@@ -140,9 +137,7 @@ export class SceneManager {
       const delta = this.threeClock.getDelta();
       this.simClock.tick(delta);
       this.animateBodies();
-      if (this.earthNightUpdate !== null && this.earthMesh !== null) {
-        this.earthNightUpdate(this.earthMesh);
-      }
+      this.earthNightUpdate?.();
       this.picker.update();
       this.cameraDirector.update(delta);
       this.controls.update();
@@ -162,54 +157,24 @@ export class SceneManager {
 
       const planetSystem = new THREE.Group();
 
-      const orbitGroup = new THREE.Group();
-      orbitGroup.rotation.x = degToRad(planet.inclinationDeg ?? 0);
+      const { outer: orbitGroup, plane } = createOrbitFrame(planet);
       planetSystem.add(orbitGroup);
-      orbitGroup.add(createOrbitLine(orbitRadius));
+      plane.add(createOrbitLine(orbitRadius));
 
       const anchor = new THREE.Object3D();
-      const angle = planet.orbitalAngleDeg ?? 0;
-      anchor.position.set(
-        orbitRadius * Math.cos(degToRad(angle)),
-        0,
-        -orbitRadius * Math.sin(degToRad(angle)),
-      );
-      orbitGroup.add(anchor);
+      setOrbitPosition(anchor.position, orbitRadius, planet.orbitalAngleDeg ?? 0);
+      plane.add(anchor);
 
-      const tiltGroup = new THREE.Group();
-      // Default 'XYZ' Euler order applies the Z tilt before the Y yaw (doc 05):
-      // lean the pole, then aim the lean at its real ecliptic azimuth.
-      tiltGroup.rotation.z = degToRad(planet.axialTiltDeg);
-      tiltGroup.rotation.y = degToRad(planet.poleEclipticLonDeg - 180);
+      const tiltGroup = createTiltGroup(planet);
       anchor.add(tiltGroup);
 
-      const mesh = createBodyMesh(planet, this.textures);
-      mesh.rotation.y = degToRad(planet.rotationAngleDeg + 180 - planet.poleEclipticLonDeg);
+      const mesh = createBodyObject(planet, this.textures, this.gltfs);
+      mesh.rotation.y = spinRadians(planet, planet.rotationAngleDeg);
       tiltGroup.add(mesh);
 
-      // S14 — Earth city lights on the night hemisphere (only if both the day map
-      // and the night map are present; the shader samples the night map at vMapUv)
-      if (planet.id === "earth") {
-        const nightTex = this.textures.get("earth-night");
-        if (
-          nightTex !== undefined &&
-          mesh.material instanceof THREE.MeshStandardMaterial &&
-          mesh.material.map !== null
-        ) {
-          this.earthNightUpdate = applyEarthNightLights(mesh.material, nightTex);
-          this.earthMesh = mesh;
-        }
-        // S29 — geostationary cloud layer: child of the spinning bodyMesh, so it
-        // inherits Earth's exact spin + tilt and stays aligned with the continents.
-        const cloudsTex = this.textures.get("earth-clouds");
-        if (cloudsTex !== undefined) {
-          mesh.add(createEarthClouds(planet.displayRadius, cloudsTex));
-        }
-      }
-
-      if (planet.id === "saturn") {
-        tiltGroup.add(createSaturnRings(planet.displayRadius, this.textures));
-      }
+      // S14 / S29 / rings — Earth night lights and clouds, Saturn's rings (doc 05)
+      const nightUpdate = decorateBody(planet, mesh, tiltGroup, this.textures);
+      if (nightUpdate !== null) this.earthNightUpdate = nightUpdate;
 
       const moonsGroup = new THREE.Group();
       moonsGroup.visible = false;
@@ -219,50 +184,22 @@ export class SceneManager {
       for (const moon of moons) {
         const moonOrbitRadius = moon.orbitDisplayRadius ?? 0;
 
-        // S23: satellites get a nodeGroup (ascending-node yaw) wrapping the orbit group.
-        // Moons ignore the node longitude — documented simplification (doc 05).
-        let orbitContainer: THREE.Group = moonsGroup;
-        if (moon.type === "satellite" && moon.nodeLonDeg !== null) {
-          const nodeGroup = new THREE.Group();
-          nodeGroup.rotation.y = degToRad(moon.nodeLonDeg);
-          moonsGroup.add(nodeGroup);
-          orbitContainer = nodeGroup;
-        }
-
-        const moonOrbitGroup = new THREE.Group();
-        moonOrbitGroup.rotation.x = degToRad(moon.inclinationDeg ?? 0);
-        orbitContainer.add(moonOrbitGroup);
-        moonOrbitGroup.add(createOrbitLine(moonOrbitRadius, 0.25));
+        // S23: satellites get an ascending-node yaw around their orbit plane; moons
+        // ignore the node longitude — documented simplification (doc 05).
+        const { outer: moonOrbitGroup, plane: moonPlane } = createOrbitFrame(moon);
+        moonsGroup.add(moonOrbitGroup);
+        moonPlane.add(createOrbitLine(moonOrbitRadius, 0.25));
 
         const moonAnchor = new THREE.Object3D();
-        const moonAngle = moon.orbitalAngleDeg ?? 0;
-        moonAnchor.position.set(
-          moonOrbitRadius * Math.cos(degToRad(moonAngle)),
-          0,
-          -moonOrbitRadius * Math.sin(degToRad(moonAngle)),
-        );
-        moonOrbitGroup.add(moonAnchor);
+        setOrbitPosition(moonAnchor.position, moonOrbitRadius, moon.orbitalAngleDeg ?? 0);
+        moonPlane.add(moonAnchor);
 
-        const moonTiltGroup = new THREE.Group();
-        moonTiltGroup.rotation.z = degToRad(moon.axialTiltDeg);
-        moonTiltGroup.rotation.y = degToRad(moon.poleEclipticLonDeg - 180);
+        const moonTiltGroup = createTiltGroup(moon);
         moonAnchor.add(moonTiltGroup);
 
-        // S24: use the committed GLB for satellites; fall back to a sphere on any failure.
-        let moonMesh: THREE.Object3D;
-        if (moon.type === "satellite") {
-          const gltfScene = this.gltfs.get(moon.id);
-          if (gltfScene !== undefined) {
-            moonMesh = prepareSatelliteGltf(gltfScene.clone(), moon.id);
-          } else {
-            const sphere = createBodyMesh(moon, this.textures);
-            sphere.userData["bodyId"] = moon.id;
-            moonMesh = sphere;
-          }
-        } else {
-          moonMesh = createBodyMesh(moon, this.textures);
-        }
-        moonMesh.rotation.y = degToRad(moon.rotationAngleDeg + 180 - moon.poleEclipticLonDeg);
+        // S24: the committed GLB for satellites, a sphere on any failure.
+        const moonMesh = createBodyObject(moon, this.textures, this.gltfs);
+        moonMesh.rotation.y = spinRadians(moon, moon.rotationAngleDeg);
         moonTiltGroup.add(moonMesh);
 
         // S26 — hitbox on the anchor (not the tilt group): GLB scaling/spin never affects it
@@ -332,17 +269,11 @@ export class SceneManager {
       const { orbitalAngleDeg, rotationAngleDeg } = this.model.stateAt(id, simDays);
 
       if (entry.orbitRadius > 0) {
-        const rad = orbitalAngleDeg * DEG;
-        entry.anchor.position.set(
-          entry.orbitRadius * Math.cos(rad),
-          0,
-          -entry.orbitRadius * Math.sin(rad),
-        );
+        setOrbitPosition(entry.anchor.position, entry.orbitRadius, orbitalAngleDeg);
       }
 
       // The sun has no tilt group, so no yaw to compensate (doc 05).
-      const spinOffsetDeg = body.type === "star" ? 0 : 180 - body.poleEclipticLonDeg;
-      entry.mesh.rotation.y = (rotationAngleDeg + spinOffsetDeg) * DEG;
+      entry.mesh.rotation.y = spinRadians(body, rotationAngleDeg);
     }
   }
 

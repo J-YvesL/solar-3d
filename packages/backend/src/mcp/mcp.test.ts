@@ -13,6 +13,8 @@ import { BODY_VIEWER_BUILT, BODY_VIEWER_HTML } from "./widget/bodyViewerHtml.gen
 
 const app = createApp();
 const MODERN = "2026-07-28";
+/** Origin of the requests `app.request("/mcp")` builds: the widget's asset base and CSP. */
+const TEST_ORIGIN = "http://localhost";
 const LEGACY = "2025-11-25";
 
 afterEach(() => resetTleCache());
@@ -134,6 +136,8 @@ describe("/mcp — protocol 2026-07-28", () => {
     const content = result?.["content"] as { type: string; text: string }[];
     expect(content[0]?.text).toMatch(/^Saturne — planète\n/);
     expect(content[0]?.text).toContain("Lunes: Mimas, Encelade");
+    expect(out.assetBaseUrl).toBe(TEST_ORIGIN);
+    expect(out.sunOrbit?.inclinationDeg).toBeCloseTo(2.49, 1);
   });
 
   it("an unknown body id is a tool error, not a protocol error", async () => {
@@ -168,8 +172,9 @@ function expectWidget(result: Record<string, unknown> | undefined): void {
   expect(content?.mimeType).toBe(MCP_APP_MIME);
   expect(content?.text).toBe(BODY_VIEWER_HTML);
   expect(content?.text).toMatch(/^<!doctype html>/i);
+  // The only CSP origin is the server's own (app.request URLs are http://localhost/…).
   expect(content?._meta?.ui).toEqual({
-    csp: { connectDomains: [], resourceDomains: [] },
+    csp: { connectDomains: [TEST_ORIGIN], resourceDomains: [TEST_ORIGIN] },
     prefersBorder: false,
   });
 }

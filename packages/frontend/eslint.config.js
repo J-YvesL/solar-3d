@@ -96,5 +96,28 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // The widget's 3D view holds all its WebGL code and no React, like the site's three/.
+    files: ["src/widget/scene/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["react", "react-dom"], message: "widget/scene/ must not import react" },
+            { group: ["@solar/shared/react"], message: "widget/scene/ must not import react" },
+            {
+              group: ["../domain", "../domain/*", "../../domain", "../../domain/*"],
+              message: "widget/ shares code via @solar/shared only",
+            },
+            {
+              group: ["../../three", "../../three/*", "../../api", "../../api/*", "../../react", "../../react/*"],
+              message: "widget/ shares code via @solar/shared only",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettierConfig,
 );

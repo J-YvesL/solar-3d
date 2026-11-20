@@ -8,6 +8,12 @@ export interface NamedBody {
   name: string;
 }
 
+/** Where a body sits on its orbit around the Sun, the angles of `BodyDto`. */
+export interface SunOrbit {
+  orbitalAngleDeg: number;
+  inclinationDeg: number;
+}
+
 /**
  * The `structuredContent` of the MCP tool `show_body`: produced by the backend tool,
  * rendered by the widget. Texts are in `lang`.
@@ -23,4 +29,11 @@ export interface ShowBodyResult {
   moons: NamedBody[];
   /** The info-card content, identical to the site's panel (also the tool's text fallback). */
   panel: PanelContent;
+  /**
+   * Orbit around the Sun of the body, or of its parent planet for a moon or the ISS; null
+   * for the Sun. The widget lights the body from the Sun's direction, as the site does.
+   */
+  sunOrbit: SunOrbit | null;
+  /** Origin serving /textures and /models (the MCP server's origin); the widget loads from it. */
+  assetBaseUrl: string;
 }

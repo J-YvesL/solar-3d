@@ -18,6 +18,15 @@ const INSTRUCTIONS =
   "where_is_iss to find where the International Space Station is above Earth, then name the " +
   "country, region or ocean it is over.";
 
+/** Production origin, used only if a request carries no URL (never over HTTP). */
+const PUBLIC_ORIGIN = "https://solar.jynfra.com";
+
+/** Origin of the /mcp request: https://solar.jynfra.com in production, localhost in dev. */
+function requestOrigin(ctx: McpRequestContext): string {
+  const url = ctx.requestInfo?.url;
+  return url === undefined ? PUBLIC_ORIGIN : new URL(url).origin;
+}
+
 /**
  * Builds one MCP server instance. `createMcpHandler` calls this per HTTP request
  * (stateless), for both the 2026-07-28 era and the 2025-era fallback.
@@ -42,9 +51,12 @@ export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestC
   const onCall = (tool: string, ms: number): void =>
     logger.info(`tool ${tool} (${ms}ms) era=${ctx.era} protocol=${protocol}`);
 
+  // The widget's assets come from the Worker that serves /mcp: its origin (the Host was
+  // validated before the handler) is the asset base and the widget's only CSP origin.
+  const origin = requestOrigin(ctx);
   const tleSource = { offline: isTleOffline(env), store: env?.TLE_CACHE };
-  registerShowBody(server, tleSource, onCall);
+  registerShowBody(server, tleSource, origin, onCall);
   registerWhereIsIss(server, tleSource, onCall);
-  registerBodyViewer(server);
+  registerBodyViewer(server, origin);
   return server;
 }

@@ -19,6 +19,7 @@ const frameBox = $<HTMLDivElement>("frame");
 const logBox = $<HTMLPreElement>("log");
 const bodySelect = $<HTMLSelectElement>("body");
 const langSelect = $<HTMLSelectElement>("lang");
+const dateInput = $<HTMLInputElement>("date");
 const widthSelect = $<HTMLSelectElement>("width");
 
 function log(kind: string, detail?: unknown): void {
@@ -66,6 +67,7 @@ async function main(): Promise<void> {
   fill(bodySelect, props?.["bodyId"]?.enum, params.get("body") ?? "mars");
   fill(langSelect, props?.["lang"]?.enum, params.get("lang") ?? "fr");
   widthSelect.value = params.get("width") ?? "wide";
+  dateInput.value = params.get("date") ?? "";
 
   const read = await client.readResource({ uri: ui.resourceUri });
   const content = read.contents[0];
@@ -120,7 +122,12 @@ async function main(): Promise<void> {
   await initialized;
 
   const call = async (): Promise<void> => {
-    const args = { bodyId: bodySelect.value, lang: langSelect.value };
+    const date = dateInput.value.trim();
+    const args = {
+      bodyId: bodySelect.value,
+      lang: langSelect.value,
+      ...(date === "" ? {} : { date }),
+    };
     await bridge.sendToolInput({ arguments: args });
     const result = await client.callTool({ name: TOOL, arguments: args });
     log("tool-result", { args, isError: result.isError ?? false });

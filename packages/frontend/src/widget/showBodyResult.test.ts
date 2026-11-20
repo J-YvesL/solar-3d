@@ -11,6 +11,8 @@ const valid = {
     { id: "deimos", name: "Déimos" },
   ],
   panel: { name: "Mars", facts: [] },
+  sunOrbit: { orbitalAngleDeg: 112.4, inclinationDeg: 1.85 },
+  assetBaseUrl: "https://solar.jynfra.com",
 };
 
 describe("parseShowBodyResult", () => {
@@ -20,10 +22,14 @@ describe("parseShowBodyResult", () => {
     expect(result?.body.id).toBe("mars");
     expect(result?.parent).toEqual({ id: "sun", name: "Soleil" });
     expect(result?.moons.map((m) => m.name)).toEqual(["Phobos", "Déimos"]);
+    expect(result?.sunOrbit).toEqual({ orbitalAngleDeg: 112.4, inclinationDeg: 1.85 });
+    expect(result?.assetBaseUrl).toBe("https://solar.jynfra.com");
   });
 
-  it("accepts a body without parent (the Sun)", () => {
-    expect(parseShowBodyResult({ ...valid, parent: null })?.parent).toBeNull();
+  it("accepts the Sun: no parent, no orbit around the Sun", () => {
+    const sun = parseShowBodyResult({ ...valid, parent: null, sunOrbit: null });
+    expect(sun?.parent).toBeNull();
+    expect(sun?.sunOrbit).toBeNull();
   });
 
   it("rejects missing or malformed content", () => {
@@ -33,5 +39,7 @@ describe("parseShowBodyResult", () => {
     expect(parseShowBodyResult({ ...valid, moons: [{ id: 1 }] })).toBeNull();
     expect(parseShowBodyResult({ ...valid, panel: undefined })).toBeNull();
     expect(parseShowBodyResult({ latitudeDeg: 12 })).toBeNull();
+    expect(parseShowBodyResult({ ...valid, assetBaseUrl: undefined })).toBeNull();
+    expect(parseShowBodyResult({ ...valid, sunOrbit: { orbitalAngleDeg: "1" } })).toBeNull();
   });
 });

@@ -10,3 +10,6 @@ todo.md
 
 # MCP widget HTML embedded into the backend (packages/backend/scripts/embed-widget.mjs)
 packages/backend/src/mcp/widget/*.generated.ts
+
+# ISS model rebuilt for the MCP widget (packages/frontend/scripts/build-widget-model.mjs)
+packages/frontend/public/models/iss-widget.glb

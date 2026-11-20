@@ -23,8 +23,25 @@ export interface AssetOptions {
   baseUrl?: string;
 }
 
-/** Preloads all body textures in parallel. Missing textures are non-fatal (console.warn). */
-export async function preloadTextures({ baseUrl = "" }: AssetOptions = {}): Promise<
+export interface TextureOptions extends AssetOptions {
+  /** Load only these texture names (see `textureNamesFor`); all of them when omitted. */
+  only?: readonly string[];
+}
+
+/**
+ * Texture names one body needs on its own: its surface map (when it has one), plus
+ * Saturn's ring and Earth's night lights and clouds. Bodies without a map (most moons,
+ * the ISS) need none: they render in their flat color, or as the GLB model.
+ */
+export function textureNamesFor(bodyId: string): string[] {
+  const names = TEXTURED_BODY_IDS.includes(bodyId) ? [bodyId] : [];
+  if (bodyId === "saturn") names.push(RING_TEXTURE);
+  if (bodyId === "earth") names.push(NIGHT_TEXTURE, CLOUD_TEXTURE);
+  return names;
+}
+
+/** Preloads the body textures in parallel. Missing textures are non-fatal (console.warn). */
+export async function preloadTextures({ baseUrl = "", only }: TextureOptions = {}): Promise<
   Map<string, THREE.Texture>
 > {
   const loader = new THREE.TextureLoader();
@@ -43,11 +60,12 @@ export async function preloadTextures({ baseUrl = "" }: AssetOptions = {}): Prom
         return null;
       });
 
+  const wanted = (name: string) => only === undefined || only.includes(name);
   const entries = await Promise.all([
-    ...TEXTURED_BODY_IDS.map((id) => load(id, "jpg")),
-    load(RING_TEXTURE, "png"),
-    load(NIGHT_TEXTURE, "jpg"),
-    load(CLOUD_TEXTURE, "jpg", THREE.NoColorSpace),
+    ...TEXTURED_BODY_IDS.filter(wanted).map((id) => load(id, "jpg")),
+    ...(wanted(RING_TEXTURE) ? [load(RING_TEXTURE, "png")] : []),
+    ...(wanted(NIGHT_TEXTURE) ? [load(NIGHT_TEXTURE, "jpg")] : []),
+    ...(wanted(CLOUD_TEXTURE) ? [load(CLOUD_TEXTURE, "jpg", THREE.NoColorSpace)] : []),
   ]);
 
   return new Map(

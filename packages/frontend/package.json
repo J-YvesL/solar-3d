@@ -9,7 +9,7 @@
     "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "build:widget": "vite build --config vite.widget.config.ts"
+    "build:widget": "node scripts/build-widget-model.mjs && vite build --config vite.widget.config.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0",
