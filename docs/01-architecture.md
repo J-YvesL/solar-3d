@@ -17,7 +17,8 @@ solar-3d/
 ├── .gitignore                # node_modules, dist, .env, *.local, .cache/, .wrangler/, .dev.vars, generated files
 ├── .cache/                   # Node dev only: the file-backed ISS TLE cache of both dev servers (gitignored)
 ├── scripts/
-│   └── download-textures.mjs # one-shot dev script (doc 08)
+│   ├── download-textures.mjs # one-shot dev script (doc 08)
+│   └── clean.mjs             # pnpm clean: removes node_modules, builds, generated files, caches
 ├── apps/
 │   ├── web/                  # @solar/web — the site: Vite + React + Three.js (doc 04)
 │   │   ├── public/           # textures, models, _headers (CORS for the MCP widget) — doc 08
@@ -91,10 +92,13 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
-    "download-textures": "node scripts/download-textures.mjs"
+    "download-textures": "node scripts/download-textures.mjs",
+    "clean": "node scripts/clean.mjs"
   }
 }
 ```
+
+`pnpm clean` (`scripts/clean.mjs`) removes everything the workspace rebuilds: every `node_modules`, `apps/web/dist`, `apps/mcp/widget/dist`, the generated `iss-widget.glb` and `widgets.generated.ts`, `.wrangler/` and the dev `.cache/`; never a committed file. `pnpm run clean --dry-run` lists them first (arguments need `run`: pnpm 12 has a built-in `clean`, which the script overrides, and it rejects unknown options). Then `pnpm install`.
 
 ## Tooling versions
 

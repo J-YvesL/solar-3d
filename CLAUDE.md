@@ -24,6 +24,7 @@ pnpm lint                # eslint, every package
 pnpm typecheck           # tsc --noEmit, every package
 pnpm build               # site + MCP widget
 pnpm download-textures   # one-shot asset download
+pnpm clean               # remove node_modules, builds, generated files, caches (pnpm run clean --dry-run to list)
 pnpm run deploy          # build, embed the widget, deploy the MCP Worker then the API Worker
 ```
 

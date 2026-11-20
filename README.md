@@ -60,6 +60,7 @@ Worker serves the built site as static assets and the API on `/api/*`
 pnpm test        # vitest, all packages
 pnpm lint        # eslint, all packages
 pnpm typecheck   # tsc --noEmit, all packages
+pnpm clean       # remove node_modules, builds, generated files and caches, then pnpm install
 ```
 
 ## Project layout
