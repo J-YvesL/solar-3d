@@ -12,7 +12,6 @@
     .t-web { fill: #0969da; }
     .t-agent { fill: #8250df; }
     .t-worker { fill: #1a7f37; }
-    .planned { stroke-dasharray: 6 4; }
     .flow { fill: none; stroke: #59636e; stroke-width: 1.6; }
     .flow-web { stroke: #0969da; }
     .flow-agent { stroke: #8250df; }
@@ -57,7 +56,7 @@
 
   <rect class="bg" x="0" y="0" width="1220" height="900"/>
   <text class="ink h" x="20" y="34">solar-3d — qui appelle quoi : accès web et accès agent (MCP)</text>
-  <text class="muted s" x="20" y="52">Trait plein : existe aujourd'hui · Pointillé : prévu (todo.md, serveur MCP) · Badge D1–D5 : point de doublon potentiel (tableau dans doc 01)</text>
+  <text class="muted s" x="20" y="52">Badge D1–D5 : code partagé entre les deux accès au lieu d'être dupliqué (tableau dans doc 01)</text>
 
   <!-- ============ LANE WEB ============ -->
   <rect class="lane lane-web" x="20" y="64" width="320" height="410" rx="12"/>
@@ -95,21 +94,22 @@
   <rect class="box" x="390" y="100" width="420" height="70" rx="8"/>
   <text class="ink b" x="405" y="120">Assets statiques (Workers static assets)</text>
   <text class="ink s" x="405" y="138">index.html + bundle JS (fallback SPA)</text>
-  <text class="ink mono" x="405" y="156">/textures/*.jpg · /models/iss.glb</text>
+  <text class="ink mono" x="405" y="156">/textures/* · /models/*.glb  + CORS (_headers)</text>
 
   <rect class="box" x="390" y="190" width="420" height="150" rx="10"/>
   <text class="ink b" x="405" y="210">App Hono — packages/backend</text>
 
-  <rect class="box" x="405" y="220" width="190" height="50" rx="8"/>
-  <text class="ink b mono" x="418" y="240">GET /api/bodies</text>
-  <text class="muted s" x="418" y="258">?lang= &amp;date= · + /api/health</text>
+  <rect class="box" x="405" y="220" width="190" height="56" rx="8"/>
+  <text class="ink b mono" x="418" y="238">GET /api/bodies</text>
+  <text class="muted s" x="418" y="254">?lang= &amp;date= · + /api/health</text>
+  <text class="muted xs" x="418" y="268">limite 60 req/min/IP</text>
 
-  <rect class="box planned" x="610" y="220" width="200" height="105" rx="8"/>
-  <text class="ink b mono" x="623" y="240">/mcp  (prévu)</text>
-  <text class="muted xs" x="623" y="255">HTTP · SDK v2 · spec 2026-07-28</text>
+  <rect class="box" x="610" y="220" width="200" height="105" rx="8"/>
+  <text class="ink b mono" x="623" y="240">/mcp</text>
+  <text class="muted xs" x="623" y="255">SDK v2 · 2026-07-28 · 120 req/min/IP</text>
   <text class="ink s" x="623" y="274">• tool show_body</text>
   <text class="ink s" x="623" y="291">• tool where_is_iss</text>
-  <text class="ink s" x="623" y="308">• ressource ui://body-viewer</text>
+  <text class="ink s" x="623" y="308">• ressource ui://body-viewer.html</text>
   <rect class="dup" x="780" y="212" width="26" height="16" rx="8"/><text class="dup-t" x="793" y="224" text-anchor="middle">D2</text>
 
   <rect class="box" x="390" y="360" width="420" height="200" rx="10"/>
@@ -117,19 +117,19 @@
 
   <rect class="box" x="405" y="395" width="120" height="60" rx="8"/>
   <text class="ink b s" x="415" y="414">Localisation</text>
-  <text class="muted xs" x="415" y="430">noms, textes ×5</text>
-  <text class="muted xs" x="415" y="445">dans la route</text>
+  <text class="muted xs" x="415" y="430">localizeBodies()</text>
+  <text class="muted xs" x="415" y="445">noms, textes ×5</text>
   <rect class="dup" x="495" y="387" width="26" height="16" rx="8"/><text class="dup-t" x="508" y="399" text-anchor="middle">D1</text>
 
   <rect class="box" x="535" y="395" width="140" height="60" rx="8"/>
   <text class="ink b mono" x="545" y="414">computeBodyStates</text>
   <text class="muted xs" x="545" y="430">Kepler · circulaire</text>
-  <text class="muted xs" x="545" y="445">TLE ISS (repère scène)</text>
+  <text class="muted xs" x="545" y="445">ISS : propagateIss</text>
 
-  <rect class="box planned" x="685" y="395" width="125" height="60" rx="8"/>
-  <text class="ink b mono" x="695" y="414">issSubpoint</text>
-  <text class="muted xs" x="695" y="430">(prévu) lat/lon/alt</text>
-  <text class="muted xs" x="695" y="445">via GMST</text>
+  <rect class="box" x="685" y="395" width="125" height="60" rx="8"/>
+  <text class="ink b mono" x="695" y="414">issGroundPoint</text>
+  <text class="muted xs" x="695" y="430">lat/lon/alt (GMST)</text>
+  <text class="muted xs" x="695" y="445">propagateIss partagé</text>
   <rect class="dup" x="780" y="387" width="26" height="16" rx="8"/><text class="dup-t" x="793" y="399" text-anchor="middle">D5</text>
 
   <rect class="box" x="405" y="490" width="205" height="55" rx="8"/>
@@ -167,8 +167,8 @@
   <text class="muted s" x="928" y="252">tools/call · resources/read</text>
   <text class="muted s" x="928" y="265">texte de repli si pas de MCP Apps</text>
 
-  <rect class="box planned" x="915" y="300" width="250" height="160" rx="8"/>
-  <text class="ink b" x="928" y="320">iframe widget (prévu)</text>
+  <rect class="box" x="915" y="300" width="250" height="160" rx="8"/>
+  <text class="ink b" x="928" y="320">iframe widget (MCP Apps)</text>
   <text class="muted xs" x="928" y="335">body-viewer.html — build Vite, code partagé</text>
   <text class="ink s" x="928" y="356">ext-apps App : postMessage ↔ hôte</text>
   <text class="ink s" x="928" y="376">textes : @solar/shared (texte)</text>
@@ -177,10 +177,10 @@
   <rect class="dup" x="1130" y="385" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="397" text-anchor="middle">D4</text>
   <text class="ink s" x="928" y="416">vue 3D : @solar/shared (three)</text>
   <rect class="dup" x="1130" y="405" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="417" text-anchor="middle">D3</text>
-  <text class="muted xs" x="928" y="440">textures et GLB chargés depuis le Worker</text>
+  <text class="muted xs" x="928" y="440">textures et iss-widget.glb depuis le Worker</text>
 
   <text class="muted xs" x="915" y="490">Claude Code : pas d'iframe → texte de repli seul</text>
-  <text class="muted xs" x="915" y="506">Dev : tests locaux (claude -p, faux hôte AppBridge)</text>
+  <text class="muted xs" x="915" y="506">Dev : faux hôte /mcp/preview (AppBridge)</text>
 
   <!-- ============ FLOWS ============ -->
   <!-- 1 browser -> static assets -->
@@ -194,27 +194,27 @@
   <path class="flow flow-agent" d="M1040,190 V213" marker-end="url(#a-agent)"/>
   <circle class="n n-agent" cx="1062" cy="202" r="10"/><text class="t-agent b s" x="1062" y="206" text-anchor="middle">3</text>
   <!-- 4 client -> /mcp -->
-  <path class="flow flow-agent planned" d="M915,242 H812" marker-end="url(#a-agent)"/>
+  <path class="flow flow-agent" d="M915,242 H812" marker-end="url(#a-agent)"/>
   <circle class="n n-agent" cx="876" cy="242" r="10"/><text class="t-agent b s" x="876" y="246" text-anchor="middle">4</text>
   <!-- 5 widget <-> client -->
-  <path class="flow flow-agent planned" d="M1040,298 V272" marker-start="url(#a-agent)" marker-end="url(#a-agent)"/>
+  <path class="flow flow-agent" d="M1040,298 V272" marker-start="url(#a-agent)" marker-end="url(#a-agent)"/>
   <circle class="n n-agent" cx="1062" cy="285" r="10"/><text class="t-agent b s" x="1062" y="289" text-anchor="middle">5</text>
   <!-- 6 widget -> static assets -->
-  <path class="flow flow-agent planned" d="M915,440 C850,440 850,160 812,160" marker-end="url(#a-agent)"/>
+  <path class="flow flow-agent" d="M915,440 C850,440 850,160 812,160" marker-end="url(#a-agent)"/>
   <circle class="n n-agent" cx="877" cy="396" r="10"/><text class="t-agent b s" x="877" y="400" text-anchor="middle">6</text>
 
   <!-- internal: /api/bodies -> localisation, computeBodyStates -->
-  <path class="flow flow-core" d="M465,270 V393" marker-end="url(#a-core)"/>
-  <path class="flow flow-core" d="M575,270 V393" marker-end="url(#a-core)"/>
+  <path class="flow flow-core" d="M465,276 V393" marker-end="url(#a-core)"/>
+  <path class="flow flow-core" d="M575,276 V393" marker-end="url(#a-core)"/>
   <!-- internal: show_body -> localisation + computeBodyStates -->
-  <path class="flow flow-core planned" d="M625,325 C625,360 520,360 515,393" marker-end="url(#a-core)"/>
-  <path class="flow flow-core planned" d="M645,325 V393" marker-end="url(#a-core)"/>
+  <path class="flow flow-core" d="M625,325 C625,360 520,360 515,393" marker-end="url(#a-core)"/>
+  <path class="flow flow-core" d="M645,325 V393" marker-end="url(#a-core)"/>
   <!-- internal: where_is_iss -> issSubpoint -->
-  <path class="flow flow-core planned" d="M770,325 V393" marker-end="url(#a-core)"/>
+  <path class="flow flow-core" d="M770,325 V393" marker-end="url(#a-core)"/>
   <!-- computeBodyStates -> getIssTle -->
   <path class="flow flow-core" d="M655,455 V517 H683" marker-end="url(#a-core)"/>
   <!-- issSubpoint -> getIssTle -->
-  <path class="flow flow-core planned" d="M747,455 V488" marker-end="url(#a-core)"/>
+  <path class="flow flow-core" d="M747,455 V488" marker-end="url(#a-core)"/>
   <!-- getIssTle -> KV -->
   <path class="flow flow-core" d="M710,545 L690,610" marker-start="url(#a-core)" marker-end="url(#a-core)"/>
   <!-- 7 getIssTle -> external -->
@@ -229,8 +229,9 @@
     <text class="ink" x="20" y="768"><tspan class="t-agent b">3</tspan>  Modèle → client MCP : choix du tool (show_body, where_is_iss)</text>
     <text class="ink" x="20" y="786"><tspan class="t-agent b">4</tspan>  Client MCP → POST /mcp : tools/call, resources/read ui://body-viewer</text>
     <text class="ink" x="20" y="804"><tspan class="t-agent b">5</tspan>  Widget ↔ hôte (postMessage) : reçoit le résultat ; clic sur une lune → show_body (repasse par 4)</text>
-    <text class="ink" x="20" y="822"><tspan class="t-agent b">6</tspan>  Widget → assets : textures et GLB (CSP resourceDomains / connectDomains + CORS)</text>
+    <text class="ink" x="20" y="822"><tspan class="t-agent b">6</tspan>  Widget → assets : textures et iss-widget.glb (CSP resourceDomains / connectDomains = origine de /mcp, + CORS)</text>
     <text class="ink" x="20" y="840"><tspan class="t-worker b">7</tspan>  getIssTle → CelesTrak, repli wheretheiss.at : seul appel externe, ≤ 1 / 24 h, résultat en KV</text>
   </g>
   <text class="muted xs" x="20" y="868">Les tools MCP appellent les fonctions du cœur métier en direct : ils ne repassent pas par /api/bodies. Les deux accès partagent le même Worker, les mêmes assets et le même cache TLE.</text>
+  <text class="muted xs" x="20" y="884">Limites de débit par IP (bindings Workers) : 60 req/min sur /api/*, 120 req/min sur /mcp ; au-delà, 429.</text>
 </svg>

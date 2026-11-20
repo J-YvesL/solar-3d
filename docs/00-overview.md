@@ -11,7 +11,9 @@ One screen, with lightweight path routing:
 - Click a body → the camera flies to it, its moons appear orbiting around it, and an information panel shows facts about the body.
 - A top navigation bar jumps straight to the Sun, any planet or Pluto; the URL mirrors the focused body (`/earth`, `/mars`, …) with working deep links and browser back/forward.
 
-The project is a pnpm monorepo (frontend, backend, shared types) deployed as a single Cloudflare Worker at `solar.jynfra.com` (doc 01).
+The same data is also reachable by AI agents: an **MCP server** on `/mcp` gives Claude (web, Desktop, Code) two tools — `show_body`, which shows a body's card in a widget with a 3D view of the body, and `where_is_iss`, which returns the ISS ground point so the agent can say which country or ocean it is flying over (doc 02).
+
+The project is a pnpm monorepo (frontend with the widget, backend, shared code) deployed as a single Cloudflare Worker at `solar.jynfra.com` (doc 01).
 
 ## Current features
 
@@ -38,6 +40,8 @@ The project is a pnpm monorepo (frontend, backend, shared types) deployed as a s
 | F19 | The ISS: real orbit computed from a live TLE (fetched by the backend, cached 24 h, committed fallback), clickable with info panel and `/iss` URL, rendered with a low-poly 3D model |
 | F20 | Pluto as a **dwarf planet** with its moon Charon: orbits beyond Neptune, nav-bar entry, localized "dwarf planet" badge, `/pluto` URL, dedicated textures |
 | F21 | Earth cloud layer: a translucent, geostationary cloud sphere above Earth's surface |
+| F22 | MCP server on `/mcp` (spec 2026-07-28, 2025-11-25 fallback, stateless, no authentication, per-IP rate limit): tools `show_body` and `where_is_iss` (doc 02) |
+| F23 | MCP Apps widget for `show_body`: the body in 3D (same rendering as the site) next to the same info panel, host theme and fullscreen, moons clickable to switch body in place; hosts without MCP Apps get the same card as text (docs 02, 04) |
 
 ## Current scope and simplifications
 
@@ -47,7 +51,8 @@ What the project does **not** do today — documented so the behavior is unsurpr
 - Bodies: Sun, 8 planets, 1 dwarf planet (Pluto), 21 moons, 1 artificial satellite (ISS). No asteroid belt, comets, other dwarf planets or spacecraft.
 - Orbits are **drawn** as circles (the *position* on the orbit is real for planets; moons use a circular approximation).
 - No time-travel UI (date picker, speed slider); simulated time runs at real-time rate. The API accepts `?date=` (used in tests).
-- No server-side rendering, no database, no authentication.
+- No server-side rendering, no database, no authentication (the site, the API and the MCP server are public and read-only).
+- The widget shows one body; it has no navigation bar — a body asked in the conversation opens a new widget, and only the moons of the shown body are clickable.
 - No language picker UI and no language persistence; the locale follows the browser language (doc 09).
 
 ## The two view modes
@@ -125,15 +130,18 @@ What the project does **not** do today — documented so the behavior is unsurpr
 | **Axial tilt** | Angle between the body's spin axis and the perpendicular to the ecliptic. Earth ≈ 23.4°, Uranus ≈ 98°. The *direction* the axis leans toward is the spin-pole azimuth (doc 03 Table 6) — it sets when solstices and equinoxes happen. |
 | **Display units** | Three.js world units after applying the scaling formulas of doc 05. Not kilometers. |
 | **System view / Focused view** | The two UI modes described above. |
+| **MCP** | Model Context Protocol: how an AI agent's host (Claude) discovers and calls the server's **tools** and reads its **resources**. Here over HTTP on `/mcp`. |
+| **MCP Apps / widget** | MCP extension (`io.modelcontextprotocol/ui`) letting a tool declare an HTML page (`ui://` resource) that the host renders in a sandboxed iframe next to the tool result. The project's widget is `body-viewer.html`, built from `packages/frontend/src/widget/`. |
+| **CSP** | Content Security Policy: the rules the host applies to the widget's iframe (which origins it may load from, no `eval`, no WebAssembly). The widget's resource declares the one origin it needs, the server's own, for textures and the ISS model. |
 
 ## Document map
 
 | Doc | Contents |
 |-----|----------|
-| [01-architecture.md](01-architecture.md) | Monorepo layout, packages, tooling, ports, deployment, data flow |
-| [02-backend-spec.md](02-backend-spec.md) | API contract, DTO schema, ephemeris algorithms (Kepler, TLE), backend tests |
+| [01-architecture.md](01-architecture.md) | Monorepo layout, packages, tooling, ports, deployment, data flow, web and agent access paths |
+| [02-backend-spec.md](02-backend-spec.md) | API contract, DTO schema, MCP server (tools, widget resource, preview), rate limits, ephemeris algorithms (Kepler, TLE), backend tests |
 | [03-astronomical-data.md](03-astronomical-data.md) | Numeric data (orbital elements, radii, colors) with sources, and the info-panel texts |
-| [04-frontend-architecture.md](04-frontend-architecture.md) | Frontend layers (react / three / domain / api), SceneManager API, React ↔ Three bridge |
+| [04-frontend-architecture.md](04-frontend-architecture.md) | Frontend layers (react / three / domain / api), SceneManager API, React ↔ Three bridge, MCP widget |
 | [05-threejs-scene-spec.md](05-threejs-scene-spec.md) | Scaling formulas, lighting, materials, rings, clouds, starfield, camera, animation |
 | [06-interactions-ui-spec.md](06-interactions-ui-spec.md) | Picking, focus transitions, info panel, nav bar, URL routing, layout, edge cases |
 | [07-coding-standards.md](07-coding-standards.md) | TypeScript/ESLint/Prettier conventions, tests, logging, git, definition of done |

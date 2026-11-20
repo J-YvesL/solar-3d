@@ -1,6 +1,6 @@
 # 02 — Backend Specification
 
-The backend is a small Hono app, deployed as a Cloudflare Worker (doc 01). Today it exposes one business endpoint, `GET /api/bodies`, which returns all 32 bodies with their static data and their **angular state** (position on orbit + spin orientation) at a given instant, computed from Keplerian elements (planets), a circular model (moons, Pluto) or a TLE (ISS).
+The backend is a small Hono app, deployed as a Cloudflare Worker (doc 01). It exposes two entry points over the same computation: `GET /api/bodies` for the site, which returns all 32 bodies with their static data and their **angular state** (position on orbit + spin orientation) at a given instant, computed from Keplerian elements (planets), a circular model (moons, Pluto) or a TLE (ISS); and the MCP server on `/mcp` for AI agents, with the tools `show_body` (one body, with an MCP Apps widget) and `where_is_iss` (the ISS ground point).
 
 ## File layout
 
@@ -11,7 +11,7 @@ packages/backend/src/
 ├── rateLimit.ts         # withinRateLimit(): per-client budget check shared by /api and /mcp
 ├── mcpPreview.ts        # dev only: GET /mcp/preview, fake MCP Apps host (mounted by dev.ts, not by the Worker)
 ├── app.ts               # createApp(): new Hono(), request logger, mounts routes
-├── env.ts               # Bindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE), isTleOffline()
+├── env.ts               # Bindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE, API_RATE_LIMITER, MCP_RATE_LIMITER), isTleOffline()
 ├── logger.ts            # createLogger(component) (doc 07)
 ├── routes/
 │   └── bodies.ts        # GET /api/bodies handler

@@ -122,11 +122,11 @@ export default defineConfig({
 
 ## Deployment (Cloudflare Workers)
 
-A **single Worker** serves everything, described by the root `wrangler.jsonc`:
+A **single Worker** serves everything (site, `/api`, `/mcp`), described by the root `wrangler.jsonc`:
 
 - `routes: [{ pattern: "solar.jynfra.com", custom_domain: true }]` — the public URL (the `jynfra.com` zone is on Cloudflare, which manages the DNS record and certificate); `workers_dev: false` and `preview_urls: false`, so no `*.workers.dev` URL exposes it.
 - `main: "packages/backend/src/worker.ts"` — the Hono app; `assets.directory: "packages/frontend/dist"` — the Vite build.
-- `assets.not_found_handling: "single-page-application"` so path routes (`/earth`, doc 06) return `index.html`; `assets.run_worker_first: ["/api/*"]` so the API always reaches the Worker.
+- `assets.not_found_handling: "single-page-application"` so path routes (`/earth`, doc 06) return `index.html`; `assets.run_worker_first: ["/api/*", "/mcp"]` so the API and the MCP endpoint always reach the Worker.
 - `vars`: `ISS_TLE_OFFLINE: "0"` (production fetches the TLE), `LOG_LEVEL: "info"`.
 - `kv_namespaces`: `TLE_CACHE` — the persistent ISS TLE cache (doc 02 step E), namespace id committed in `wrangler.jsonc`.
 - `ratelimits`: `API_RATE_LIMITER` (60 requests per 60 s per client IP on `/api/*`) and `MCP_RATE_LIMITER` (120 per 60 s on `/mcp`) — doc 02; no dashboard rule needed.
@@ -157,21 +157,21 @@ The backend gives a snapshot; all motion is computed client-side in the domain l
 
 ## Access paths: web and agent (MCP)
 
-Two kinds of clients reach the same Worker. The web path exists today; the agent path (an MCP server on `/mcp` with an MCP Apps widget) is planned and drawn dashed.
+Two kinds of clients reach the same Worker: browsers load the site and call `/api`; AI agents (Claude web, Desktop, Code) call the MCP server on `/mcp` (doc 02), whose `show_body` tool comes with an MCP Apps widget — a 3D view of the body next to its info panel, rendered by the host in a sandboxed iframe.
 
 ![Who calls what: web access and agent access over MCP](diagrams/access-flows.svg)
 
-The MCP tools call the backend functions directly (`computeBodyStates`, `getIssTle`); they do not go through `/api/bodies`. Both paths share the Worker, the static assets and the TLE cache, so there is a single external call (flow 7).
+The MCP tools call the backend functions directly (`computeBodyStates`, `localizeBodies`, `issGroundPoint`, `getIssTle`); they do not go through `/api/bodies`. Both paths share the Worker, the static assets (the widget loads textures and the ISS model cross-origin, with CORS) and the TLE cache, so there is a single external call (flow 7). Each path has its own per-IP rate limit (doc 02).
 
-Principle: the site and the MCP side (tool text and widget) show the same texts and the same visual components, produced by one code base in `@solar/shared`. Potential duplicates, marked D1–D5 on the diagram:
+Principle: the site and the MCP side (tool text and widget) show the same texts and the same visual components, produced by one code base in `@solar/shared`. The points where the two paths could have duplicated code, marked D1–D5 on the diagram, are all shared:
 
-| | Where | Risk | Planned handling |
+| | Where | Used by | Shared code |
 |---|---|---|---|
-| D1 | Localization of names and texts | `/api/bodies` and `show_body` both need it | Done: `localizeBodies()` in `packages/backend/src/data/localize.ts`, used by the route and the tool |
-| D2 | Texts of the info panel (UI strings, formatted facts) | The site panel, the widget panel and the `show_body` text fallback would each produce them | Done: `@solar/shared/text` (`t()`, formatters, `buildPanelContent()`), used by the site panel and by the `show_body` text fallback (with `panelContextFor()` for the parent and moon names); the widget will use the same |
-| D3 | 3D rendering | `SceneManager` (whole system) and the widget's single-body view | Done: `@solar/shared/three` holds the body mesh, rings, clouds, night lights, starfield, ISS model, loaders and the body frame (orbit plane, tilt, spin, `bodyFrame.ts`), used by `SceneManager` and by the widget's `BodyView`; the camera, picking, hitboxes and orbit lines stay site-specific, the widget has its own camera and render loop |
-| D4 | Info panel component | The site and the widget both show the panel | Done: `InfoPanel` + `infoPanel.css` in `@solar/shared/react`; the site only adds placement and card sizing |
-| D5 | ISS position | The frontend extrapolates the ISS orbit from `/api/bodies`; `where_is_iss` computes the ground point on the server | Different outputs (scene angle vs latitude/longitude); share the TLE propagation instead of duplicating it |
+| D1 | Localization of names and texts | `/api/bodies`, `show_body` | `localizeBodies()` (`packages/backend/src/data/localize.ts`) |
+| D2 | Texts of the info panel (UI strings, formatted facts) | Site panel, widget panel, `show_body` text fallback | `@solar/shared/text`: `t()`, formatters, `buildPanelContent()`, `panelContextFor()` (parent and moon names) |
+| D3 | 3D rendering | `SceneManager` (whole system), the widget's `BodyView` (one body) | `@solar/shared/three`: body mesh, rings, clouds, night lights, starfield, ISS model, loaders, body frame (orbit plane, tilt, spin, `bodyFrame.ts`); camera, picking, hitboxes and orbit lines stay site-specific, the widget has its own camera and render loop |
+| D4 | Info panel component | Site, widget | `InfoPanel` + `infoPanel.css` (`@solar/shared/react`); the site adds placement and card sizing, the widget makes moons clickable (`onMoonSelect`) |
+| D5 | ISS position | `computeBodyStates` (scene angles for `/api/bodies` and `show_body`), `where_is_iss` (ground point) | `propagateIss()` (`ephemeris/issOrbit.ts`): one TLE propagation with the J2 drift; `issGroundPoint()` adds GMST for latitude/longitude |
 
 ## Runtime configuration and state
 
