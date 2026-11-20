@@ -2,20 +2,26 @@
   "name": "solar-3d",
   "version": "2.3.0",
   "private": true,
-  "engines": { "node": ">=24.22.1" },
+  "engines": {
+    "node": ">=24.22.1"
+  },
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @solar/backend dev\" \"pnpm --filter @solar/frontend dev\"",
-    "build": "pnpm -r build",
-    "deploy": "pnpm --filter @solar/frontend build:widget && pnpm --filter @solar/frontend build && pnpm --filter @solar/backend embed-widget --require && wrangler deploy",
-    "dev:worker": "pnpm --filter @solar/backend embed-widget && wrangler dev --port 3001 --var ISS_TLE_OFFLINE:1",
+    "dev": "concurrently -n api,mcp,web -c blue,magenta,green \"pnpm --filter @solar/api dev\" \"pnpm --filter @solar/mcp dev\" \"pnpm --filter @solar/web dev\"",
+    "build": "pnpm --filter @solar/web build && pnpm --filter @solar/mcp build:widget",
+    "deploy": "pnpm run build && pnpm --filter @solar/mcp embed-widget --require && wrangler deploy -c apps/mcp/wrangler.jsonc && wrangler deploy -c apps/api/wrangler.jsonc",
+    "dev:worker": "pnpm --filter @solar/mcp embed-widget && concurrently -n api,mcp -c blue,magenta \"wrangler dev -c apps/api/wrangler.jsonc --port 3001 --var ISS_TLE_OFFLINE:1\" \"wrangler dev -c apps/mcp/wrangler.jsonc --port 3002 --var ISS_TLE_OFFLINE:1\"",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "download-textures": "node scripts/download-textures.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "^9.0.0",
     "concurrently": "^8.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^9.0.0",
     "prettier": "^3.0.0",
+    "typescript-eslint": "^8.0.0",
     "wrangler": "^4.151.1"
   }
 }

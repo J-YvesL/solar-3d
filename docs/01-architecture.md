@@ -2,71 +2,81 @@
 
 ## Monorepo layout
 
-pnpm workspace with three packages under `packages/` — two apps and one shared library:
+pnpm workspace with two kinds of packages. **An app is deployed; a lib is only a dependency.** Apps depend on libs, never on another app; libs depend only on libs lower in the graph below.
 
 ```
 solar-3d/
-├── CLAUDE.md
+├── CLAUDE.md                 # global rules; apps/CLAUDE.md, libs/CLAUDE.md and one per package below
 ├── README.md
 ├── docs/
-├── package.json              # root: scripts + shared dev tooling
-├── pnpm-workspace.yaml
-├── tsconfig.base.json        # shared compiler options, packages extend it
+├── package.json              # root: workspace scripts + shared dev tooling
+├── pnpm-workspace.yaml       # apps/*, libs/*
+├── tsconfig.base.json        # shared compiler options, every package extends it
+├── eslint.base.mjs           # shared ESLint setup + restrict() for each package's layer rules
 ├── .prettierrc
-├── wrangler.jsonc            # Cloudflare Workers deployment descriptor (see Deployment)
-├── .gitignore                # node_modules, dist, dist-widget, .env, *.local, .cache/, .wrangler/, .dev.vars
+├── .gitignore                # node_modules, dist, .env, *.local, .cache/, .wrangler/, .dev.vars, generated files
+├── .cache/                   # Node dev only: the file-backed ISS TLE cache of both dev servers (gitignored)
 ├── scripts/
 │   └── download-textures.mjs # one-shot dev script (doc 08)
-└── packages/
-    ├── shared/               # @solar/shared — everything shared by the site and the MCP side
-    │   └── src/
-    │       ├── index.ts      # entry "@solar/shared": API DTO types
-    │       ├── bodies.ts     # BodyDto, BodiesResponse, BodyType…
-    │       ├── showBody.ts   # ShowBodyResult: structuredContent of the MCP tool show_body
-    │       ├── text/         # entry "@solar/shared/text": UI strings, fact formatting, panel content (pure TS)
-    │       ├── three/        # entry "@solar/shared/three": scene building blocks and asset loaders
-    │       └── react/        # entry "@solar/shared/react": InfoPanel + infoPanel.css
-    ├── backend/              # @solar/backend — Hono API, deployed as a Cloudflare Worker
-    │   └── src/              # layout in doc 02
-    └── frontend/             # @solar/frontend — Vite + React + Three.js
-        ├── index.html
-        ├── public/
-        │   ├── textures/     # committed assets (doc 08)
-        │   ├── models/       # committed iss.glb; generated iss-widget.glb (gitignored) (doc 08)
-        │   └── _headers      # CORS on /textures and /models for the MCP widget (doc 08)
-        ├── vite.widget.config.ts # second build: the MCP widget → dist-widget/body-viewer.html (doc 04)
-        └── src/              # layout in doc 04
+├── apps/
+│   ├── web/                  # @solar/web — the site: Vite + React + Three.js (doc 04)
+│   │   ├── public/           # textures, models, _headers (CORS for the MCP widget) — doc 08
+│   │   └── scripts/build-widget-model.mjs  # iss-widget.glb for the MCP widget (doc 08)
+│   ├── api/                  # @solar/api — API Worker: /api/* + the site's static assets (doc 02)
+│   │   └── wrangler.jsonc
+│   └── mcp/                  # @solar/mcp — MCP Worker: /mcp, tools and the embedded widget (doc 02)
+│       ├── wrangler.jsonc
+│       ├── src/              # the Worker
+│       ├── widget/           # the MCP App view (React + Three.js), its own Vite build → widget/dist/ (doc 04)
+│       ├── preview/          # the fake MCP Apps host of /mcp/preview (dev only)
+│       └── scripts/embed-widget.mjs
+└── libs/
+    ├── contracts/            # @solar/contracts — data shapes exchanged between apps (types only)
+    ├── body-card/            # @solar/body-card — everything a body's card says, + the React card
+    ├── scene3d/              # @solar/scene3d — Three.js building blocks of the site and the widget
+    ├── ephemeris/            # @solar/ephemeris — where the bodies are (Kepler, rotation, ISS TLE math), body tables
+    └── worker-kit/           # @solar/worker-kit — runtime pieces of both Workers (logger, rate limit, ISS TLE source)
 ```
 
-Each package has its own `package.json`, `tsconfig.json` and ESLint flat config (`eslint.config.js` for the frontend, `eslint.config.mjs` for backend and shared).
+Each package has its own `package.json`, `tsconfig.json` and `eslint.config.mjs` (`eslint.config.js` for the site), built on the root `eslint.base.mjs`. `apps/mcp/widget/` and `apps/mcp/preview/` have their own `tsconfig.json` (DOM code beside the Worker).
 
 ### pnpm-workspace.yaml
 
 ```yaml
 packages:
-  - "packages/*"
+  - "apps/*"
+  - "libs/*"
 ```
 
-### Packages and current dependencies
+### Libs
 
-| Package | Name | Dependencies |
-|---|---|---|
-| `packages/shared` | `@solar/shared` | peer (optional): `three`, `react` — needed only by the `three` and `react` entries; dev: `three`, `react`, `@types/three`, `@types/react` |
-| `packages/backend` | `@solar/backend` | `@solar/shared` (workspace:\*), `hono`, `@modelcontextprotocol/server`, `@modelcontextprotocol/ext-apps`, `zod`; dev: `@hono/node-server`, `tsx`, `@types/node`, `@modelcontextprotocol/client` and `esbuild` (widget preview, dev only) |
-| `packages/frontend` | `@solar/frontend` | `@solar/shared` (workspace:\*), `react`, `react-dom`, `three`; for the MCP widget only: `@modelcontextprotocol/ext-apps` and its peers `@modelcontextprotocol/client`, `@modelcontextprotocol/core`, `zod`; dev: `vite`, `@vitejs/plugin-react`, `vite-plugin-singlefile` (widget build), `@gltf-transform/*` + `meshoptimizer` (widget ISS model), `@types/*` |
+Libs are consumed **as TypeScript source**: no build step, each app's bundler or runtime compiles them. Dependency graph (an arrow reads "depends on"):
 
-All three packages share the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (frontend and shared add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler`. All packages carry the same version (currently `2.3.0`).
+```
+contracts ← body-card ← ephemeris ← worker-kit
+contracts ← scene3d
+```
 
-`@solar/shared` is consumed **as TypeScript source**; there is no build step for it — both apps' bundler/runtime compile it. It holds everything the site and the MCP side (tool texts and widget) share, behind four entry points (`exports` in its `package.json`):
+| Lib | Entry | Contents | Dependencies | May import |
+|---|---|---|---|---|
+| `@solar/contracts` | `.` | API DTO types (doc 02), `ShowBodyResult` (the `show_body` result), `Locale`, the card content types (`PanelContent`, `Fact`) | — | types only, no runtime code |
+| `@solar/body-card` | `.` | languages (`SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`), UI dictionaries + `t()` (doc 09), `isPlanetLike`, fact formatters, `buildPanelContent()` and `panelContextFor()` (doc 06), the bodies' English texts (`bodyInfo`) and translations (`localizeBodies()`, `localizedTexts()`) | contracts | no `three`, no `react` |
+| | `./react` | `InfoPanel` and `infoPanel.css` (the card look; placement and card sizing stay with the host page) | peer `react` (optional) | `react`, no `three` |
+| `@solar/scene3d` | `.` | `createStarfield`, `createSun`, `createBodyMesh`, `prepareSatelliteGltf`, `createSaturnRings`, `createEarthClouds`, `applyEarthNightLights`; body frame (`createOrbitFrame`, `setOrbitPosition`, `createTiltGroup`, `spinRadians`, `createBodyObject`, `decorateBody`); loaders `preloadTextures` (optional `only`, `textureNamesFor`), `preloadModels`, `preloadSandboxedModels` (optional `baseUrl`) | contracts, peer `three` | `three`, no `react` |
+| `@solar/ephemeris` | `.` | `BODIES` (static table), `computeBodyStates(date, issTle)`, Kepler and circular motion, rotation, TLE parsing and J2 propagation (`parseTle`, `snapshotTle`, `propagateIss`), `issGroundPoint` — pure functions (doc 02) | contracts, body-card (English texts of the DTOs) | no `three`, no `react`, no runtime API |
+| `@solar/worker-kit` | `.` | `createLogger`, `requestLogger` (Hono middleware), `withinRateLimit`, `SharedBindings` + `isTleOffline` + `tleSourceFor`, the ISS TLE source `getIssTle` / `getIssTleWithMeta` (fetch chain, in-memory + KV cache, snapshot fallback — doc 02 step E) | ephemeris, `hono` | no `three`, no `react` |
 
-| Entry | Contents | May import |
-|---|---|---|
-| `@solar/shared` | API DTO types (doc 02), `ShowBodyResult` (the `show_body` result, produced by the backend tool and rendered by the widget) | types of `text` only |
-| `@solar/shared/text` | `Locale` + `resolveLocale`, UI dictionaries + `t()` (doc 09), `isPlanetLike`, fact formatters (`formatInteger`, `humanizeOrbitalPeriod`, `humanizeRotation`, `typeLabel`), `buildPanelContent()` — the info-panel texts (doc 06) | DTO types only — no `three`, no `react` |
-| `@solar/shared/three` | `createStarfield`, `createSun`, `createBodyMesh`, `prepareSatelliteGltf`, `createSaturnRings`, `createEarthClouds`, `applyEarthNightLights`; body frame (`createOrbitFrame`, `setOrbitPosition`, `createTiltGroup`, `spinRadians`, `createBodyObject`, `decorateBody`); loaders `preloadTextures` (optional `only`, `textureNamesFor`), `preloadModels`, `preloadSandboxedModels` (optional `baseUrl` for the assets' origin) | `three`, DTO types — no `react` |
-| `@solar/shared/react` | `InfoPanel` and `infoPanel.css` (the card look; placement and card sizing stay with the host page) | `react`, `text` — no `three` |
+The separate `./react` entry keeps the Workers free of `react`: they import `@solar/body-card` only. `three` and `react` are peer dependencies resolved from the consuming app, so each bundle keeps a single copy. Each lib's `eslint.config.mjs` encodes the "May import" column with `no-restricted-imports`.
 
-The separate entries keep the Worker free of `three` and `react`: importing `@solar/shared/text` bundles only that sub-module. `three` and `react` are optional peer dependencies, resolved from the consuming app (the frontend), so the bundle keeps a single copy of each. `packages/shared/eslint.config.mjs` encodes the "May import" column with `no-restricted-imports`.
+### Apps
+
+| App | Name | Deployed as | Dependencies |
+|---|---|---|---|
+| `apps/web` | `@solar/web` | static assets of the API Worker (`apps/web/dist`) | contracts, body-card, scene3d, `react`, `react-dom`, `three`; dev: `vite`, `@vitejs/plugin-react`, `@gltf-transform/*` + `meshoptimizer` (widget ISS model), `@types/*` |
+| `apps/api` | `@solar/api` | Worker `solar-3d`, custom domain `solar.jynfra.com` | contracts, body-card, ephemeris, worker-kit, `hono`; dev: `@hono/node-server`, `tsx`, `@types/node` |
+| `apps/mcp` | `@solar/mcp` | Worker `solar-3d-mcp`, route `solar.jynfra.com/mcp*` | contracts, body-card, ephemeris, worker-kit, `hono`, `@modelcontextprotocol/server`, `@modelcontextprotocol/ext-apps`, `zod`; dev (widget and preview): scene3d, `react`, `react-dom`, `three`, `vite`, `@vitejs/plugin-react`, `vite-plugin-singlefile`, `@modelcontextprotocol/client` + `core`, `esbuild`, `@hono/node-server`, `tsx` |
+
+Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (React packages add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler` and the ESLint packages `eslint.base.mjs` imports. All packages carry the same version (currently `2.3.0`).
 
 ## Root package.json scripts
 
@@ -74,10 +84,10 @@ The separate entries keep the Worker free of `three` and `react`: importing `@so
 {
   "engines": { "node": ">=24.22.1" },
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @solar/backend dev\" \"pnpm --filter @solar/frontend dev\"",
-    "build": "pnpm -r build",
-    "deploy": "pnpm --filter @solar/frontend build:widget && pnpm --filter @solar/frontend build && pnpm --filter @solar/backend embed-widget --require && wrangler deploy",
-    "dev:worker": "pnpm --filter @solar/backend embed-widget && wrangler dev --port 3001 --var ISS_TLE_OFFLINE:1",
+    "dev": "concurrently -n api,mcp,web … \"pnpm --filter @solar/api dev\" \"pnpm --filter @solar/mcp dev\" \"pnpm --filter @solar/web dev\"",
+    "build": "pnpm --filter @solar/web build && pnpm --filter @solar/mcp build:widget",
+    "deploy": "pnpm run build && pnpm --filter @solar/mcp embed-widget --require && wrangler deploy -c apps/mcp/wrangler.jsonc && wrangler deploy -c apps/api/wrangler.jsonc",
+    "dev:worker": "pnpm --filter @solar/mcp embed-widget && concurrently … \"wrangler dev -c apps/api/wrangler.jsonc --port 3001 …\" \"wrangler dev -c apps/mcp/wrangler.jsonc --port 3002 …\"",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
@@ -93,23 +103,23 @@ The separate entries keep the Worker free of `three` and `react`: importing `@so
 | Node | ≥ 24.22.1 | `engines` field in the root package.json (24.22.1 is the October 2026 security release, incl. CVE-2026-111497); scripts use the built-in `fetch` |
 | pnpm | ≥ 9 | |
 | TypeScript | ^5 | `strict: true` in every package (doc 07) |
-| Vite | ^5 | frontend dev server + build |
+| Vite | ^5 | site dev server + build, widget build |
 | React | ^18 | |
 | three | ^0.160.0 | addons imported from `three/examples/jsm/...` |
-| Hono | ^4 | backend web framework — runs unchanged on Workers and Node |
+| Hono | ^4 | web framework of both Workers — runs unchanged on Workers and Node |
 | Wrangler | ^4 | Cloudflare CLI: `wrangler deploy`, `wrangler dev` |
 | Vitest | ^2 | test runner for every package |
-| tsx + @hono/node-server | ^4 / ^1 | local backend dev runner (`tsx watch src/dev.ts`) |
+| tsx + @hono/node-server | ^4 / ^1 | local dev runner of both Workers (`tsx watch src/dev.ts`) |
 | ESLint + Prettier | ^9 / ^3 | config in doc 07 |
 
 ## Ports & proxy
 
-- Backend listens on **3001** (`http://localhost:3001`); the MCP endpoint is `/mcp`, and `pnpm dev` adds the widget preview `/mcp/preview` (doc 02).
-- Frontend dev server on **5173** (Vite default).
-- Vite proxies `/api` → `http://localhost:3001`, so the frontend always calls relative `/api/bodies`:
+- API dev server on **3001** (`http://localhost:3001/api/…`).
+- MCP dev server on **3002** (`http://localhost:3002/mcp`), plus the widget preview `/mcp/preview` and, for the widget, `/textures` and `/models` served from `apps/web/public` (doc 02).
+- Site dev server on **5173** (Vite default). Vite proxies `/api` → `http://localhost:3001`, so the site always calls relative `/api/bodies`:
 
 ```ts
-// packages/frontend/vite.config.ts (abridged)
+// apps/web/vite.config.ts (abridged)
 export default defineConfig({
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify(version) }, // from package.json, shown in the footer
@@ -118,28 +128,26 @@ export default defineConfig({
 });
 ```
 
-- Frontend and API share one origin (Vite proxy in dev, single Worker in production), so the site needs no CORS. The MCP widget, in a sandboxed iframe, loads `/textures` and `/models` cross-origin: those get `Access-Control-Allow-Origin: *` (doc 08).
+- The site and the API share one origin (Vite proxy in dev, the API Worker's assets in production), so the site needs no CORS. The MCP widget, in a sandboxed iframe, loads `/textures` and `/models` cross-origin from the MCP origin (the same host in production): those get `Access-Control-Allow-Origin: *` (doc 08).
 
 ## Deployment (Cloudflare Workers)
 
-A **single Worker** serves everything (site, `/api`, `/mcp`), described by the root `wrangler.jsonc`:
+Two Workers share the hostname `solar.jynfra.com`, each described by its app's `wrangler.jsonc` (paths relative to that file):
 
-- `routes: [{ pattern: "solar.jynfra.com", custom_domain: true }]` — the public URL (the `jynfra.com` zone is on Cloudflare, which manages the DNS record and certificate); `workers_dev: false` and `preview_urls: false`, so no `*.workers.dev` URL exposes it.
-- `main: "packages/backend/src/worker.ts"` — the Hono app; `assets.directory: "packages/frontend/dist"` — the Vite build.
-- `assets.not_found_handling: "single-page-application"` so path routes (`/earth`, doc 06) return `index.html`; `assets.run_worker_first: ["/api/*", "/mcp"]` so the API and the MCP endpoint always reach the Worker.
-- `vars`: `ISS_TLE_OFFLINE: "0"` (production fetches the TLE), `LOG_LEVEL: "info"`.
-- `kv_namespaces`: `TLE_CACHE` — the persistent ISS TLE cache (doc 02 step E), namespace id committed in `wrangler.jsonc`.
-- `ratelimits`: `API_RATE_LIMITER` (60 requests per 60 s per client IP on `/api/*`) and `MCP_RATE_LIMITER` (120 per 60 s on `/mcp`) — doc 02; no dashboard rule needed.
-- `observability.enabled: true` — logs land in Workers Logs.
+- **API Worker** `solar-3d` (`apps/api/wrangler.jsonc`): `routes: [{ pattern: "solar.jynfra.com", custom_domain: true }]` — the public URL (the `jynfra.com` zone is on Cloudflare, which manages the DNS record and certificate); `main: "src/worker.ts"`; `assets.directory: "../web/dist"` with `not_found_handling: "single-page-application"` so path routes (`/earth`, doc 06) return `index.html`, and `run_worker_first: ["/api/*"]`; `API_RATE_LIMITER` (60 requests per 60 s per client IP on `/api/*`).
+- **MCP Worker** `solar-3d-mcp` (`apps/mcp/wrangler.jsonc`): `routes: [{ pattern: "solar.jynfra.com/mcp*", zone_name: "jynfra.com" }]`; `main: "src/worker.ts"`, no assets; `MCP_RATE_LIMITER` (120 per 60 s on `/mcp`). A route takes precedence over a custom domain on the same hostname, so `/mcp` reaches this Worker and every other path stays with the API Worker — including the widget's textures and models, which therefore keep the same origin as `/mcp` (the widget's CSP declares that one origin).
+- Both: `workers_dev: false` and `preview_urls: false` (no `*.workers.dev` URL); `vars` `ISS_TLE_OFFLINE: "0"` (production fetches the TLE) and `LOG_LEVEL: "info"`; the same `TLE_CACHE` KV namespace (one ISS TLE cache, doc 02 step E); `observability.enabled: true` (Workers Logs). Rate limits are bindings, no dashboard rule needed (doc 02).
 
-`pnpm run deploy` builds the MCP widget and the frontend, embeds the widget HTML into the Worker source (`embed-widget --require` fails if the widget is missing, doc 02 — MCP server), then runs `wrangler deploy`. The embedded widget (3D view included) adds about 260 KiB gzip to the Worker (≈ 257 → 517 KiB gzip, within the Workers size limits). The static assets include the widget's ISS model `iss-widget.glb` (about 0.9 MB, simplified and generated by `build:widget`, doc 08). Local development does not need workerd: `pnpm dev` runs the same Hono app on Node (`packages/backend/src/dev.ts`, `@hono/node-server`), with a file-backed `TLE_CACHE` in `packages/backend/.cache/`. `pnpm dev:worker` runs `wrangler dev` (API only, :3001) instead, on hosts where workerd works (it does not on 39-bit-VA kernels such as Raspberry Pi OS).
+`pnpm run deploy` builds the site and the MCP widget, embeds the widget HTML into the MCP Worker source (`embed-widget --require` fails if the widget is missing, doc 02 — MCP server), then deploys the MCP Worker first (its route is in place before the API Worker stops serving `/mcp` on an older version) and the API Worker. Bundle sizes: the API Worker about 41 KiB gzip; the MCP Worker about 517 KiB gzip, half of it the embedded widget (within the Workers size limits). The static assets include the widget's ISS model `iss-widget.glb` (about 0.9 MB, simplified and generated by `build:widget`, doc 08).
+
+Local development does not need workerd: `pnpm dev` runs both Hono apps on Node (`apps/api/src/dev.ts` and `apps/mcp/src/dev.ts`, `@hono/node-server`) with one file-backed `TLE_CACHE` in `.cache/` at the repo root, as both Workers share one KV namespace. `pnpm dev:worker` runs both under `wrangler dev` instead (:3001 and :3002), on hosts where workerd works (not on 39-bit-VA kernels such as Raspberry Pi OS); there the MCP Worker has no assets, so the widget's textures do not load.
 
 ## Runtime data flow
 
 ```mermaid
 sequenceDiagram
-    participant F as frontend
-    participant B as backend
+    participant F as site (apps/web)
+    participant B as API Worker (apps/api)
 
     F->>B: 1. GET /api/bodies?lang= (once, at app boot)
     Note over B: computes angles (Kepler / circular / TLE, doc 02)
@@ -151,30 +159,30 @@ sequenceDiagram
     end
 ```
 
-The backend gives a snapshot; all motion is computed client-side in the domain layer from periods. The Kepler/TLE math lives in the backend.
+The API gives a snapshot; all motion is computed client-side in the domain layer from periods. The Kepler/TLE math lives in `@solar/ephemeris`.
 
-**ISS.** The ISS's elements come from a live TLE: at most once per 24 h the backend fetches it (CelesTrak, then wheretheiss.at as fallback), with an in-memory + KV cache and a committed snapshot as offline fallback (doc 02 step E). This is the system's only external request; the frontend calls only `/api`, once per page load. The ISS snapshot is extrapolated client-side like any moon; a page refresh re-anchors it.
+**ISS.** The ISS's elements come from a live TLE: at most once per 24 h a Worker fetches it (`@solar/worker-kit`) (CelesTrak, then wheretheiss.at as fallback), with an in-memory + KV cache and a committed snapshot as offline fallback (doc 02 step E). This is the system's only external request; the site calls only `/api`, once per page load. The ISS snapshot is extrapolated client-side like any moon; a page refresh re-anchors it.
 
 ## Access paths: web and agent (MCP)
 
-Two kinds of clients reach the same Worker: browsers load the site and call `/api`; AI agents (Claude web, Desktop, Code) call the MCP server on `/mcp` (doc 02), whose `show_body` tool comes with an MCP Apps widget — a 3D view of the body next to its info panel, rendered by the host in a sandboxed iframe.
+Two kinds of clients reach `solar.jynfra.com`: browsers load the site and call `/api` (API Worker); AI agents (Claude web, Desktop, Code) call the MCP server on `/mcp` (MCP Worker, doc 02), whose `show_body` tool comes with an MCP Apps widget — a 3D view of the body next to its info panel, rendered by the host in a sandboxed iframe.
 
 ![Who calls what: web access and agent access over MCP](diagrams/access-flows.svg)
 
-The MCP tools call the backend functions directly (`computeBodyStates`, `localizeBodies`, `issGroundPoint`, `getIssTle`); they do not go through `/api/bodies`. Both paths share the Worker, the static assets (the widget loads textures and the ISS model cross-origin, with CORS) and the TLE cache, so there is a single external call (flow 7). Each path has its own per-IP rate limit (doc 02).
+The MCP tools call the lib functions directly (`computeBodyStates`, `localizeBodies`, `issGroundPoint`, `getIssTle`); they do not go through `/api/bodies`. Both paths share the hostname, the static assets (the widget loads textures and the ISS model cross-origin, with CORS) and the TLE cache (one KV namespace), so there is a single external call (flow 7). Each path has its own per-IP rate limit (doc 02).
 
-Principle: the site and the MCP side (tool text and widget) show the same texts and the same visual components, produced by one code base in `@solar/shared`. The points where the two paths could have duplicated code, marked D1–D5 on the diagram, are all shared:
+Principle: the site and the MCP side (tool text and widget) show the same texts and the same visual components, produced by one code base in the libs. The points where the two paths could have duplicated code, marked D1–D5 on the diagram, are all shared:
 
 | | Where | Used by | Shared code |
 |---|---|---|---|
-| D1 | Localization of names and texts | `/api/bodies`, `show_body` | `localizeBodies()` (`packages/backend/src/data/localize.ts`) |
-| D2 | Texts of the info panel (UI strings, formatted facts) | Site panel, widget panel, `show_body` text fallback | `@solar/shared/text`: `t()`, formatters, `buildPanelContent()`, `panelContextFor()` (parent and moon names) |
-| D3 | 3D rendering | `SceneManager` (whole system), the widget's `BodyView` (one body) | `@solar/shared/three`: body mesh, rings, clouds, night lights, starfield, ISS model, loaders, body frame (orbit plane, tilt, spin, `bodyFrame.ts`); camera, picking, hitboxes and orbit lines stay site-specific, the widget has its own camera and render loop |
-| D4 | Info panel component | Site, widget | `InfoPanel` + `infoPanel.css` (`@solar/shared/react`); the site adds placement and card sizing, the widget makes moons clickable (`onMoonSelect`) |
-| D5 | ISS position | `computeBodyStates` (scene angles for `/api/bodies` and `show_body`), `where_is_iss` (ground point) | `propagateIss()` (`ephemeris/issOrbit.ts`): one TLE propagation with the J2 drift; `issGroundPoint()` adds GMST for latitude/longitude |
+| D1 | Localization of names and texts | `/api/bodies`, `show_body` | `localizeBodies()` (`@solar/body-card`) |
+| D2 | Texts of the info panel (UI strings, formatted facts) | Site panel, widget panel, `show_body` text fallback | `@solar/body-card`: `t()`, formatters, `buildPanelContent()`, `panelContextFor()` (parent and moon names) |
+| D3 | 3D rendering | `SceneManager` (whole system), the widget's `BodyView` (one body) | `@solar/scene3d`: body mesh, rings, clouds, night lights, starfield, ISS model, loaders, body frame (orbit plane, tilt, spin, `bodyFrame.ts`); camera, picking, hitboxes and orbit lines stay site-specific, the widget has its own camera and render loop |
+| D4 | Info panel component | Site, widget | `InfoPanel` + `infoPanel.css` (`@solar/body-card/react`); the site adds placement and card sizing, the widget makes moons clickable (`onMoonSelect`) |
+| D5 | ISS position | `computeBodyStates` (scene angles for `/api/bodies` and `show_body`), `where_is_iss` (ground point) | `propagateIss()` (`@solar/ephemeris`): one TLE propagation with the J2 drift; `issGroundPoint()` adds GMST for latitude/longitude |
 
 ## Runtime configuration and state
 
-- Configuration comes from Worker bindings (`ISS_TLE_OFFLINE`, `LOG_LEVEL`, `TLE_CACHE`, `API_RATE_LIMITER`, `MCP_RATE_LIMITER` — `packages/backend/src/env.ts`); `dev.ts` maps the same names from `process.env`. Ports are fixed (3001 / 5173).
-- State: the only cache is the ISS TLE (module-level in-memory variable + `TLE_CACHE` KV / `.cache/` file). No database.
+- Configuration comes from Worker bindings (`ISS_TLE_OFFLINE`, `LOG_LEVEL`, `TLE_CACHE`, `API_RATE_LIMITER`, `MCP_RATE_LIMITER` — `SharedBindings` in `@solar/worker-kit` plus each app's `src/env.ts`); each `dev.ts` maps the same names from `process.env`. Ports are fixed (3001 / 3002 / 5173).
+- State: the only cache is the ISS TLE (module-level in-memory variable + `TLE_CACHE` KV / `.cache/` file at the repo root). No database.
 - No Docker image or CI pipeline today; deployment is `pnpm run deploy` from a workstation.

@@ -36,8 +36,8 @@ Try: *"Where is the ISS right now?"*, *"Show me Saturn"*.
 
 ```bash
 pnpm install
-pnpm download-textures   # one-shot: downloads the 11 texture files into packages/frontend/public/textures
-pnpm dev                 # backend on :3001 (API + /mcp), frontend on :5173 (proxies /api → 3001)
+pnpm download-textures   # one-shot: downloads the 11 texture files into apps/web/public/textures
+pnpm dev                 # API on :3001, MCP on :3002 (/mcp, /mcp/preview), site on :5173 (proxies /api → 3001)
 ```
 
 Open http://localhost:5173.
@@ -46,13 +46,13 @@ Open http://localhost:5173.
 
 ```bash
 pnpm exec wrangler login   # once
-pnpm run deploy          # builds the MCP widget and the frontend, embeds the widget, then wrangler deploy
+pnpm run deploy          # builds the site and the MCP widget, embeds the widget, deploys both Workers
 ```
 
-One Worker serves the built frontend as static assets, the API on `/api/*` and the MCP server on `/mcp`, at
-https://solar.jynfra.com (the only public URL — `workers.dev` is disabled).
-The descriptor is [wrangler.jsonc](wrangler.jsonc) at the repo root; the
-`TLE_CACHE` KV namespace is provisioned automatically on the first deploy.
+Two Workers share https://solar.jynfra.com (the only public URL — `workers.dev` is disabled): the API
+Worker serves the built site as static assets and the API on `/api/*`
+([apps/api/wrangler.jsonc](apps/api/wrangler.jsonc)); the MCP Worker is routed on `/mcp*`
+([apps/mcp/wrangler.jsonc](apps/mcp/wrangler.jsonc)). Both use the same `TLE_CACHE` KV namespace.
 
 ## Scripts
 
@@ -64,11 +64,18 @@ pnpm typecheck   # tsc --noEmit, all packages
 
 ## Project layout
 
+An app is deployed, a lib is only a dependency.
+
 | Path | Package | Contents |
 |---|---|---|
-| `packages/shared` | `@solar/shared` | Code shared by the site and the MCP side: DTO types, texts, scene building blocks, info panel |
-| `packages/backend` | `@solar/backend` | Hono API (Cloudflare Worker), `/api/bodies`, MCP server `/mcp`, Kepler/TLE ephemeris |
-| `packages/frontend` | `@solar/frontend` | Vite + React + Three.js (layers: domain / three / api / react), and the MCP widget |
+| `apps/web` | `@solar/web` | The site: Vite + React + Three.js (layers: domain / three / api / react) |
+| `apps/api` | `@solar/api` | API Worker (Hono): `/api/bodies`, `/api/health`, serves the site |
+| `apps/mcp` | `@solar/mcp` | MCP Worker (Hono): MCP server `/mcp` and its 3D widget |
+| `libs/contracts` | `@solar/contracts` | Data shapes exchanged between the apps (types only) |
+| `libs/body-card` | `@solar/body-card` | Everything a body's card says (texts, translations, formatters) + the React card |
+| `libs/scene3d` | `@solar/scene3d` | Three.js building blocks of the site and the widget |
+| `libs/ephemeris` | `@solar/ephemeris` | Where the bodies are: Kepler, rotation, ISS TLE propagation, body tables |
+| `libs/worker-kit` | `@solar/worker-kit` | Runtime pieces of both Workers: logger, rate limit, ISS TLE source |
 
 The full written specification lives in [docs/](docs/).
 

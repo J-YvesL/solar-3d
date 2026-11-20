@@ -1,6 +1,6 @@
 # 05 — Three.js Scene Specification
 
-The scene's visual and numeric parameters as currently implemented in `packages/frontend/src/three/` and `domain/scaling.ts`. The "expected values" tables mirror `scaling.test.ts` and are handy sanity checks when a formula is tuned.
+The scene's visual and numeric parameters as currently implemented in `apps/web/src/three/` and `domain/scaling.ts`. The "expected values" tables mirror `scaling.test.ts` and are handy sanity checks when a formula is tuned.
 
 ## Renderer & global setup
 
@@ -118,7 +118,7 @@ flowchart TD
 
 `bodyMesh.userData.bodyId = body.id` on every body mesh — the Picker (doc 06) relies on it.
 
-The graph's building steps live in `@solar/shared/three`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights). `SceneManager` adds what only the site has: orbit lines, hitboxes, moons groups.
+The graph's building steps live in `@solar/scene3d`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights). `SceneManager` adds what only the site has: orbit lines, hitboxes, moons groups.
 
 **Pluto in the scene graph (S28).** The dwarf planet is built as a `planetSystem` exactly like the 8 planets (it is planet-like — `isPlanetLike`, doc 04), with its real tilt/pole from doc 03 Tables 5–6 and Charon living in its `moonsGroup` under the standard moon pattern above. No new graph node — only the `planetSystem` filter in `SceneManager` widens from `"planet"` to `isPlanetLike`.
 
@@ -136,7 +136,7 @@ moonsGroup
 Two nested groups (yaw first, then inclination) rather than one Euler, which keeps the same unambiguous convention as the tilt group. With the project's angle convention (`x = R·cos θ, z = −R·sin θ`, CCW from +X), the ascending node sits at the local +X axis and `orbitalAngleDeg` is the argument of latitude — exactly what the backend serves (doc 02 step E). The backend serves `inclinationDeg`/`nodeLonDeg`/`orbitalAngleDeg` already converted from the equatorial TLE frame into this ecliptic frame, so the scene renders the ISS over its true sub-satellite point.
 
 - **S23 mesh**: standard moon sphere (`SphereGeometry(0.45, 32, 32)`, flat `color` material — no texture).
-- **S24 mesh**: the committed `iss.glb` (doc 08) replaces the sphere (`prepareSatelliteGltf()` in `@solar/shared/three`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
+- **S24 mesh**: the committed `iss.glb` (doc 08) replaces the sphere (`prepareSatelliteGltf()` in `@solar/scene3d`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
 - **Fallback**: `iss.glb` missing from the preload map → the S23 sphere is used (doc 08 graceful-fallback policy), `console.warn`, no crash.
 - Satellite orbit lines: same as moon orbit lines (`opacity 0.25`, focused view only).
 - CameraDirector: nothing changes — a satellite focuses like a moon (`dist = bodyDisplayRadius × 8`).
@@ -164,7 +164,7 @@ Earth — and **only** Earth — shows the `earth-night.jpg` city lights (doc 08
 **Why not `material.emissive` / `material.emissiveMap`.** The Picker (doc 06) drives `material.emissive` for hover/focus highlighting (`0x222222` on hover, `0x000000` when focused). If the night lights used `emissive` as their carrier, focusing Earth would set it to black and the lights would vanish. The night map is therefore its own `uNightMap` sampler, **added** to `totalEmissiveRadiance`, so it composes independently of whatever emissive highlight the Picker sets:
 
 ```ts
-// @solar/shared/three — earthNightLights.ts
+// @solar/scene3d — earthNightLights.ts
 const NIGHT_INTENSITY = 1.0;
 // Returns the per-frame updater; call it once per frame from the animation loop.
 export function applyEarthNightLights(
@@ -372,7 +372,7 @@ On `window.resize`: update `camera.aspect` + `updateProjectionMatrix()`, `render
 
 ## MCP widget: single-body view
 
-The `show_body` widget (doc 04) renders one body with the building blocks above, in `packages/frontend/src/widget/scene/BodyView.ts`:
+The `show_body` widget (doc 04) renders one body with the building blocks above, in `apps/mcp/widget/src/scene/BodyView.ts`:
 
 - **Same lighting as the site**: the Sun's `PointLight` (no falloff) and the 0.07 ambient light (`createSun()`), at the world origin. The body sits in its orbit plane at its `orbitalAngleDeg`, at an arbitrary distance (100 units) — only the direction to the Sun matters. A moon or the ISS sits on its planet's spot, inside its own orbit frame (`createOrbitFrame(moon)`): its offset from the planet does not change the Sun's direction noticeably. The result carries the angles as `sunOrbit` (doc 02). So at the result's epoch the terminator and Earth's night lights fall where the site has them.
 - **Size**: spheres at radius 1 (`createBodyMesh` with `displayRadius: 1`), the ISS model normalized as on the site; the Sun is its own mesh at the origin.

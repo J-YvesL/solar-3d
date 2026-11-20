@@ -67,7 +67,7 @@
   <rect class="box" x="55" y="135" width="250" height="60" rx="8"/>
   <text class="ink b mono" x="68" y="155">react/</text>
   <text class="ink s" x="68" y="171">App, NavMenu, Hud, InfoPanel</text>
-  <text class="muted s" x="68" y="186">panneau et textes : @solar/shared</text>
+  <text class="muted s" x="68" y="186">panneau et textes : @solar/body-card</text>
   <rect class="dup" x="275" y="127" width="26" height="16" rx="8"/><text class="dup-t" x="288" y="139" text-anchor="middle">D2</text>
   <rect class="dup" x="245" y="127" width="26" height="16" rx="8"/><text class="dup-t" x="258" y="139" text-anchor="middle">D4</text>
 
@@ -80,7 +80,7 @@
   <rect class="box" x="55" y="290" width="250" height="65" rx="8"/>
   <text class="ink b mono" x="68" y="310">three/</text>
   <text class="ink s" x="68" y="326">SceneManager, buildScene, Picker</text>
-  <text class="muted s" x="68" y="342">briques de scène : @solar/shared</text>
+  <text class="muted s" x="68" y="342">briques de scène : @solar/scene3d</text>
   <rect class="dup" x="275" y="282" width="26" height="16" rx="8"/><text class="dup-t" x="288" y="294" text-anchor="middle">D3</text>
 
   <rect class="box" x="55" y="370" width="250" height="50" rx="8"/>
@@ -89,15 +89,15 @@
 
   <!-- ============ WORKER ============ -->
   <rect class="lane lane-worker" x="370" y="64" width="460" height="616" rx="12"/>
-  <text class="t-worker h" x="385" y="88">CLOUDFLARE WORKER — solar.jynfra.com</text>
+  <text class="t-worker h" x="385" y="88">CLOUDFLARE WORKERS — solar.jynfra.com</text>
 
   <rect class="box" x="390" y="100" width="420" height="70" rx="8"/>
-  <text class="ink b" x="405" y="120">Assets statiques (Workers static assets)</text>
+  <text class="ink b" x="405" y="120">Assets statiques du Worker API (apps/web)</text>
   <text class="ink s" x="405" y="138">index.html + bundle JS (fallback SPA)</text>
   <text class="ink mono" x="405" y="156">/textures/* · /models/*.glb  + CORS (_headers)</text>
 
   <rect class="box" x="390" y="190" width="420" height="150" rx="10"/>
-  <text class="ink b" x="405" y="210">App Hono — packages/backend</text>
+  <text class="ink b" x="405" y="210">2 Workers Hono — apps/api · apps/mcp (route /mcp*)</text>
 
   <rect class="box" x="405" y="220" width="190" height="56" rx="8"/>
   <text class="ink b mono" x="418" y="238">GET /api/bodies</text>
@@ -113,7 +113,7 @@
   <rect class="dup" x="780" y="212" width="26" height="16" rx="8"/><text class="dup-t" x="793" y="224" text-anchor="middle">D2</text>
 
   <rect class="box" x="390" y="360" width="420" height="200" rx="10"/>
-  <text class="ink b" x="405" y="380">Cœur métier — appels directs (pas de HTTP interne)</text>
+  <text class="ink b" x="405" y="380">Libs — appels directs (pas de HTTP interne)</text>
 
   <rect class="box" x="405" y="395" width="120" height="60" rx="8"/>
   <text class="ink b s" x="415" y="414">Localisation</text>
@@ -133,13 +133,13 @@
   <rect class="dup" x="780" y="387" width="26" height="16" rx="8"/><text class="dup-t" x="793" y="399" text-anchor="middle">D5</text>
 
   <rect class="box" x="405" y="490" width="205" height="55" rx="8"/>
-  <text class="ink b mono" x="418" y="510">data/</text>
-  <text class="muted xs" x="418" y="526">éléments orbitaux, bodyInfo,</text>
-  <text class="muted xs" x="418" y="540">localized/ (lus par les 2 voisins)</text>
+  <text class="ink b mono" x="418" y="510">tables</text>
+  <text class="muted xs" x="418" y="526">ephemeris : éléments orbitaux ;</text>
+  <text class="muted xs" x="418" y="540">body-card : textes, traductions</text>
 
   <rect class="box" x="685" y="490" width="125" height="55" rx="8"/>
   <text class="ink b mono" x="695" y="510">getIssTle</text>
-  <text class="muted xs" x="695" y="526">mémoire → KV →</text>
+  <text class="muted xs" x="695" y="526">worker-kit : cache KV,</text>
   <text class="muted xs" x="695" y="540">snapshot committé</text>
 
   <rect class="box" x="620" y="612" width="120" height="48" rx="8"/>
@@ -171,13 +171,13 @@
   <text class="ink b" x="928" y="320">iframe widget (MCP Apps)</text>
   <text class="muted xs" x="928" y="335">body-viewer.html — build Vite, code partagé</text>
   <text class="ink s" x="928" y="356">ext-apps App : postMessage ↔ hôte</text>
-  <text class="ink s" x="928" y="376">textes : @solar/shared (texte)</text>
+  <text class="ink s" x="928" y="376">textes : @solar/body-card</text>
   <rect class="dup" x="1130" y="365" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="377" text-anchor="middle">D2</text>
-  <text class="ink s" x="928" y="396">panneau : @solar/shared (react)</text>
+  <text class="ink s" x="928" y="396">panneau : @solar/body-card/react</text>
   <rect class="dup" x="1130" y="385" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="397" text-anchor="middle">D4</text>
-  <text class="ink s" x="928" y="416">vue 3D : @solar/shared (three)</text>
+  <text class="ink s" x="928" y="416">vue 3D : @solar/scene3d</text>
   <rect class="dup" x="1130" y="405" width="26" height="16" rx="8"/><text class="dup-t" x="1143" y="417" text-anchor="middle">D3</text>
-  <text class="muted xs" x="928" y="440">textures et iss-widget.glb depuis le Worker</text>
+  <text class="muted xs" x="928" y="440">textures et iss-widget.glb : même origine</text>
 
   <text class="muted xs" x="915" y="490">Claude Code : pas d'iframe → texte de repli seul</text>
   <text class="muted xs" x="915" y="506">Dev : faux hôte /mcp/preview (AppBridge)</text>
@@ -232,6 +232,6 @@
     <text class="ink" x="20" y="822"><tspan class="t-agent b">6</tspan>  Widget → assets : textures et iss-widget.glb (CSP resourceDomains / connectDomains = origine de /mcp, + CORS)</text>
     <text class="ink" x="20" y="840"><tspan class="t-worker b">7</tspan>  getIssTle → CelesTrak, repli wheretheiss.at : seul appel externe, ≤ 1 / 24 h, résultat en KV</text>
   </g>
-  <text class="muted xs" x="20" y="868">Les tools MCP appellent les fonctions du cœur métier en direct : ils ne repassent pas par /api/bodies. Les deux accès partagent le même Worker, les mêmes assets et le même cache TLE.</text>
+  <text class="muted xs" x="20" y="868">Les tools MCP appellent les fonctions des libs en direct : ils ne repassent pas par /api/bodies. Les deux accès partagent le même domaine, les mêmes assets et le même cache TLE.</text>
   <text class="muted xs" x="20" y="884">Limites de débit par IP (bindings Workers) : 60 req/min sur /api/*, 120 req/min sur /mcp ; au-delà, 429.</text>
 </svg>

@@ -1,0 +1,32 @@
+// MCP Worker (doc 01 — Deployment): /mcp, the MCP server for AI agents, with the widget
+// embedded. Routed on solar.jynfra.com/mcp*: a route wins over the API Worker's custom
+// domain on the same hostname, so every other path stays with the API Worker (site, /api,
+// and the widget's textures and models). Paths are relative to this file.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "solar-3d-mcp",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-01",
+
+  "routes": [{ "pattern": "solar.jynfra.com/mcp*", "zone_name": "jynfra.com" }],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // Same as apps/api/wrangler.jsonc: production fetches the ISS TLE (at most once per 24 h);
+  // `pnpm dev:worker` overrides it with --var ISS_TLE_OFFLINE:1.
+  "vars": {
+    "ISS_TLE_OFFLINE": "0",
+    "LOG_LEVEL": "info"
+  },
+
+  // The API Worker's KV namespace: one ISS TLE cache for both Workers (doc 02 step E).
+  "kv_namespaces": [{ "binding": "TLE_CACHE", "id": "8f41875a59cf4a85be59ed260d81887b" }],
+
+  // Per-client budget (doc 02), per client IP and counted per Cloudflare location: /mcp
+  // 120 requests per 60 s. namespace_id is an arbitrary id unique within the account.
+  "ratelimits": [
+    { "name": "MCP_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }
+  ],
+
+  "observability": { "enabled": true }
+}

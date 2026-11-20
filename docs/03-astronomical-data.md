@@ -1,6 +1,6 @@
 # 03 — Astronomical Data
 
-The numeric data and info texts used by the project, with their sources. These tables mirror `packages/backend/src/data/` (see "How this maps to backend files" at the end); the values are kept with their source precision because several invariants depend on it (e.g. the 6-decimal rotation periods, Table 2 notes). When data changes or new bodies are added, the code and this doc are updated together.
+The numeric data and info texts used by the project, with their sources. These tables mirror the data files of `libs/ephemeris/src/data/` and `libs/body-card/src/texts/` (see "How this maps to code files" at the end); the values are kept with their source precision because several invariants depend on it (e.g. the 6-decimal rotation periods, Table 2 notes). When data changes or new bodies are added, the code and this doc are updated together.
 
 ## Conventions
 
@@ -106,7 +106,7 @@ Moons have `axialTiltDeg = 0` and `eccentricity = 0` in the data (circular appro
 
 Each body's `info` object has three string fields: `description`, `composition`, `funFact`. The texts below match `data/bodyInfo.ts`.
 
-> **i18n (v2, S19).** This table is the **canonical English** content. The fr/es/it/de versions are faithful translations living only in `packages/backend/src/data/localized/<lang>.ts` — rules, localized body names and the API `?lang=` contract are in doc 09. When a text below changes, the four translations are updated alongside it.
+> **i18n (v2, S19).** This table is the **canonical English** content. The fr/es/it/de versions are faithful translations living only in `libs/body-card/src/texts/localized/<lang>.ts` — rules, localized body names and the API `?lang=` contract are in doc 09. When a text below changes, the four translations are updated alongside it.
 
 | id | description | composition | funFact |
 |---|---|---|---|
@@ -202,17 +202,17 @@ Notes:
 - `radiusKm = 0.055` (109 m solar-array span → ~55 m half-extent). The display clamp of doc 05 applies — the ISS renders at the 0.45-unit floor, like Phobos. Hugely out of scale, deliberately: at true scale it would be invisible (~0.00002 units).
 - TLE-derived fields filled by the backend per request: `orbitalAngleDeg`, `orbitalPeriodDays` (≈ 0.0645), `inclinationDeg`, `nodeLonDeg`, `semiMajorAxisKm` (≈ 6 800), `rotationPeriodHours` (= orbitalPeriodDays × 24). Note `inclinationDeg`/`nodeLonDeg` are the **ecliptic-frame** values after the equatorial→ecliptic conversion (doc 02 step E), so `inclinationDeg` is ~63° (TLE's 51.6° equatorial inclination + obliquity), **not** the raw 51.6° TLE value.
 - **ISS orbit-plane constants** (doc 02 step E): Earth's second zonal harmonic `J2 = 1.08263e-3` (dimensionless) and equatorial radius `Re = 6378.137 km` (WGS-84) — used for the J2 nodal regression (~−5°/day) and the J2 drift of the argument of latitude (~+4.3°/day). Earth's obliquity ε = 23.44° (Earth `axialTiltDeg`, Table 2) is the equatorial→ecliptic rotation angle.
-- The committed fallback TLE lives in `data/issTle.ts` with its retrieval date in a comment; refresh it occasionally when touching the backend (only the phase goes stale with age, the orbit shape stays right).
+- The committed fallback TLE lives in `data/issTle.ts` with its retrieval date in a comment; refresh it occasionally when touching the ephemeris (only the phase goes stale with age, the orbit shape stays right).
 - The name `ISS` is identical in all five languages (doc 09).
 
-## How this maps to backend files
+## How this maps to code files
 
-Files in `packages/backend/src/data/` (see doc 02 for the TypeScript shapes):
+Numbers in `libs/ephemeris/src/data/`, texts in `libs/body-card/src/texts/` (see doc 02 for the TypeScript shapes):
 
 - `keplerianElements.ts` — Table 1 (planets only).
 - `bodies.ts` — Tables 2 + 2b + 3 + 7 merged: one record per body (32 records) with physical data, moon/dwarf-planet orbital data, parent links, colors, plus `rotationAtJ2000Deg` from Table 5 (0 for the 20 unlisted moons) and `poleEclipticLonDeg` from Table 6 (0 for the 21 moons and the iss). Pluto (Table 2b) is a `dwarfPlanet` carrying `meanLongitudeAtJ2000Deg` like a moon (positioned by Formula C).
-- `bodyInfo.ts` — Table 4 (`Record<string, { description; composition; funFact }>` with all 32 ids).
+- `texts/bodyInfo.ts` — Table 4 (`Record<string, { description; composition; funFact }>` with all 32 ids).
 - `issTle.ts` — committed TLE snapshot (Table 7 note; doc 02 step E).
-- `localized/fr.ts`, `localized/es.ts`, `localized/it.ts`, `localized/de.ts` — localized `name` + `info` for all 32 ids (doc 09; names verbatim from the doc 09 table, texts translated from Table 4).
+- `texts/localized/fr.ts`, `localized/es.ts`, `localized/it.ts`, `localized/de.ts` — localized `name` + `info` for all 32 ids (doc 09; names verbatim from the doc 09 table, texts translated from Table 4).
 
-`data/bodies.test.ts` asserts: 32 bodies, ids unique, every `parentId` exists, every body has an info entry (doc 02, tests 12–14c).
+`data/bodies.test.ts` (`@solar/ephemeris`) asserts: 32 bodies, ids unique, every `parentId` exists, every body has an info entry (doc 02, tests 12–14c).

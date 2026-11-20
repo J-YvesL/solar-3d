@@ -1,68 +1,84 @@
 # 02 — Backend Specification
 
-The backend is a small Hono app, deployed as a Cloudflare Worker (doc 01). It exposes two entry points over the same computation: `GET /api/bodies` for the site, which returns all 32 bodies with their static data and their **angular state** (position on orbit + spin orientation) at a given instant, computed from Keplerian elements (planets), a circular model (moons, Pluto) or a TLE (ISS); and the MCP server on `/mcp` for AI agents, with the tools `show_body` (one body, with an MCP Apps widget) and `where_is_iss` (the ISS ground point).
+The backend is two small Hono apps, each deployed as a Cloudflare Worker on the same hostname (doc 01), over the same computation in the libs: the **API Worker** (`apps/api`) answers `GET /api/bodies` for the site, which returns all 32 bodies with their static data and their **angular state** (position on orbit + spin orientation) at a given instant, computed from Keplerian elements (planets), a circular model (moons, Pluto) or a TLE (ISS); the **MCP Worker** (`apps/mcp`) serves the MCP server on `/mcp` for AI agents, with the tools `show_body` (one body, with an MCP Apps widget) and `where_is_iss` (the ISS ground point).
 
 ## File layout
 
 ```
-packages/backend/src/
+apps/api/src/
 ├── worker.ts            # Worker entry: export default createApp()
-├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE, widget preview
-├── rateLimit.ts         # withinRateLimit(): per-client budget check shared by /api and /mcp
-├── mcpPreview.ts        # dev only: GET /mcp/preview, fake MCP Apps host (mounted by dev.ts, not by the Worker)
-├── app.ts               # createApp(): new Hono(), request logger, mounts routes
-├── env.ts               # Bindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE, API_RATE_LIMITER, MCP_RATE_LIMITER), isTleOffline()
-├── logger.ts            # createLogger(component) (doc 07)
-├── routes/
-│   └── bodies.ts        # GET /api/bodies handler
-├── mcp/                 # MCP server on /mcp (SDK v2): server.ts, handler.ts, tools/whereIsIss.ts, tools/showBody.ts,
-│                        # widget/bodyViewer.ts (ui:// resource) + widget/bodyViewerHtml.generated.ts (gitignored)
-├── ephemeris/
-│   ├── julian.ts        # date → Julian Date / centuries since J2000
-│   ├── kepler.ts        # solveKepler(), trueAnomaly(), planetOrbitalAngle()
-│   ├── tle.ts           # S23 — parseTle(), deriveCircularElements(), raanRateDegPerDay(), argLatJ2RateDegPerDay(), getIssTle() / getIssTleWithMeta() (step E)
-│   ├── issOrbit.ts      # propagateIss() — ISS propagation shared by the scene and the ground point (step E)
-│   ├── issGroundPoint.ts # issGroundPoint() — latitude/longitude under the ISS, for the MCP tool where_is_iss (step E)
-│   ├── frames.ts        # equatorialToEcliptic() — TLE frame conversion (step E)
-│   └── state.ts         # computeBodyStates(date, tleSource?): assembles BodyDto[]
+├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE (.cache/ at the repo root)
+├── app.ts               # createApp(): new Hono(), request logger + rate limit on /api/*, mounts routes
+├── env.ts               # Bindings = SharedBindings + API_RATE_LIMITER
+└── routes/
+    └── bodies.ts        # GET /api/bodies handler
+
+apps/mcp/src/
+├── worker.ts            # Worker entry: export default createApp()
+├── dev.ts               # local Node entry: :3002, file-backed TLE_CACHE, widget preview, /textures + /models
+├── app.ts               # createApp(): new Hono(), request logger, /mcp
+├── env.ts               # Bindings = SharedBindings + MCP_RATE_LIMITER
+├── handler.ts           # serveMcp(): Host/Origin checks, rate limit, SDK handler
+├── server.ts            # createSolarMcpServer(): one McpServer per request
+├── tools/               # showBody.ts, whereIsIss.ts
+├── resource/            # bodyViewer.ts (ui:// resource) + bodyViewerHtml.generated.ts (gitignored)
+└── preview.ts           # dev only: GET /mcp/preview, fake MCP Apps host (mounted by dev.ts, not by the Worker)
+
+libs/ephemeris/src/      # @solar/ephemeris — pure, no runtime API
+├── julian.ts            # date → Julian Date / centuries since J2000
+├── kepler.ts            # solveKepler(), trueAnomaly(), planetOrbitalAngle()
+├── tle.ts               # S23 — parseTle(), snapshotTle(), deriveCircularElements(), raanRateDegPerDay(), argLatJ2RateDegPerDay() (step E)
+├── issOrbit.ts          # propagateIss() — ISS propagation shared by the scene and the ground point (step E)
+├── issGroundPoint.ts    # issGroundPoint() — latitude/longitude under the ISS, for the MCP tool where_is_iss (step E)
+├── frames.ts            # equatorialToEcliptic() — TLE frame conversion (step E)
+├── state.ts             # computeBodyStates(date, issTle = snapshot): assembles BodyDto[]
 └── data/
     ├── keplerianElements.ts   # Table 1 of doc 03
     ├── bodies.ts              # Tables 2+2b+3+7 of doc 03 (32 records)
-    ├── bodyInfo.ts            # Table 4 of doc 03 (canonical English)
-    ├── issTle.ts              # S23 — committed TLE snapshot (offline fallback, step E)
-    ├── localize.ts            # localizeBodies(bodies, locale) — used by /api/bodies and the MCP tool show_body
-    └── localized/             # S19 — one file per non-English language (doc 09)
-        ├── fr.ts              # localizedBodies: Record<id, { name; info }> (32 ids)
-        ├── es.ts
-        ├── it.ts
-        └── de.ts
+    └── issTle.ts              # S23 — committed TLE snapshot (offline fallback, step E)
+
+libs/body-card/src/texts/      # @solar/body-card — the bodies' texts
+├── bodyInfo.ts                # Table 4 of doc 03 (canonical English)
+├── localize.ts                # localizeBodies(bodies, locale) — used by /api/bodies and show_body; localizedTexts()
+└── localized/                 # S19 — one file per non-English language (doc 09)
+    ├── fr.ts                  # localizedBodies: Record<id, { name; info }> (32 ids)
+    ├── es.ts
+    ├── it.ts
+    └── de.ts
+
+libs/worker-kit/src/     # @solar/worker-kit — runtime pieces of both Workers
+├── logger.ts            # createLogger(component), setLogLevel() (doc 07)
+├── requestLogger.ts     # Hono middleware: one log line per request and response
+├── rateLimit.ts         # withinRateLimit(): per-client budget check of /api and /mcp
+├── bindings.ts          # SharedBindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE), RateLimiter, isTleOffline(), tleSourceFor()
+└── issTle.ts            # getIssTle() / getIssTleWithMeta(): fetch chain, in-memory + store cache (step E)
 ```
 
-Outside `src/`: `scripts/embed-widget.mjs` (embeds the widget HTML, see MCP server below) and `preview/host.ts` (browser code of the fake host, own `tsconfig.json` with the DOM lib).
+Outside `apps/mcp/src/`: `scripts/embed-widget.mjs` (embeds the widget HTML, see MCP server below), `preview/host.ts` (browser code of the fake host) and `widget/` (the widget itself, doc 04), each with its own `tsconfig.json` where it needs the DOM lib.
 
-`app.ts` / `worker.ts` / `dev.ts` are split so tests can import `createApp()` and call `app.request(path, init, bindings)` — no port, no extra test library. `app.ts` also installs a request logger on `/api/*` (doc 07, Logging).
+In each app, `app.ts` / `worker.ts` / `dev.ts` are split so tests can import `createApp()` and call `app.request(path, init, bindings)` — no port, no extra test library. Both `app.ts` install the request logger from `@solar/worker-kit` (doc 07, Logging).
 
-Routes today: `GET /api/health` → `{ "status": "ok" }`, `GET /api/bodies` below, and the MCP endpoint `/mcp` (next section). New routes mount in `createApp()` alongside them; `GET /mcp/preview` exists only under `pnpm dev`.
+Routes today: the API Worker serves `GET /api/health` → `{ "status": "ok" }` and `GET /api/bodies` below; the MCP Worker serves `/mcp` (next section). New routes mount in the app's `createApp()`; `GET /mcp/preview` exists only under `pnpm dev`.
 
 ## MCP server (`/mcp`)
 
-Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 2026-07-28 plus the 2025-11-25 fallback, one server instance per request (`mcp/handler.ts`, `mcp/server.ts`). Host and Origin are checked before the SDK handler, then the per-client rate limit (`MCP_RATE_LIMITER`, see Rate limits below), answered with a JSON-RPC error body. `tools/list`, `server/discover`, `resources/list` and `resources/read` carry a one-hour public cache hint.
+Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 2026-07-28 plus the 2025-11-25 fallback, one server instance per request (`handler.ts`, `server.ts` in `apps/mcp/src/`). Host and Origin are checked before the SDK handler, then the per-client rate limit (`MCP_RATE_LIMITER`, see Rate limits below), answered with a JSON-RPC error body. `tools/list`, `server/discover`, `resources/list` and `resources/read` carry a one-hour public cache hint.
 
 | Tool | Input | Result |
 |---|---|---|
 | `where_is_iss` | `date?` (ISO 8601) | ISS ground point (latitude, longitude, altitude, speed) and TLE provenance; the agent names the country or ocean |
-| `show_body` | `bodyId` (enum from the data), `lang` (5 locales, default `en`), `date?` | `structuredContent` = `ShowBodyResult` (`@solar/shared`): the localized `BodyDto`, parent, moons, epoch, `panel` (`buildPanelContent()`), `sunOrbit` (`orbitalAngleDeg` and `inclinationDeg` of the body, or of its parent planet for a moon or the ISS; `null` for the Sun — the widget's light direction), `assetBaseUrl` (origin of the request, where the widget loads textures and the ISS model); text fallback = the same card as plain text, then a second text block (`WIDGET_NOTE`) telling the model that hosts with MCP Apps already show the card in the widget, so it should answer the question instead of repeating the card (the tool description says the same) |
+| `show_body` | `bodyId` (enum from the data), `lang` (5 locales, default `en`), `date?` | `structuredContent` = `ShowBodyResult` (`@solar/contracts`): the localized `BodyDto`, parent, moons, epoch, `panel` (`buildPanelContent()`), `sunOrbit` (`orbitalAngleDeg` and `inclinationDeg` of the body, or of its parent planet for a moon or the ISS; `null` for the Sun — the widget's light direction), `assetBaseUrl` (origin of the request, where the widget loads textures and the ISS model); text fallback = the same card as plain text, then a second text block (`WIDGET_NOTE`) telling the model that hosts with MCP Apps already show the card in the widget, so it should answer the question instead of repeating the card (the tool description says the same) |
 
 **Widget (MCP Apps, extension `io.modelcontextprotocol/ui`).** `show_body` is registered with `registerAppTool` (`@modelcontextprotocol/ext-apps/server`) and declares `_meta.ui.resourceUri = "ui://solar-3d/body-viewer.html"` (plus the legacy `_meta["ui/resourceUri"]`). Hosts that support MCP Apps read that resource and render it in a sandboxed iframe, then pass it the tool input and result; others use the text content.
 
-- `mcp/widget/bodyViewer.ts` registers the resource with `registerAppResource`: MIME `text/html;profile=mcp-app`, `_meta.ui = { csp: { connectDomains: [origin], resourceDomains: [origin] }, prefersBorder: false }` on both the listing and the read result. The widget is a single self-contained HTML file (inline script and styles, system font) whose only network origin is the server's: textures load as images (`resourceDomains` → `img-src`), the ISS model through fetch (`connectDomains` → `connect-src`). The info panel draws its own card, hence no host border.
-- **Asset origin.** `server.ts` takes the origin of the `/mcp` request (`https://solar.jynfra.com` in production, `http://localhost:3001` in dev; the Host header is validated before) and passes it to the resource CSP and to `show_body` (`assetBaseUrl`). Since the server is built per request, the CSP is right on every origin without configuration. The assets themselves are Workers static assets with a CORS header from `packages/frontend/public/_headers` (doc 08); `dev.ts` serves `/textures/*` and `/models/*` from `packages/frontend/public/` with the same header.
-- **Embedding.** The frontend builds the widget into `packages/frontend/dist-widget/body-viewer.html` (`build:widget`, doc 04). `scripts/embed-widget.mjs` writes it as a string into `mcp/widget/bodyViewerHtml.generated.ts` (gitignored, rewritten only when it changes), so wrangler/esbuild, tsx and vitest import it the same way, with no loader rule. If the widget is not built, a placeholder page is embedded (with a console notice); `--require` fails instead (used by `deploy`). The backend `dev`, `test` and `typecheck` scripts run it first, `dev.ts` re-embeds whenever the built file changes (tsx watch then restarts), and the root `deploy` and `dev:worker` scripts run it too (doc 01).
+- `resource/bodyViewer.ts` registers the resource with `registerAppResource`: MIME `text/html;profile=mcp-app`, `_meta.ui = { csp: { connectDomains: [origin], resourceDomains: [origin] }, prefersBorder: false }` on both the listing and the read result. The widget is a single self-contained HTML file (inline script and styles, system font) whose only network origin is the server's: textures load as images (`resourceDomains` → `img-src`), the ISS model through fetch (`connectDomains` → `connect-src`). The info panel draws its own card, hence no host border.
+- **Asset origin.** `server.ts` takes the origin of the `/mcp` request (`https://solar.jynfra.com` in production, `http://localhost:3002` in dev; the Host header is validated before) and passes it to the resource CSP and to `show_body` (`assetBaseUrl`). Since the server is built per request, the CSP is right on every origin without configuration. The assets themselves are the API Worker's static assets — the same origin in production, since `/mcp*` is only a route on that hostname (doc 01) — with a CORS header from `apps/web/public/_headers` (doc 08); the MCP `dev.ts` serves `/textures/*` and `/models/*` from `apps/web/public/` with the same header.
+- **Embedding.** `pnpm --filter @solar/mcp build:widget` builds the widget into `apps/mcp/widget/dist/body-viewer.html` (doc 04). `scripts/embed-widget.mjs` writes it as a string into `src/resource/bodyViewerHtml.generated.ts` (gitignored, rewritten only when it changes), so wrangler/esbuild, tsx and vitest import it the same way, with no loader rule. If the widget is not built, a placeholder page is embedded (with a console notice); `--require` fails instead (used by `deploy`). The MCP app's `dev`, `test` and `typecheck` scripts run it first, `dev.ts` re-embeds whenever the built file changes (tsx watch then restarts), and the root `deploy` and `dev:worker` scripts run it too (doc 01).
 - **Preview (dev only).** `GET /mcp/preview?body=<id>&lang=<locale>&width=wide|narrow&theme=dark|light&date=<ISO 8601>` (`date` optional, also a form field; an invalid date shows the widget's error state) serves a fake MCP Apps host. Its script (`preview/host.ts`, bundled by esbuild on each request) behaves like a real host: an MCP client (`@modelcontextprotocol/client`) on `/mcp` calls `show_body`, reads the tool's `ui://` resource, loads it in an `<iframe sandbox="allow-scripts">` (opaque origin) under a CSP derived from `_meta.ui.csp` (`default-src 'none'`, inline script and style plus the declared resource origins, `data:`/`blob:` images and fonts, `connect-src` limited to the declared connect origins — no WebAssembly, no `eval`), and drives it with the ext-apps `AppBridge`: tool input and result, size changes, open-link and display-mode requests, the widget's own `tools/call` (moon clicks, logged as `app-call-tool` and forwarded to the server) and `update-model-context`, successive calls from the form. The host context carries `theme` and a few style variables (switchable at runtime with the theme field) and offers `inline` and `fullscreen`; the **fullscreen** button plays the host's own control (display mode and a 960×640 frame). Events go to the console (`[host] …`) and the page log; `document.body.dataset.ready` turns `true` (or `error`) for headless checks; inside the iframe, the widget's `document.body.dataset.view` names the body once rendered in 3D (doc 04). It is mounted by `dev.ts` only, so neither the route nor esbuild is in the Worker bundle (and `/mcp/preview` is not in `run_worker_first`).
 
 ## Rate limits
 
-Two Workers rate limiting bindings (`wrangler.jsonc`) give each client IP (`CF-Connecting-IP`) a budget, counted per Cloudflare location: `API_RATE_LIMITER` on `/api/*` (60 requests per 60 s; the site calls `/api/bodies` once per page load) and `MCP_RATE_LIMITER` on `/mcp` (120 per 60 s). Past the budget the Worker answers 429 with `Retry-After: 60` — `{ "error": "Rate limit exceeded" }` on `/api`, a JSON-RPC error on `/mcp`. The shared check is `withinRateLimit()` (`rateLimit.ts`): without the binding (Node dev, tests) or if the limiter throws, the request passes. Calls through Claude come from Anthropic's servers, so the `/mcp` budget is shared by every Claude user reaching the server from the same egress IP.
+Two Workers rate limiting bindings, one per app (`API_RATE_LIMITER` in `apps/api/wrangler.jsonc`, `MCP_RATE_LIMITER` in `apps/mcp/wrangler.jsonc`), give each client IP (`CF-Connecting-IP`) a budget, counted per Cloudflare location: `API_RATE_LIMITER` on `/api/*` (60 requests per 60 s; the site calls `/api/bodies` once per page load) and `MCP_RATE_LIMITER` on `/mcp` (120 per 60 s). Past the budget the Worker answers 429 with `Retry-After: 60` — `{ "error": "Rate limit exceeded" }` on `/api`, a JSON-RPC error on `/mcp`. The shared check is `withinRateLimit()` (`@solar/worker-kit`): without the binding (Node dev, tests) or if the limiter throws, the request passes. Calls through Claude come from Anthropic's servers, so the `/mcp` budget is shared by every Claude user reaching the server from the same egress IP.
 
 ## API contract
 
@@ -70,7 +86,7 @@ Two Workers rate limiting bindings (`wrangler.jsonc`) give each client IP (`CF-C
 
 - `date` optional. Default: server time at the moment of the request.
 - Invalid `date` (NaN after `new Date(date).getTime()`) → `400 { "error": "Invalid date" }`.
-- `lang` optional (S19). Allowed values: `en`, `fr`, `es`, `it`, `de` (doc 09), checked with `isLocale()` from `@solar/shared/text` (exact codes, no region suffix). Default: `en`. Any other value → `400 { "error": "Invalid lang" }`.
+- `lang` optional (S19). Allowed values: `en`, `fr`, `es`, `it`, `de` (doc 09), checked with `isLocale()` from `@solar/body-card` (exact codes, no region suffix). Default: `en`. Any other value → `400 { "error": "Invalid lang" }`.
 - `lang` localizes **only** `name` and the three `info` fields of each body (`en` = the canonical data files; other languages = `data/localized/<lang>.ts`, doc 09), applied by `localizeBodies()` (`data/localize.ts`), the same function the MCP tool `show_body` uses. The DTO shape and all numeric/angular fields are identical across languages.
 - Success → `200`, `Content-Type: application/json`:
 
@@ -81,7 +97,7 @@ Two Workers rate limiting bindings (`wrangler.jsonc`) give each client IP (`CF-C
 }
 ```
 
-### DTO types (`packages/shared/src/bodies.ts`, shared by backend and frontend)
+### DTO types (`libs/contracts/src/bodies.ts`, shared by the apps)
 
 ```ts
 export type BodyType = "star" | "planet" | "dwarfPlanet" | "moon" | "satellite"; // "satellite" added in S23 (ISS); "dwarfPlanet" added in S28 (Pluto)
@@ -159,7 +175,7 @@ Inputs: the planet's row of Table 1 (doc 03), and `T` from step A. All angle mat
 5. Result:                    orbitalAngleDeg = (ϖ + ν·180/π) mod 360   (normalize to [0, 360))
 ```
 
-**Approximation:** `ϖ + ν` is the heliocentric ecliptic longitude only for zero inclination; with planet inclinations ≤ 7° the error is small, and the frontend draws circular orbits anyway (doc 05). No node/inclination projection is applied to planets today.
+**Approximation:** `ϖ + ν` is the heliocentric ecliptic longitude only for zero inclination; with planet inclinations ≤ 7° the error is small, and the site draws circular orbits anyway (doc 05). No node/inclination projection is applied to planets today.
 
 ### C. Moon orbital angle (circular, uniform) — and Pluto (dwarf planet, S28)
 
@@ -197,7 +213,7 @@ Both via the native `fetch` (injectable as `fetchFn` for tests).
 
 **Offline mode (default):** `getIssTle({ offline, store, fetchFn })` never touches the network unless `offline: false` is passed — it serves the stored cache (even if stale) or the committed snapshot. The route derives `offline` from the `ISS_TLE_OFFLINE` binding: only `"0"`/`"false"` mean online, and only production sets it (`wrangler.jsonc` `vars`). Local development and tests are therefore offline by construction (repeated dev-server restarts otherwise get the host IP blocked); `dev:online` (`ISS_TLE_OFFLINE=0`) is the opt-in for a deliberate local refresh. The J2 propagation keeps the snapshot-based position accurate for weeks, so offline dev still renders the ISS correctly.
 
-**Caching (`getIssTle()`):** lazy in-memory cache (module-level variable, lives as long as the Worker isolate) **backed by a persistent `TleStore`** (`get`/`put` of a string under the key `iss-tle`, value `{ line1, line2, fetchedAt }` as JSON): the `TLE_CACHE` Workers KV namespace in production, a gitignored `packages/backend/.cache/iss-tle.json` file in local dev (`dev.ts`). Without it every cold isolate — and every Cloudflare location — would re-fetch, which is what gets the host IP throttled. The store is read lazily on the first call of an isolate and written after every successful fetch; tests pass no store (or an in-memory fake), and all store I/O is best-effort (a failing or corrupt store never throws). TTL **24 h** (the TLE is published 2–3×/day). On any failure of **both** sources (network, non-200, malformed body) the previous cached TLE is served, or the committed snapshot in `data/issTle.ts` — a TLE fetch failure never produces a 500 nor blocks `/api/bodies`. After a failure, the next attempt waits at least 30 min. The committed snapshot keeps the app fully functional offline (orbit shape exact, phase stale — accepted).
+**Caching (`getIssTle()`, `@solar/worker-kit`):** lazy in-memory cache (module-level variable, lives as long as the Worker isolate) **backed by a persistent `TleStore`** (`get`/`put` of a string under the key `iss-tle`, value `{ line1, line2, fetchedAt }` as JSON): the `TLE_CACHE` Workers KV namespace in production, a gitignored `.cache/iss-tle.json` file at the repo root in local dev (both `dev.ts`, as both Workers share the KV namespace). Without it every cold isolate — and every Cloudflare location — would re-fetch, which is what gets the host IP throttled. The store is read lazily on the first call of an isolate and written after every successful fetch; tests pass no store (or an in-memory fake), and all store I/O is best-effort (a failing or corrupt store never throws). TTL **24 h** (the TLE is published 2–3×/day). On any failure of **both** sources (network, non-200, malformed body) the previous cached TLE is served, or the committed snapshot (`snapshotTle()`, `@solar/ephemeris`) — a TLE fetch failure never produces a 500 nor blocks `/api/bodies`. After a failure, the next attempt waits at least 30 min. The committed snapshot keeps the app fully functional offline (orbit shape exact, phase stale — accepted).
 
 **Parsing (`parseTle(line1, line2)`)** — 1-indexed fixed columns:
 
@@ -238,7 +254,7 @@ uEq                = u₀ + (360 · n + u̇J2) · ΔdaysSinceTleEpoch   // argum
 
 with `J2 = 1.08263e-3` and `Re = 6378.137 km` (doc 03). The ISS orbit plane regresses ~5°/day; propagating the RAAN from the TLE epoch keeps the rendered position from drifting up to ~5° between TLE refreshes. `u̇J2` is the secular advance of the perigee plus the mean-anomaly correction (e ≈ 0): without it the position lags ~4.3°/day along the orbit, i.e. ~230 km with a 14.6 h-old TLE; with it the error measured against wheretheiss.at was 59 km (2026-11-19). `propagateIss()` (`issOrbit.ts`) computes `uEq` and `ΩEq` once for both the scene and the ground point below.
 
-**Equatorial → ecliptic conversion (`ephemeris/frames.ts`).** TLE inclination/RAAN are measured against Earth's **equator** and the vernal point, but the frontend renders every orbit in the **ecliptic** plane (doc 05). Using the raw equatorial elements tilts the orbit plane by the obliquity and shifts the rendered sub-satellite point by up to ~23° (mostly in longitude — the "missing Y rotation" symptom). Conversion: `equatorialToEcliptic(i, ΩEq, uEq, ε)`, ε = Earth's obliquity 23.44° (doc 03):
+**Equatorial → ecliptic conversion (`ephemeris/frames.ts`).** TLE inclination/RAAN are measured against Earth's **equator** and the vernal point, but the site renders every orbit in the **ecliptic** plane (doc 05). Using the raw equatorial elements tilts the orbit plane by the obliquity and shifts the rendered sub-satellite point by up to ~23° (mostly in longitude — the "missing Y rotation" symptom). Conversion: `equatorialToEcliptic(i, ΩEq, uEq, ε)`, ε = Earth's obliquity 23.44° (doc 03):
 
 ```
 R    = Rx(−ε) · Rz(Ω) · Rx(i)         // orbit orientation, equatorial→ecliptic (z-up)
@@ -270,7 +286,7 @@ All `mod 360` operations return values in `[0, 360)` **including for negative in
 
 ## Unit tests (Vitest)
 
-The current test suite and its reference values (produced by a reference implementation of the algorithms above; tolerances are generous on purpose).
+The current test suite and its reference values (produced by a reference implementation of the algorithms above; tolerances are generous on purpose). Paths are relative to the package's `src/`: `ephemeris/…` and `data/…` tests live in `libs/ephemeris`, the TLE source tests in `libs/worker-kit`, `routes/…` in `apps/api`, the MCP tests in `apps/mcp`.
 
 `ephemeris/julian.test.ts`
 1. `JD(2000-01-01T12:00:00Z)` = 2451545.0 exactly; `T` = 0.
@@ -306,13 +322,13 @@ The current test suite and its reference values (produced by a reference impleme
 20. `GET /api/bodies` and `GET /api/bodies?lang=en` → byte-identical `bodies` for the same `date` (default is `en`). (S19)
 21. Data completeness (unit test on `data/localized/*`): each of fr/es/it/de covers exactly the 32 ids with non-empty `name`, `info.description`, `info.composition`, `info.funFact`; every `name` matches the doc 09 names table. (S19; 29 → 30 in S23; 30 → 32 in S28)
 
-`ephemeris/tle.test.ts` (S23 — all offline, no network in tests)
+`ephemeris/tle.test.ts` (S23 — all offline, no network in tests; 22–23 here, 25 and the TLE source cases in `libs/worker-kit/src/issTle.test.ts`)
 22. `parseTle` on the reference TLE of step E → epoch `2024-01-01T12:00:00.000Z`, inclination 51.6416, RAAN 247.4627, e 0.0006703, ω 130.5360, M 325.0288, n 15.49512571 (exact field values).
 23. `deriveCircularElements` on the same TLE → `orbitalPeriodDays` = **0.06454 ± 0.0001**, `semiMajorAxisKm` = **6 796 ± 5**, `u₀` = **95.565 ± 0.01**.
 24. `GET /api/bodies` → contains the `iss`: `type === "satellite"`, `parentId === "earth"`, `orbitalAngleDeg` ∈ [0, 360), `inclinationDeg` ∈ [51, 52.5], `nodeLonDeg` ∈ [0, 360), `semiMajorAxisKm` ∈ [6 600, 6 900], `rotationAngleDeg === orbitalAngleDeg`; every **non-satellite** body has `nodeLonDeg === null`. (S23)
 25. Offline fallback: with the CelesTrak fetch failing (injected `fetchFn`), `getIssTle()` returns the committed snapshot and `/api/bodies` still answers 200 with a valid iss entry. (S23)
 
-`tle.test.ts` also covers: J2 nodal regression (`raanRateDegPerDay` ≈ −4.96 °/day for the reference TLE), the TLE provenance of `getIssTleWithMeta()`, the wheretheiss.at fallback, offline mode never calling `fetch`, the 24 h in-memory cache, persistence in / reuse from the `TleStore`, and a corrupt store entry being ignored.
+`tle.test.ts` also covers the J2 nodal regression (`raanRateDegPerDay` ≈ −4.96 °/day for the reference TLE); `issTle.test.ts` covers the TLE provenance of `getIssTleWithMeta()`, the wheretheiss.at fallback, offline mode never calling `fetch`, the 24 h in-memory cache, persistence in / reuse from the `TleStore`, and a corrupt store entry being ignored.
 
 `ephemeris/issOrbit.test.ts` — `argLatJ2RateDegPerDay` ≈ +4.31 °/day for the reference TLE, 0 at i = 60°, the analytic value for i = 0; `propagateIss` gives u = u₀ at the TLE epoch and u₀ + 360·n + u̇J2 one day later.
 
@@ -321,19 +337,29 @@ The current test suite and its reference values (produced by a reference impleme
 `ephemeris/frames.test.ts`
 26. `equatorialToEcliptic`: Ω = 0 tilts the plane by exactly the obliquity with node and u unchanged; an equatorial orbit (i = 0) becomes the ecliptic-vs-equator plane with node at 180°; the reference TLE (i = 51.6416, Ω = 247.4627) gives an ecliptic inclination ≈ 63.26°; every output angle is in `[0, 360)`.
 
-`mcp/mcp.test.ts` (`createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback and its widget note, tool errors for an unknown id or an invalid date), the widget (`resources/list` and `resources/read` of `ui://solar-3d/body-viewer.html` with MIME `text/html;profile=mcp-app` and its CSP metadata, `show_body` linked to it, `where_is_iss` without UI, the real build embedded when present), Host/Origin rejection, the `/mcp` rate limit (429 and its key with a stub limiter, pass-through when allowed or when the limiter fails); `routes/bodies.test.ts` covers the same for `/api`. `mcp/tools/showBody.test.ts` checks that the text fallback has the same facts as the site panel.
+`mcp.test.ts` (MCP app, `createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback and its widget note, tool errors for an unknown id or an invalid date), the widget (`resources/list` and `resources/read` of `ui://solar-3d/body-viewer.html` with MIME `text/html;profile=mcp-app` and its CSP metadata, `show_body` linked to it, `where_is_iss` without UI, the real build embedded when present), Host/Origin rejection, the `/mcp` rate limit (429 and its key with a stub limiter, pass-through when allowed or when the limiter fails); `routes/bodies.test.ts` covers the same for `/api`. `tools/showBody.test.ts` checks that the text fallback has the same facts as the site panel.
 
-## package.json scripts (backend)
+## package.json scripts
 
 ```jsonc
+// apps/api
 {
-  "scripts": {
-    "dev": "node scripts/embed-widget.mjs && tsx watch src/dev.ts",
-    "dev:online": "node scripts/embed-widget.mjs && ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
-    "embed-widget": "node scripts/embed-widget.mjs",
-    "test": "node scripts/embed-widget.mjs && vitest run --passWithNoTests",
-    "lint": "eslint src scripts preview",
-    "typecheck": "node scripts/embed-widget.mjs && tsc --noEmit && tsc --noEmit -p preview"
-  }
+  "dev": "tsx watch src/dev.ts",
+  "dev:online": "ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
+  "test": "vitest run --passWithNoTests",
+  "lint": "eslint src",
+  "typecheck": "tsc --noEmit"
+}
+// apps/mcp
+{
+  "dev": "node scripts/embed-widget.mjs && tsx watch src/dev.ts",
+  "dev:online": "node scripts/embed-widget.mjs && ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
+  "build:widget": "pnpm --filter @solar/web build:widget-model && vite build --config widget/vite.config.ts",
+  "embed-widget": "node scripts/embed-widget.mjs",
+  "test": "node scripts/embed-widget.mjs && vitest run --passWithNoTests",
+  "lint": "eslint src scripts preview widget/src",
+  "typecheck": "node scripts/embed-widget.mjs && tsc --noEmit && tsc --noEmit -p preview && tsc --noEmit -p widget"
 }
 ```
+
+Each lib has `typecheck` and `lint` (and `test` except `@solar/contracts`, which holds types only).

@@ -1,6 +1,6 @@
 # 04 — Frontend Architecture
 
-The frontend is organized in **four layers** with a one-way dependency direction. This structure keeps the business logic testable without a browser and isolates WebGL from React.
+This doc covers the two browser front ends: the site (`apps/web`) and the MCP widget (`apps/mcp/widget`, see **MCP widget** below). The site is organized in **four layers** with a one-way dependency direction. This structure keeps the business logic testable without a browser and isolates WebGL from React.
 
 ```mermaid
 flowchart LR
@@ -10,19 +10,19 @@ flowchart LR
     api -- "maps DTOs into domain types" --> domain
 ```
 
-- `domain/` is pure TypeScript + `@solar/shared` types and `@solar/shared/text`; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
-- `three/` imports `domain/`, `@solar/shared/three` and the `three` npm package, and no React.
-- `api/` imports `@solar/shared`, `@solar/shared/text` and `domain/` (to build domain objects from DTOs).
-- `react/` imports everything else, including `@solar/shared/react`; it is the only frontend layer that uses `react` / `react-dom`.
-- `widget/` is not a layer of the site: it is the MCP App view of the `show_body` tool, built separately (see **MCP widget** below). It imports `@solar/shared` (types, `text`, `three`, `react`), the `three` npm package and `@modelcontextprotocol/ext-apps`, never `domain/`, `three/`, `api/` or `react/`; the site does not import it. Inside it, `widget/scene/` holds the WebGL code and no React, like the site's `three/`.
+- `domain/` is pure TypeScript + `@solar/contracts` types and `@solar/body-card`; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
+- `three/` imports `domain/`, `@solar/scene3d` and the `three` npm package, and no React.
+- `api/` imports `@solar/contracts`, `@solar/body-card` and `domain/` (to build domain objects from DTOs).
+- `react/` imports everything else, including `@solar/body-card/react`; it is the only site layer that uses `react` / `react-dom`.
+- The widget is not part of the site: it lives in the MCP app (`apps/mcp/widget/`), so it can only share code with the site through the libs (`@solar/contracts`, `@solar/body-card`, `@solar/body-card/react`, `@solar/scene3d`), plus the `three` npm package and `@modelcontextprotocol/ext-apps`. Inside it, `scene/` holds the WebGL code and no React, like the site's `three/`.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
 
-**What lives in `@solar/shared` (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in `@solar/shared`, split into sub-modules that follow the same layering: `text` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`), `three` (scene building blocks and asset loaders — no React), `react` (the `InfoPanel` component and its card styles). The frontend keeps what is specific to the site: the domain model and scaling, `SceneManager` with its camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
+**What lives in the libs (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in libs that follow the same layering: `@solar/body-card` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`) with its React entry `@solar/body-card/react` (the `InfoPanel` component and its card styles), and `@solar/scene3d` (scene building blocks and asset loaders — no React). The site keeps what is specific to the site: the domain model and scaling, `SceneManager` with its camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
 
 ## File layout
 
 ```
-packages/frontend/src/
+apps/web/src/
 ├── main.tsx                 # ReactDOM.createRoot(...).render(<App />)
 ├── api/
 │   └── client.ts            # fetchBodies(lang): Promise<BodiesResponse> ; throws ApiError on !ok (lang: doc 09)
@@ -48,40 +48,44 @@ packages/frontend/src/
     ├── useSolarSystemScene.ts # the React ↔ Three bridge hook (see below)
     ├── useLayout.ts         # "horizontal" | "vertical" from matchMedia (doc 06)
     └── styles.css           # plain CSS, no framework (doc 06 has the layout rules); info-panel placement + card sizing
-└── widget/                  # MCP App view of show_body — separate build, not part of the site bundle
+apps/web/scripts/
+└── build-widget-model.mjs   # iss.glb → public/models/iss-widget.glb for the widget (doc 08), run by the widget build
+
+apps/mcp/widget/             # MCP App view of show_body — its own Vite build (vite.config.ts → dist/), tsconfig with the DOM lib
+└── src/
     ├── body-viewer.html     # entry page of the widget build
     ├── main.tsx             # ext-apps App: host context, tool input/result, moon and parent clicks; widget state
     ├── zodJitless.ts        # imported first: zod without JIT (no `new Function` under the host CSP)
-    ├── Widget.tsx           # 3D view + InfoPanel (@solar/shared/react, clickable moons) + footer links, loading/error states
+    ├── Widget.tsx           # 3D view + InfoPanel (@solar/body-card/react, clickable moons) + footer links, loading/error states
     ├── BodyCanvas.tsx       # React host of the 3D view: one BodyView, fed each new result
     ├── scene/
     │   └── BodyView.ts      # single-body Three.js view: shared building blocks, own camera and render loop
     ├── showBodyResult.ts    # parseShowBodyResult(): structuredContent → ShowBodyResult | null
     └── widget.css           # transparent page, view and card placement, theme, fullscreen (the card look is shared)
-scripts/
-└── build-widget-model.mjs   # iss.glb → public/models/iss-widget.glb for the widget (doc 08), run by build:widget
 ```
 
-From `@solar/shared` (doc 01), shared with the MCP side:
+From the libs (doc 01), shared with the MCP side:
 
 ```
-packages/shared/src/
-├── showBody.ts              # ShowBodyResult — the show_body structuredContent (backend tool → widget)
-├── text/                    # pure TS (domain-like)
-│   ├── locale.ts            # S20 — Locale, SUPPORTED_LOCALES, resolveLocale() (doc 09)
-│   ├── strings.ts           # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
-│   ├── bodyKind.ts          # isPlanetLike() (re-exported by domain/types.ts)
-│   ├── format.ts            # formatInteger(), humanizeOrbitalPeriod(), humanizeRotation(), typeLabel() (doc 06)
-│   └── panelContent.ts      # buildPanelContent(body, { parentName, moonNames }, locale) → name, badge, description, facts, fun fact
-├── three/                   # scene building blocks (no React)
-│   ├── bodyMeshes.ts        # createStarfield(), createSun(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
-│   ├── bodyFrame.ts         # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
-│   ├── earthNightLights.ts  # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
-│   ├── textures.ts          # preloadTextures({ baseUrl?, only? }), textureNamesFor(bodyId) (doc 08)
-│   └── models.ts            # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder; preloadSandboxedModels() for the widget
+libs/contracts/src/
+├── showBody.ts              # ShowBodyResult — the show_body structuredContent (MCP tool → widget)
+└── panel.ts, locale.ts      # PanelContent / Fact, Locale
+libs/body-card/src/          # pure TS (domain-like)
+├── locale.ts                # S20 — SUPPORTED_LOCALES, isLocale(), resolveLocale() (doc 09)
+├── strings.ts               # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
+├── bodyKind.ts              # isPlanetLike() (re-exported by domain/types.ts)
+├── format.ts                # formatInteger(), humanizeOrbitalPeriod(), humanizeRotation(), typeLabel() (doc 06)
+├── panelContent.ts          # buildPanelContent(body, { parentName, moonNames }, locale) → name, badge, description, facts, fun fact
+├── texts/                   # the bodies' texts and translations (doc 02, doc 09)
 └── react/
-    ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale
+    ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale, onMoonSelect?
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
+libs/scene3d/src/            # scene building blocks (no React)
+├── bodyMeshes.ts        # createStarfield(), createSun(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
+├── bodyFrame.ts             # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
+├── earthNightLights.ts      # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
+├── textures.ts              # preloadTextures({ baseUrl?, only? }), textureNamesFor(bodyId) (doc 08)
+└── models.ts                # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder; preloadSandboxedModels() for the widget
 ```
 
 ## Domain layer contracts
@@ -128,13 +132,13 @@ class SimulationClock {
 }
 ```
 
-`domain/` is covered by unit tests: `scaling.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts` and `routes.ts` (happy paths + mod-360 wraparound). The texts (`resolveLocale`, `t`, formatters, `buildPanelContent`) are tested in `@solar/shared/text`.
+`domain/` is covered by unit tests: `scaling.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts` and `routes.ts` (happy paths + mod-360 wraparound). The texts (`resolveLocale`, `t`, formatters, `buildPanelContent`) are tested in `@solar/body-card`.
 
 ## Routing & i18n placement (v2 — stories S20/S21)
 
 Same layering, applied to these modules:
 
-- `domain/routes.ts` and `@solar/shared/text` are pure: no `window`, `navigator`, `history` or React. Strings in, strings out — unit-tested in the node environment.
+- `domain/routes.ts` and `@solar/body-card` are pure: no `window`, `navigator`, `history` or React. Strings in, strings out — unit-tested in the node environment.
 - Browser-API access lives in `react/`: `useRoute.ts` is the file touching `history`/`popstate`/`location`; the locale is resolved once at boot via `resolveLocale(navigator.language)` in the react layer and passed down as a plain value.
 - The nav bar and the router reuse the `focus(bodyId)` / `reset()` path of `useSolarSystemScene` — to the three layer, a menu click is indistinguishable from a canvas click.
 - URL state is *derived from* `selectedBodyId` (the selection's single source of truth): `useRoute` pushes when the selection changes and sets the selection on `popstate`/initial load, with a loop guard (it does not push what popstate just applied).
@@ -195,8 +199,8 @@ function CanvasHost({ sceneRef, model, textures, gltfs, onSelect, onClear, onSce
 sequenceDiagram
     participant App as App.tsx (react)
     participant api as api/client
-    participant B as backend
-    participant tex as shared/three textures + models
+    participant B as API Worker
+    participant tex as scene3d textures + models
     participant SM as SceneManager (three)
 
     Note over App: main.tsx renders App<br/>locale = resolveLocale(navigator.language) — S20, doc 09<br/>loadState = "loading"
@@ -256,14 +260,14 @@ sequenceDiagram
     Note over R: unmounts InfoPanel
 ```
 
-## package.json scripts (frontend)
+## package.json scripts (site)
 
 ```jsonc
 {
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:widget": "node scripts/build-widget-model.mjs && vite build --config vite.widget.config.ts",
+    "build:widget-model": "node scripts/build-widget-model.mjs",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit"
@@ -273,15 +277,15 @@ sequenceDiagram
 
 ## MCP widget
 
-The `show_body` MCP tool (doc 02) declares a UI resource; its HTML is the widget built from `src/widget/`. `pnpm --filter @solar/frontend build:widget` first rebuilds the widget's ISS model (`scripts/build-widget-model.mjs`, doc 08), then runs a second Vite build (`vite.widget.config.ts`, root `src/widget/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `packages/frontend/dist-widget/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The backend embeds that file into the Worker source (doc 02); the site build (`vite.config.ts`) does not include it.
+The `show_body` MCP tool (doc 02) declares a UI resource; its HTML is the widget built from `apps/mcp/widget/src/`. `pnpm --filter @solar/mcp build:widget` first rebuilds the widget's ISS model (`apps/web/scripts/build-widget-model.mjs`, doc 08 — the model is a site asset, served from the same origin), then runs the widget's Vite build (`apps/mcp/widget/vite.config.ts`, root `src/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `apps/mcp/widget/dist/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The MCP Worker embeds that file into its source (doc 02); the site build does not include it. The widget's own tests (`showBodyResult.test.ts`) run with the MCP app's tests.
 
 - **Host protocol**: `main.tsx` creates the ext-apps `App` and connects to the host over `postMessage`; it keeps the widget state (`WidgetState`: result, loading, error, locale, fullscreen) and re-renders `Widget.tsx` on each change. A `toolinput` notification shows the loading state (a "Loading…" line before the first result, a badge over the 3D view after); each `toolresult` whose `structuredContent` parses as a `ShowBodyResult` replaces the view, so successive results of the same widget reuse it; an error result shows the localized `widgetError` line followed by the tool's message (above the last body, if any). The page `lang` follows the result.
 - **Moons**: the panel's moon names are buttons (`InfoPanel`'s optional `onMoonSelect`; the site does not pass it). A click calls `show_body` through the host (`app.callServerTool`, same `lang` and `date` as the model's call), shows the moon in the same widget, then tells the model what the user now sees (`app.updateModelContext`, the moon's card text; hosts pass it on with the next user message). The way back is the same call: on a body with a parent (a moon, the ISS), a `← <parent>` button over the top left of the 3D view shows the parent (the loading badge sits top right). These two are the widget's only navigation: a body asked in the conversation is a new tool call, hence a new widget.
 - **Host context**: `theme` → `applyDocumentTheme` (`data-theme`, `color-scheme`), `styles.variables` → `applyHostStyleVariables` (CSS custom properties); `displayMode` → fullscreen layout; `locale` → language of the loading line before any result.
 - **Layout**: `Widget.tsx` puts the 3D view and the card side by side (view column flexible, card 280–380 px, view as tall as the card, at least 340 px); below 640 px the view (260 px high) sits above the full-width card. The page itself is transparent, so the host's background (light or dark) shows around the black 3D view and the card; the card gets the opaque color it has over black (`rgb(8, 11, 20)`), and the footer and status lines take the host's `--color-text-secondary` (fallback by `data-theme`). The size the host gives the frame follows the content (ext-apps auto-resize).
 - **Fullscreen**: no button of our own — hosts that offer fullscreen (Claude does) draw their own control and switch `displayMode`; the widget then fills the viewport (`100vh`), view and card side by side (stacked below 640 px).
-- **Same panel as the site**: `InfoPanel` from `@solar/shared/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06).
-- **Same body as the site**: `scene/BodyView.ts` builds the body only from `@solar/shared/three` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, starfield, the Sun's point light and ambient light — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
+- **Same panel as the site**: `InfoPanel` from `@solar/body-card/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06).
+- **Same body as the site**: `scene/BodyView.ts` builds the body only from `@solar/scene3d` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, starfield, the Sun's point light and ambient light — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
 - **Assets**: textures and the ISS model load from `result.assetBaseUrl` (the MCP server's origin), only those of the shown body (`textureNamesFor`, plus `iss-widget.glb` for the ISS through `preloadSandboxedModels`). A load that finishes after a newer result is dropped; the previous body's meshes, materials and textures are disposed when the next one replaces it.
 - **Performance**: pixel ratio capped at 1.5, no post-processing (no bloom, unlike the site), and the render loop stops while the view is off screen (`IntersectionObserver`) or the page is hidden (`visibilitychange`).
 - **Interaction**: drag turns the camera around the body (`OrbitControls`, damping); zoom and pan are off so the mouse wheel keeps scrolling the conversation. On touch screens, inline, the canvas keeps `touch-action: pan-y` (`BodyView.setInline`): a vertical swipe scrolls the conversation and a horizontal one turns the body; fullscreen hands every gesture to the controls (`touch-action: none`).

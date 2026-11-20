@@ -13,7 +13,7 @@ One screen, with lightweight path routing:
 
 The same data is also reachable by AI agents: an **MCP server** on `/mcp` gives Claude (web, Desktop, Code) two tools — `show_body`, which shows a body's card in a widget with a 3D view of the body, and `where_is_iss`, which returns the ISS ground point so the agent can say which country or ocean it is flying over (doc 02).
 
-The project is a pnpm monorepo (frontend with the widget, backend, shared code) deployed as a single Cloudflare Worker at `solar.jynfra.com` (doc 01).
+The project is a pnpm monorepo of three apps (the site, the API Worker, the MCP Worker with its widget) and five libs, deployed as two Cloudflare Workers on `solar.jynfra.com` (doc 01).
 
 ## Current features
 
@@ -131,7 +131,7 @@ What the project does **not** do today — documented so the behavior is unsurpr
 | **Display units** | Three.js world units after applying the scaling formulas of doc 05. Not kilometers. |
 | **System view / Focused view** | The two UI modes described above. |
 | **MCP** | Model Context Protocol: how an AI agent's host (Claude) discovers and calls the server's **tools** and reads its **resources**. Here over HTTP on `/mcp`. |
-| **MCP Apps / widget** | MCP extension (`io.modelcontextprotocol/ui`) letting a tool declare an HTML page (`ui://` resource) that the host renders in a sandboxed iframe next to the tool result. The project's widget is `body-viewer.html`, built from `packages/frontend/src/widget/`. |
+| **MCP Apps / widget** | MCP extension (`io.modelcontextprotocol/ui`) letting a tool declare an HTML page (`ui://` resource) that the host renders in a sandboxed iframe next to the tool result. The project's widget is `body-viewer.html`, built from `apps/mcp/widget/src/`. |
 | **CSP** | Content Security Policy: the rules the host applies to the widget's iframe (which origins it may load from, no `eval`, no WebAssembly). The widget's resource declares the one origin it needs, the server's own, for textures and the ISS model. |
 
 ## Document map

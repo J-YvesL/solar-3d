@@ -2,7 +2,7 @@
 
 ## How assets are handled
 
-The app is **standalone**: every texture and model is downloaded once at development time, committed to git, and served from `packages/frontend/public/` (`textures/`, `models/`). At runtime the frontend requests nothing from third-party hosts, so the app works offline and has no CDN dependency. New assets follow the same path (download, normalize, commit, record source and license here).
+The app is **standalone**: every texture and model is downloaded once at development time, committed to git, and served from `apps/web/public/` (`textures/`, `models/`). At runtime the frontend requests nothing from third-party hosts, so the app works offline and has no CDN dependency. New assets follow the same path (download, normalize, commit, record source and license here).
 
 ## Source & license
 
@@ -43,12 +43,12 @@ Total: 13 auto-fetched files (Solar System Scope) + 2 manual files (Pluto/Charon
 Plain Node 24 (built-in `fetch`), no dependencies:
 
 - The manifest above is hardcoded as `[{ file, url }]`.
-- Creates `packages/frontend/public/textures` if needed.
+- Creates `apps/web/public/textures` if needed.
 - For each entry: skips the file if it already exists with size > 10 kB (idempotent); otherwise fetches it, checks `res.ok` and that `content-type` starts with `image/`, and writes it.
 - Prints a per-file ✓/✗ summary and exits with code 1 if any file failed.
 - Run via the root script `pnpm download-textures` (doc 01); the downloaded files are then committed.
 
-## Frontend loading — `@solar/shared/three`, `textures.ts`
+## Frontend loading — `@solar/scene3d`, `textures.ts`
 
 Shared with the MCP widget; an optional `baseUrl` (default `""`, same origin) lets a page load the assets from another origin, and an optional `only` restricts the load to some names. The site calls `preloadTextures()` with no argument (every texture); the widget passes its asset origin and `only: textureNamesFor(bodyId)` — the body's map plus `saturn-ring`, or `earth-night` and `earth-clouds`; none for a body without a map (most moons, the ISS).
 
@@ -83,7 +83,7 @@ export async function preloadTextures({ baseUrl = "", only }: TextureOptions = {
 
 ## ISS model — `public/models/iss.glb` (S24)
 
-Same handling as the textures: downloaded once at development time, committed, served from `packages/frontend/public/models/`.
+Same handling as the textures: downloaded once at development time, committed, served from `apps/web/public/models/`.
 
 - **Format**: a single self-contained `.glb` (binary glTF, textures embedded if any).
 - **Size target**: ~15 000 triangles and ~2 MB, so it renders smoothly on mobile and low-end GPUs (the bloom pass already costs a full-screen pass); no animations, no skinning. The committed file is 2.7 MB (meshopt-compressed, see below).
@@ -92,10 +92,10 @@ Same handling as the textures: downloaded once at development time, committed, s
   - URL: `https://solarsystem.nasa.gov/gltf_embed/2378/` (embedded viewer page) — direct asset: `https://solarsystem.nasa.gov/rails/active_storage/blobs/redirect/…/ISS_stationary.glb`
   - Author: NASA (Solar System Exploration)
   - License: **U.S. Government Work — public domain** (17 U.S.C. § 105)
-  - File committed: `packages/frontend/public/models/iss.glb` — optimized with `gltf-transform optimize --texture-compress webp --texture-size 128` (original 43 MB → 2.7 MB); the output uses `EXT_meshopt_compression`, decoded by the `MeshoptDecoder` bundled with three
+  - File committed: `apps/web/public/models/iss.glb` — optimized with `gltf-transform optimize --texture-compress webp --texture-size 128` (original 43 MB → 2.7 MB); the output uses `EXT_meshopt_compression`, decoded by the `MeshoptDecoder` bundled with three
   - No attribution required by the license; the NASA credit is noted here for provenance.
 - **Download**: manual (one file, not in the download script).
-- **Loading**: `preloadModels()` (`@solar/shared/three`, `models.ts`, same optional `baseUrl`) at boot alongside the textures, via `GLTFLoader` + `MeshoptDecoder` (both bundled with three), same `Promise.all`, same graceful-fallback policy: a missing/corrupt GLB → `console.warn`, the ISS renders as the S23 flat-color sphere, no crash. Scaling and `userData.bodyId` rules in doc 05 ("Satellites in the scene graph").
+- **Loading**: `preloadModels()` (`@solar/scene3d`, `models.ts`, same optional `baseUrl`) at boot alongside the textures, via `GLTFLoader` + `MeshoptDecoder` (both bundled with three), same `Promise.all`, same graceful-fallback policy: a missing/corrupt GLB → `console.warn`, the ISS renders as the S23 flat-color sphere, no crash. Scaling and `userData.bodyId` rules in doc 05 ("Satellites in the scene graph").
 - **Widget variant — `public/models/iss-widget.glb`** (generated, gitignored): the MCP widget's CSP allows neither WebAssembly (the meshopt decoder) nor fetching the `blob:` URLs through which `GLTFLoader` reads embedded images. `packages/frontend/scripts/build-widget-model.mjs` (run by `build:widget`, skipped while up to date) rebuilds `iss.glb` under Node with gltf-transform and meshoptimizer: meshopt buffers decoded, normals dropped (the model is hard-edged, so per-face normals split every vertex and block simplification; `GLTFLoader` then renders flat shading, the same faceted look), weld + simplify to 15 % of the triangles (meshoptimizer `Permissive` across UV seams and `Prune`, error ≤ 1 % of the extent), re-quantized, and its 19 WebP images turned into `data:` URIs. Result: about 0.9 MB, under the script's 1 MiB budget (it fails above), since Cloudflare does not compress `model/gltf-binary`; at widget size the render matches the full model. The widget loads it with `preloadSandboxedModels()`, which decodes the images through `<img>` (`img-src data:`) instead of `fetch` + `createImageBitmap`, and bundles no meshopt decoder.
 
 ## Pluto & Charon maps — `public/textures/{pluto,charon}.jpg` (S28)

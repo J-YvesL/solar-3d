@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { greenwichSiderealDeg, issGroundPoint, normalize180, subpoint } from "./issGroundPoint";
+import { parseTle } from "./tle";
+import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "./data/issTle";
+
+const J2000 = new Date("2000-01-01T12:00:00Z");
+
+describe("issGroundPoint", () => {
+  it("u = 0 → on the equator, longitude = Ω − θ", () => {
+    const p = subpoint({ inclinationDeg: 51.6, raanDeg: 100, argLatDeg: 0 }, 30);
+    expect(p.latitudeDeg).toBeCloseTo(0, 9);
+    expect(p.longitudeDeg).toBeCloseTo(70, 9);
+  });
+
+  it("u = 90° → latitude = inclination (northernmost point), 90° east of the node", () => {
+    const p = subpoint({ inclinationDeg: 51.6, raanDeg: 0, argLatDeg: 90 }, 0);
+    expect(p.latitudeDeg).toBeCloseTo(51.6, 9);
+    expect(p.longitudeDeg).toBeCloseTo(90, 9);
+  });
+
+  it("u = 270° → latitude = −inclination", () => {
+    const p = subpoint({ inclinationDeg: 51.6, raanDeg: 0, argLatDeg: 270 }, 0);
+    expect(p.latitudeDeg).toBeCloseTo(-51.6, 9);
+  });
+
+  it("longitude is normalised to −180..180 for any unwrapped angles", () => {
+    const p = subpoint({ inclinationDeg: 51.6, raanDeg: 3 * 360 + 170, argLatDeg: 5 * 360 }, -40);
+    expect(p.longitudeDeg).toBeCloseTo(-150, 9);
+    for (const deg of [-720, -181, -180, 0, 180, 181, 539, 1e6]) {
+      const n = normalize180(deg);
+      expect(n).toBeGreaterThan(-180.000001);
+      expect(n).toBeLessThanOrEqual(180);
+    }
+  });
+
+  it("Greenwich sidereal angle: GMST anchor at J2000, +~0.9856°/day drift vs solar time", () => {
+    expect(greenwichSiderealDeg(J2000)).toBeCloseTo(280.46, 1);
+    const oneSolarDay = new Date(J2000.getTime() + 86_400_000);
+    expect(greenwichSiderealDeg(oneSolarDay)).toBeCloseTo(280.46 + 0.9856, 1);
+  });
+
+  it("snapshot TLE: plausible ISS figures, latitude bounded by the inclination", () => {
+    const tle = parseTle(SNAPSHOT_LINE1, SNAPSHOT_LINE2);
+    for (let h = 0; h < 24; h += 1) {
+      const p = issGroundPoint(tle, new Date(tle.epochDate.getTime() + h * 3_600_000));
+      expect(Math.abs(p.latitudeDeg)).toBeLessThanOrEqual(tle.inclination + 1e-9);
+      expect(p.altitudeKm).toBeGreaterThan(350);
+      expect(p.altitudeKm).toBeLessThan(450);
+      expect(p.speedKmS).toBeGreaterThan(7.5);
+      expect(p.speedKmS).toBeLessThan(7.8);
+      expect(p.orbitalPeriodMin).toBeGreaterThan(90);
+      expect(p.orbitalPeriodMin).toBeLessThan(94);
+    }
+  });
+
+  it("ground track moves west by ~22.5–23° of longitude per orbit (Earth turns underneath)", () => {
+    const tle = parseTle(SNAPSHOT_LINE1, SNAPSHOT_LINE2);
+    const t0 = tle.epochDate;
+    const p0 = issGroundPoint(tle, t0);
+    const periodMs = p0.orbitalPeriodMin * 60_000;
+    const p1 = issGroundPoint(tle, new Date(t0.getTime() + periodMs));
+    expect(p1.latitudeDeg).toBeCloseTo(p0.latitudeDeg, 0);
+    const shift = normalize180(p1.longitudeDeg - p0.longitudeDeg);
+    expect(shift).toBeLessThan(-22);
+    expect(shift).toBeGreaterThan(-24);
+  });
+});

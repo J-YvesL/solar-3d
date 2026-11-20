@@ -36,11 +36,12 @@ The conventions the codebase follows today. They exist to keep the code consiste
 
 ## ESLint
 
-Each package has a flat config: `packages/frontend/eslint.config.js`, `packages/backend/eslint.config.mjs`, `packages/shared/eslint.config.mjs`.
+Each package has a flat config (`eslint.config.mjs`, `eslint.config.js` for the site) built on the root `eslint.base.mjs`.
 
-- Base for every package: `@eslint/js` recommended + `typescript-eslint` recommended + `eslint-config-prettier`.
-- Frontend adds `eslint-plugin-react-hooks` (recommended rules) and `@typescript-eslint/no-unused-vars` with `_`-prefixed names ignored.
-- Frontend layer boundaries (doc 04) are encoded as `no-restricted-imports` overrides per directory:
+- Base for every package: `@eslint/js` recommended + `typescript-eslint` recommended + `eslint-config-prettier`; `restrict(files, patterns)` adds a `no-restricted-imports` override.
+- Libs and the Workers encode their "may import" rules (doc 01): no `three`/`react` in the pure libs and the Worker sources, no `react` in `@solar/scene3d` and the widget's `scene/`, the pure entry of `@solar/body-card` never imports its `react/`. An app cannot import another app: no app lists one in its dependencies.
+- The site and the widget add `eslint-plugin-react-hooks` (recommended rules) and `@typescript-eslint/no-unused-vars` with `_`-prefixed names ignored.
+- The site's layer boundaries (doc 04) are encoded as `no-restricted-imports` overrides per directory:
 
 | Files | Restricted imports |
 |---|---|
@@ -55,13 +56,13 @@ Root `.prettierrc`: `{ "printWidth": 100, "singleQuote": false, "trailingComma":
 ## Tests (Vitest)
 
 - Test files: `*.test.ts` colocated next to the source file; `vitest run --passWithNoTests` in every package.
-- Covered by unit tests: `packages/backend/src/ephemeris`, `src/data`, `src/routes` (cases listed in doc 02) and `packages/frontend/src/domain` (scaling, model, clock, routes, i18n, visitor longitude). Tests run offline (the TLE fetch chain uses an injected `fetchFn`).
-- The frontend `three/` and `react/` layers have no automated tests today (WebGL/DOM; Vitest runs in the `node` environment without a DOM library). They are checked manually in a real browser — e.g. headless Chromium with `--enable-unsafe-swiftshader` renders the WebGL scene on the Raspberry Pi dev host.
+- Covered by unit tests: the libs (`ephemeris`, `body-card`, `scene3d`'s body frame, `worker-kit`'s TLE source), both Workers' routes (cases listed in doc 02) and `apps/web/src/domain` (scaling, model, clock, routes, i18n, visitor longitude). Tests run offline (the TLE fetch chain uses an injected `fetchFn`).
+- The site's `three/` and `react/` layers and the widget's view have no automated tests today (WebGL/DOM; Vitest runs in the `node` environment without a DOM library). They are checked manually in a real browser — e.g. headless Chromium with `--enable-unsafe-swiftshader` renders the WebGL scene on the Raspberry Pi dev host.
 - Numeric assertions use explicit tolerances: `expect(x).toBeCloseTo(100.380, 2)`.
 
-## Logging (backend)
+## Logging (Workers)
 
-`createLogger(component)` from `packages/backend/src/logger.ts` is a minimal leveled logger over `console`, which Workers Logs captures. One logger per module, created at module scope.
+`createLogger(component)` from `@solar/worker-kit` is a minimal leveled logger over `console`, which Workers Logs captures. One logger per module, created at module scope.
 
 ```ts
 const logger = createLogger("my-component");
@@ -79,7 +80,7 @@ In the frontend, `console.warn` reports missing assets (textures, GLB) on the gr
 ## Git
 
 - Commit messages use conventional prefixes, all lowercase, no dashes: `feat: s<n> <summary>` for a backlog story (e.g. `feat: s29 earth cloud layer`), otherwise `feat:` / `fix:` / `docs:` / `chore:` / `refactor:` + a short summary.
-- Committed: source, docs, `packages/frontend/public/textures/` and `public/models/` (doc 08), the TLE snapshot. Ignored: `node_modules`, `dist`, `dist-widget` (the MCP widget build), `.env`, `*.local`, `.cache/`, `.wrangler/`, `.dev.vars`, `todo.md` (local planning notes).
+- Committed: source, docs, `apps/web/public/textures/` and `public/models/` (doc 08), the TLE snapshot. Ignored: `node_modules`, `dist` (including `apps/mcp/widget/dist`, the MCP widget build), the generated `iss-widget.glb` and widget module, `.env`, `*.local`, `.cache/`, `.wrangler/`, `.dev.vars`, `todo.md` (local planning notes).
 
 ## Definition of done
 
