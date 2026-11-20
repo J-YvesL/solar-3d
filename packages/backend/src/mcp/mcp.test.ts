@@ -6,7 +6,12 @@ import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "../data/issTle";
 import { whereIsIss, whereIsIssOutput, whereIsIssText } from "./tools/whereIsIss";
 import { WIDGET_NOTE, showBodyOutput } from "./tools/showBody";
 import { BODY_VIEWER_URI } from "./widget/bodyViewer";
-import { BODY_VIEWER_BUILT, BODY_VIEWER_HTML } from "./widget/bodyViewerHtml.generated";
+import { createHash } from "node:crypto";
+import {
+  BODY_VIEWER_BUILT,
+  BODY_VIEWER_HASH,
+  BODY_VIEWER_HTML,
+} from "./widget/bodyViewerHtml.generated";
 
 // Integration tests of /mcp through the Hono app (no port, no network; no bindings → TLE offline).
 // Hand-built requests carry no Host header, so each sets one as a real HTTP client would.
@@ -180,6 +185,12 @@ function expectWidget(result: Record<string, unknown> | undefined): void {
 }
 
 describe("/mcp — MCP Apps widget (2026-07-28)", () => {
+  it("the widget URI carries a fingerprint of the embedded HTML", () => {
+    const hash = createHash("sha256").update(BODY_VIEWER_HTML).digest("hex").slice(0, 12);
+    expect(BODY_VIEWER_HASH).toBe(hash);
+    expect(BODY_VIEWER_URI).toBe(`ui://solar-3d/body-viewer-${hash}.html`);
+  });
+
   it("resources/list lists the ui:// widget with the MCP App MIME type", async () => {
     const { result } = await modern("resources/list");
     const resources = result?.["resources"] as { uri: string; mimeType?: string }[];
