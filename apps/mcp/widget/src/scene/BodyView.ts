@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BodyDto, ShowBodyResult, SunOrbit } from "@solar/contracts";
 import {
+  disposeObject,
   createBodyObject,
   createOrbitFrame,
   createStarfield,
@@ -136,7 +137,7 @@ export class BodyView {
     this.intersectionObserver.disconnect();
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.clear();
-    this.scene.traverse((obj) => disposeObject(obj));
+    disposeObject(this.scene);
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -257,7 +258,7 @@ export class BodyView {
   private clear(): void {
     if (this.shown === null) return;
     this.shown.root.removeFromParent();
-    this.shown.root.traverse((obj) => disposeObject(obj));
+    disposeObject(this.shown.root);
     for (const t of this.shown.textures) t.dispose();
     this.shown = null;
   }
@@ -309,16 +310,4 @@ function boundingRadius(root: THREE.Object3D, center: THREE.Vector3): number {
     radius = Math.max(radius, sphere.center.distanceTo(center) + sphere.radius);
   });
   return radius;
-}
-
-/** Frees the GPU resources of one object: geometry, materials and their textures (GLB maps). */
-function disposeObject(obj: THREE.Object3D): void {
-  if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
-    obj.geometry.dispose();
-    const materials: THREE.Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (const m of materials) {
-      for (const value of Object.values(m)) if (value instanceof THREE.Texture) value.dispose();
-      m.dispose();
-    }
-  }
 }

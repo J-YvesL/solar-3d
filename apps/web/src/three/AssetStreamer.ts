@@ -5,6 +5,7 @@ import {
   preloadModels,
   setTextureImage,
   textureNamesFor,
+  type TextureImage,
   type TextureSize,
 } from "@solar/scene3d";
 
@@ -35,17 +36,25 @@ function whenIdle(task: () => void): void {
  * 1. the 1k maps of the boot set (all but `DEFERRED_TEXTURES`), in parallel;
  * 2. in idle time, the ISS model, then every map at 2k, a few at a time;
  * 3. on a focus, the 2k maps of the body and its moons first (and the ISS model for Earth).
- * Each image is swapped into its texture slot as it arrives; a missing file keeps the
- * previous image.
+ * Images are decoded off the main thread (ImageBitmap) and swapped into their texture slot
+ * one per animation frame, each uploaded to the GPU right away, so no frame pays for
+ * several uploads; a missing file keeps the previous image.
  */
 export class AssetStreamer {
   private readonly loaded = new Map<string, TextureSize>();
   private readonly pending = new Map<string, Promise<void>>();
   private modelRequest: Promise<void> | null = null;
+  /** Image swaps waiting for their frame, applied one per animation frame. */
+  private readonly swaps: (() => void)[] = [];
+  private swapFrame: number | null = null;
   private disposed = false;
 
+  /**
+   * @param upload sends a texture to the GPU now (`renderer.initTexture`), not at its first draw
+   */
   constructor(
     private readonly textures: Map<string, THREE.Texture>,
+    private readonly upload: (texture: THREE.Texture) => void,
     private readonly onIssModel: (model: THREE.Group) => void,
     private readonly childrenOf: (bodyId: string) => readonly string[],
   ) {}
@@ -68,6 +77,8 @@ export class AssetStreamer {
   /** Stops applying results (the scene is being disposed). */
   dispose(): void {
     this.disposed = true;
+    if (this.swapFrame !== null) cancelAnimationFrame(this.swapFrame);
+    this.swaps.length = 0;
   }
 
   private loadIssModel(): Promise<void> {
@@ -99,14 +110,40 @@ export class AssetStreamer {
     if (inFlight !== undefined) return inFlight;
     const texture = this.textures.get(name);
     if (texture === undefined) return Promise.resolve();
-    const request = loadTextureImage(name, { size }).then((image) => {
-      this.pending.delete(key);
-      // A late 1k never replaces a 2k already shown.
-      if (this.disposed || image === null || this.loaded.get(name) === "2k") return;
-      setTextureImage(texture, image);
-      this.loaded.set(name, size);
-    });
+    const request = loadTextureImage(name, { size })
+      .then((image) =>
+        image === null ? undefined : this.nextFrame(() => this.swap(name, size, texture, image)),
+      )
+      .finally(() => this.pending.delete(key));
     this.pending.set(key, request);
     return request;
+  }
+
+  /** Puts a decoded image in its slot and on the GPU; a late 1k never replaces a 2k. */
+  private swap(name: string, size: TextureSize, texture: THREE.Texture, image: TextureImage): void {
+    if (this.loaded.get(name) === "2k") return;
+    setTextureImage(texture, image);
+    this.upload(texture);
+    this.loaded.set(name, size);
+  }
+
+  /** Runs `task` in a later animation frame, one task per frame; resolves once it ran. */
+  private nextFrame(task: () => void): Promise<void> {
+    return new Promise((resolve) => {
+      this.swaps.push(() => {
+        task();
+        resolve();
+      });
+      this.scheduleSwap();
+    });
+  }
+
+  private scheduleSwap(): void {
+    if (this.swapFrame !== null || this.disposed) return;
+    this.swapFrame = requestAnimationFrame(() => {
+      this.swapFrame = null;
+      this.swaps.shift()?.();
+      if (this.swaps.length > 0) this.scheduleSwap();
+    });
   }
 }

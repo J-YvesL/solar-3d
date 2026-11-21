@@ -123,13 +123,36 @@ export function createTextureSlots(
   return slots;
 }
 
-/** Loads the image of a texture file; null when it is missing (console.warn). */
+/** A decoded texture image: an ImageBitmap where the browser decodes it reliably. */
+export type TextureImage = ImageBitmap | HTMLImageElement;
+
+/**
+ * Whether `createImageBitmap` with its options can be trusted: not in Safari nor in Firefox
+ * before 98 — the same test as three's GLTFLoader.
+ */
+function canUseImageBitmap(): boolean {
+  if (typeof createImageBitmap === "undefined") return false;
+  const userAgent = navigator.userAgent;
+  if (/^((?!chrome|android).)*safari/i.test(userAgent)) return false;
+  const firefox = /Firefox\/([0-9]+)\./.exec(userAgent);
+  return firefox === null || Number(firefox[1]) >= 98;
+}
+
+/**
+ * Loads the image of a texture file; null when it is missing (console.warn). Decoded off
+ * the main thread as an ImageBitmap, already flipped, so the GPU upload does no decoding
+ * nor flipping; a plain image elsewhere.
+ */
 export async function loadTextureImage(
   name: string,
   options: TextureOptions = {},
-): Promise<HTMLImageElement | null> {
+): Promise<TextureImage | null> {
+  const url = textureUrl(name, options);
   try {
-    return await new THREE.ImageLoader().loadAsync(textureUrl(name, options));
+    if (!canUseImageBitmap()) return await new THREE.ImageLoader().loadAsync(url);
+    const loader = new THREE.ImageBitmapLoader();
+    loader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" });
+    return await loader.loadAsync(url);
   } catch {
     console.warn(`texture missing: ${name} (${options.size ?? "2k"})`);
     return null;
@@ -138,10 +161,12 @@ export async function loadTextureImage(
 
 /**
  * Swaps a new image into a texture (a slot of `createTextureSlots()`). The GPU copy is
- * released first: its size changes, and WebGL2 texture storage is immutable.
+ * released first: its size changes, and WebGL2 texture storage is immutable. An ImageBitmap
+ * comes already flipped (WebGL ignores `flipY` for it).
  */
-export function setTextureImage(texture: THREE.Texture, image: HTMLImageElement): void {
+export function setTextureImage(texture: THREE.Texture, image: TextureImage): void {
   texture.image = image;
+  texture.flipY = !(image instanceof ImageBitmap);
   texture.dispose();
   texture.needsUpdate = true;
 }

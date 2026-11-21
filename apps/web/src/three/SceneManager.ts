@@ -16,6 +16,7 @@ import {
   createSun,
   createTiltGroup,
   decorateBody,
+  disposeObject,
   prepareSatelliteGltf,
   setOrbitPosition,
   spinRadians,
@@ -26,6 +27,9 @@ import { CameraDirector } from "./CameraDirector";
 import { visitorLongitudeDeg } from "../domain/visitorLongitude";
 import { createComposer } from "./postprocessing";
 import { Picker } from "./Picker";
+
+/** Device pixel ratio cap: 1.5 keeps the scene sharp at 44 % of the fill rate of a 2× ratio. */
+const MAX_PIXEL_RATIO = 1.5;
 
 export interface SceneBodyEntry {
   anchor: THREE.Object3D;
@@ -70,6 +74,7 @@ export class SceneManager {
     this.textures = createTextureSlots((name) => model.byId(name)?.color ?? null);
     this.assets = new AssetStreamer(
       this.textures,
+      (texture) => this.renderer.initTexture(texture),
       (iss) => this.setSatelliteModel("iss", iss),
       (bodyId) => model.childrenOf(bodyId).map((child) => child.id),
     );
@@ -77,8 +82,10 @@ export class SceneManager {
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // No canvas MSAA: the scene is drawn into the composer's render targets, never into the
+    // multisampled canvas, which only received the final full-screen pass (doc 05).
+    this.renderer = new THREE.WebGLRenderer({ antialias: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setSize(w, h);
     container.appendChild(this.renderer.domElement);
@@ -163,10 +170,7 @@ export class SceneManager {
     object.rotation.y = old.rotation.y;
     parent.add(object);
     parent.remove(old);
-    if (old instanceof THREE.Mesh) {
-      old.geometry.dispose();
-      (old.material as THREE.Material).dispose();
-    }
+    disposeObject(old);
     entry.mesh = object;
     entry.hitbox.userData["pickTarget"] = object;
     this.updatePickables(this.cameraDirector.focusedBodyId);
@@ -444,13 +448,7 @@ export class SceneManager {
     this.renderer.setAnimationLoop(null);
     window.removeEventListener("resize", this.onWindowResize);
     this.picker.dispose();
-    this.scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of mats) m.dispose();
-      }
-    });
+    disposeObject(this.scene);
     for (const texture of this.textures.values()) texture.dispose();
     this.composer.dispose();
     this.renderer.dispose();

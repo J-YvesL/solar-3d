@@ -93,7 +93,8 @@ libs/scene3d/src/            # scene building blocks (no React)
 ├── bodyMeshes.ts        # createStarfield(), createSun(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
 ├── bodyFrame.ts             # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
 ├── earthNightLights.ts      # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
-├── textures.ts              # preloadTextures({ baseUrl?, only?, size? }), textureNamesFor(bodyId), TEXTURE_NAMES; site: createTextureSlots(), loadTextureImage(), setTextureImage() (doc 08)
+├── textures.ts              # preloadTextures({ baseUrl?, only?, size? }), textureNamesFor(bodyId), TEXTURE_NAMES; site: createTextureSlots(), loadTextureImage() (ImageBitmap), setTextureImage() (doc 08)
+├── dispose.ts               # disposeObject(root): frees geometries, materials and their textures (site and widget)
 └── models.ts                # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder (both imported on first use); preloadSandboxedModels() for the widget
 ```
 

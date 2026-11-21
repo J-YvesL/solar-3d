@@ -5,13 +5,18 @@ The scene's visual and numeric parameters as currently implemented in `apps/web/
 ## Renderer & global setup
 
 ```ts
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));   // MAX_PIXEL_RATIO
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 5000);
 camera.position.set(0, 160, 320);   // initial system view, looking at origin
 ```
+
+- **No canvas MSAA.** The scene is drawn by the `EffectComposer` (bloom, see "Sun glow") into its own render targets; the canvas only receives the final full-screen pass, so a multisampled canvas smoothed nothing and cost a 4× color + depth buffer. The image is the same without it.
+- **Pixel ratio capped at 1.5**: on a 2× or 3× screen it renders 1.5² / 2² = 56 % of the pixels of a 2× ratio (fill rate, bloom passes, render targets), with no visible loss at the scene's scale. Estimate for a 1200 × 757 CSS-px window on a 2× screen: about 190 MB of frame buffers before (4× MSAA canvas, two half-float composer targets at 2400 × 1514) against about 45 MB (plain canvas, two targets at 1800 × 1135).
+- **Disposal**: `disposeObject(root)` (`@solar/scene3d`) frees every geometry, material and material texture under a root; `SceneManager.dispose()` and the widget's `BodyView` both use it, and the texture slots are disposed by `SceneManager` (the night map is a shader uniform, not a material property).
+- The widget's `BodyView` keeps `antialias: true`: it renders straight to its canvas, without composer.
 
 `OrbitControls` (from `three/examples/jsm/controls/OrbitControls`): `enableDamping: true`, `dampingFactor: 0.08`, `minDistance: 15`, `maxDistance: 900`. Call `controls.update()` every frame.
 
@@ -273,7 +278,7 @@ The site draws its first frame as soon as `/api/bodies` answers; no asset is wai
 2. in idle time (`requestIdleCallback`, `setTimeout` where it is missing): the ISS model (`GLTFLoader` and the meshopt decoder are separate chunks), swapped for the sphere (same tilt group, spin and hitbox), then every map at **2k**, two at a time;
 3. on `focusBody(id)`: the 2k maps of the body and of its moons right away, and the ISS model when the ISS or Earth is focused.
 
-Each image is swapped into its slot as it arrives (`setTextureImage`); a late 1k never replaces a 2k. Once everything has loaded the scene is identical to one built with every texture. Measured headless (local server, no compression, cache off): 1.2 MB received before the first frame (the 0.75 MB of HTML, JS, CSS and `/api/bodies` the frame needs, plus the 1k maps that arrive meanwhile), 4.5 MB in all, against 10.1 MB before the first frame previously.
+Images are decoded off the main thread as `ImageBitmap`s, already flipped (`ImageBitmapLoader` with `imageOrientation: "flipY"`; a plain image in Safari and Firefox < 98, the same rule as three's `GLTFLoader`), then swapped into their slot **one per animation frame** and uploaded right away (`renderer.initTexture`), so no frame pays for several decodes or uploads; a late 1k never replaces a 2k. Once everything has loaded the scene is identical to one built with every texture. Measured headless (local server, no compression, cache off): 1.2 MB received before the first frame (the 0.75 MB of HTML, JS, CSS and `/api/bodies` the frame needs, plus the 1k maps that arrive meanwhile), 4.5 MB in all, against 10.1 MB before the first frame previously. With the renderer changes above (headless, 2× screen): first frame at 1.0 s instead of 4.5 s, long tasks 1.4 s in all instead of 4.9 s (longest 0.5 s, the bundle's evaluation, instead of 2.5 s).
 
 ## Orbit lines
 

@@ -20,7 +20,7 @@ export {
   createBodyObject,
   decorateBody,
 } from "./bodyFrame";
-export type { AssetOptions, TextureOptions, TextureSize } from "./textures";
+export type { AssetOptions, TextureImage, TextureOptions, TextureSize } from "./textures";
 export {
   TEXTURE_NAMES,
   createTextureSlots,
@@ -30,3 +30,4 @@ export {
   textureNamesFor,
 } from "./textures";
 export { preloadModels, preloadSandboxedModels } from "./models";
+export { disposeObject } from "./dispose";
