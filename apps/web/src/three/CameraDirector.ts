@@ -1,7 +1,27 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { SolarSystemModel } from "../domain/solarSystemModel";
-import { isPlanetLike } from "../domain/types";
+import { isPlanetLike, type Layout } from "../domain/types";
+
+/** Camera position of the system view (doc 05), looking at the Sun. */
+export const SYSTEM_CAMERA_POSITION: Readonly<THREE.Vector3> = new THREE.Vector3(0, 160, 320);
+/** OrbitControls zoom bounds of the system view (doc 05). */
+export const SYSTEM_MIN_DISTANCE = 15;
+export const SYSTEM_MAX_DISTANCE = 900;
+
+/** Focus distance in body radii, for a body without moons to frame (doc 05). */
+const FOCUS_DISTANCE_RADII = 8;
+/** Focus distance as a multiple of the outermost moon's orbit radius, so the moons fit. */
+const MOON_ORBIT_MARGIN = 1.6;
+/** Zoom bounds once focused, as multiples of the focus distance. */
+const FOCUS_MIN_ZOOM = 0.3;
+const FOCUS_MAX_ZOOM = 4;
+/** Lowest camera height above the body when flying in, as a fraction of the focus distance. */
+const MIN_FLY_IN_HEIGHT = 0.25;
+/** Shift of the focused body away from the info panel, as a fraction of the canvas (doc 06). */
+const PANEL_OFFSET_FRACTION = 0.25;
+/** Fallback focus distance for an unknown body id. */
+const DEFAULT_FOCUS_DISTANCE = 50;
 
 const TRANSITION_DURATION = 1.2; // seconds
 
@@ -16,7 +36,7 @@ type State =
   | {
       phase: "transitioning";
       bodyId: string;
-      layout: "horizontal" | "vertical";
+      layout: Layout;
       dist: number;
       elapsed: number;
       startCamPos: THREE.Vector3;
@@ -31,7 +51,7 @@ type State =
   | {
       phase: "focused";
       bodyId: string;
-      layout: "horizontal" | "vertical";
+      layout: Layout;
       lastBodyWorldPos: THREE.Vector3;
     }
   | {
@@ -51,7 +71,7 @@ export class CameraDirector {
   private readonly tmpDir = new THREE.Vector3();
   private readonly tmpDelta = new THREE.Vector3();
   private readonly tmpEndCam = new THREE.Vector3();
-  private readonly SYSTEM_CAM = new THREE.Vector3(0, 160, 320);
+  private readonly SYSTEM_CAM = SYSTEM_CAMERA_POSITION.clone();
   private readonly SYSTEM_TARGET = new THREE.Vector3(0, 0, 0);
 
   private viewOffsetX = 0;
@@ -75,11 +95,7 @@ export class CameraDirector {
       : null;
   }
 
-  focusBody(
-    bodyId: string,
-    layout: "horizontal" | "vertical",
-    focusDirection: THREE.Vector3 | null = null,
-  ): void {
+  focusBody(bodyId: string, layout: Layout, focusDirection: THREE.Vector3 | null = null): void {
     if (this.state.phase === "focused" && this.state.bodyId === bodyId) return;
 
     const entry = this.sceneBodyMap.get(bodyId);
@@ -120,7 +136,7 @@ export class CameraDirector {
     };
   }
 
-  setFocusLayout(layout: "horizontal" | "vertical"): void {
+  setFocusLayout(layout: Layout): void {
     if (this.state.phase !== "focused") return;
     this.state = { ...this.state, layout };
     this.applyViewOffset(layout);
@@ -146,8 +162,6 @@ export class CameraDirector {
     }
   }
 
-  // ── Private ──────────────────────────────────────────────────────────────
-
   private tickTransition(delta: number): void {
     if (this.state.phase !== "transitioning") return;
     this.state.elapsed += delta;
@@ -162,12 +176,12 @@ export class CameraDirector {
 
     if (this.state.focusDirection !== null) {
       // Explicit direction (e.g. Earth S15 visitor meridian): use as-is so the camera
-      // faces the equator. The 0.25·dist y-clamp is intentionally skipped — applying it
+      // faces the equator. The minimum-height clamp is intentionally skipped — applying it
       // would push the camera toward the pole when the direction is near-horizontal.
       this.tmpDir.copy(this.state.focusDirection);
     } else {
       this.tmpDir.copy(this.camera.position).sub(this.tmpBodyPos);
-      this.tmpDir.y = Math.max(this.tmpDir.y, 0.25 * this.state.dist);
+      this.tmpDir.y = Math.max(this.tmpDir.y, MIN_FLY_IN_HEIGHT * this.state.dist);
     }
     this.tmpDir.normalize().multiplyScalar(this.state.dist);
 
@@ -191,8 +205,8 @@ export class CameraDirector {
     if (t >= 1) {
       const { bodyId, layout, targetViewOffsetX, targetViewOffsetY, dist } = this.state;
       this.applyOffsetRaw(targetViewOffsetX, targetViewOffsetY);
-      this.controls.minDistance = dist * 0.3;
-      this.controls.maxDistance = dist * 4;
+      this.controls.minDistance = dist * FOCUS_MIN_ZOOM;
+      this.controls.maxDistance = dist * FOCUS_MAX_ZOOM;
       this.controls.enabled = true;
 
       entry.mesh.getWorldPosition(this.tmpBodyPos);
@@ -234,8 +248,8 @@ export class CameraDirector {
 
     if (t >= 1) {
       this.applyOffsetRaw(0, 0);
-      this.controls.minDistance = 15;
-      this.controls.maxDistance = 900;
+      this.controls.minDistance = SYSTEM_MIN_DISTANCE;
+      this.controls.maxDistance = SYSTEM_MAX_DISTANCE;
       this.controls.enabled = true;
       this.state = { phase: "idle" };
     }
@@ -253,10 +267,12 @@ export class CameraDirector {
   }
 
   /** Target view offset (px) for a layout at the current renderer size. */
-  private computeViewOffsetTarget(layout: "horizontal" | "vertical"): [number, number] {
+  private computeViewOffsetTarget(layout: Layout): [number, number] {
     const w = this.renderer.domElement.width;
     const h = this.renderer.domElement.height;
-    return layout === "horizontal" ? [Math.round(0.25 * w), 0] : [0, Math.round(0.25 * h)];
+    return layout === "horizontal"
+      ? [Math.round(PANEL_OFFSET_FRACTION * w), 0]
+      : [0, Math.round(PANEL_OFFSET_FRACTION * h)];
   }
 
   /** Apply an absolute view offset (or clear it when zero), tracking the current value. */
@@ -272,20 +288,19 @@ export class CameraDirector {
     }
   }
 
-  private applyViewOffset(layout: "horizontal" | "vertical"): void {
+  private applyViewOffset(layout: Layout): void {
     const [ox, oy] = this.computeViewOffsetTarget(layout);
     this.applyOffsetRaw(ox, oy);
   }
 
   private computeDist(bodyId: string): number {
     const body = this.model.byId(bodyId);
-    if (body === undefined) return 50;
+    if (body === undefined) return DEFAULT_FOCUS_DISTANCE;
     // Planet-style framing for planets and Pluto (dwarf planet, S28) so child moons fit.
-    if (!isPlanetLike(body.type)) return body.displayRadius * 8;
-    const moons = this.model.childrenOf(bodyId);
-    if (moons.length === 0) return body.displayRadius * 8;
-    const outermost = moons[moons.length - 1]!;
+    if (!isPlanetLike(body.type)) return body.displayRadius * FOCUS_DISTANCE_RADII;
+    const outermost = this.model.childrenOf(bodyId).at(-1);
+    if (outermost === undefined) return body.displayRadius * FOCUS_DISTANCE_RADII;
     const moonOrbitR = outermost.orbitDisplayRadius ?? 0;
-    return Math.max(moonOrbitR * 1.6, body.displayRadius * 8);
+    return Math.max(moonOrbitR * MOON_ORBIT_MARGIN, body.displayRadius * FOCUS_DISTANCE_RADII);
   }
 }

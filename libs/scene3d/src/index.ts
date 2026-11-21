@@ -4,14 +4,10 @@
 export type { SceneBody } from "./bodyMeshes";
 export {
   createStarfield,
-  createSun,
-  createBodyMesh,
+  createSunMesh,
+  createSunLights,
   prepareSatelliteGltf,
-  createSaturnRings,
-  createEarthClouds,
 } from "./bodyMeshes";
-export { applyEarthNightLights } from "./earthNightLights";
-export type { OrientedBody } from "./bodyFrame";
 export {
   setOrbitPosition,
   createOrbitFrame,
@@ -20,7 +16,7 @@ export {
   createBodyObject,
   decorateBody,
 } from "./bodyFrame";
-export type { AssetOptions, TextureImage, TextureOptions, TextureSize } from "./textures";
+export type { TextureImage, TextureSize } from "./textures";
 export {
   TEXTURE_NAMES,
   createTextureSlots,

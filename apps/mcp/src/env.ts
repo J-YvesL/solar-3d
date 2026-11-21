@@ -7,3 +7,6 @@ export interface Bindings extends SharedBindings {
 }
 
 export type AppEnv = { Bindings: Bindings };
+
+/** The public hostname of the Worker's route (wrangler.jsonc). */
+export const PUBLIC_HOSTNAME = "solar.jynfra.com";

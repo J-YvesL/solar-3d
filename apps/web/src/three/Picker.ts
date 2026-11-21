@@ -1,5 +1,11 @@
 import * as THREE from "three";
 
+/** Emissive tint of a hovered body (doc 06), and none. */
+const HOVER_EMISSIVE = 0x222222;
+const NO_EMISSIVE = 0x000000;
+/** A pointer that moved more than this between down and up was a drag, not a click (px). */
+const CLICK_MAX_TRAVEL_PX = 5;
+
 /** Sets the emissive color on every MeshStandardMaterial under target (S26 — GLTF groups too). */
 function setEmissive(target: THREE.Object3D, hex: number): void {
   target.traverse((obj) => {
@@ -10,7 +16,7 @@ function setEmissive(target: THREE.Object3D, hex: number): void {
 }
 
 /**
- * Handles raycasting on pointerup (with 5 px drag threshold) and hover highlights.
+ * Handles raycasting on pointerup (a drag is not a click) and hover highlights.
  * Call update() once per frame to process pending hover raycasts.
  */
 export class Picker {
@@ -56,7 +62,7 @@ export class Picker {
     if (bodyId !== this.focusedBodyId) {
       // Clear any hover highlight that belonged to the previously focused body.
       if (this.hovered !== null && this.hoveredBodyId === this.focusedBodyId) {
-        setEmissive(this.hovered, 0x000000);
+        setEmissive(this.hovered, NO_EMISSIVE);
       }
       this.focusedBodyId = bodyId;
     }
@@ -74,14 +80,14 @@ export class Picker {
     if (target === this.hovered) return;
 
     if (this.hovered !== null) {
-      setEmissive(this.hovered, 0x000000);
+      setEmissive(this.hovered, NO_EMISSIVE);
       this.domElement.style.cursor = "default";
     }
     this.hovered = target;
     this.hoveredBodyId =
       hit !== null ? ((hit.userData["bodyId"] as string | undefined) ?? null) : null;
     if (this.hovered !== null) {
-      if (this.hoveredBodyId !== this.focusedBodyId) setEmissive(this.hovered, 0x222222);
+      if (this.hoveredBodyId !== this.focusedBodyId) setEmissive(this.hovered, HOVER_EMISSIVE);
       this.domElement.style.cursor = "pointer";
     }
   }
@@ -92,7 +98,7 @@ export class Picker {
     if (this.hoverEnabled) {
       this.domElement.removeEventListener("pointermove", this.handleMove);
     }
-    if (this.hovered !== null) setEmissive(this.hovered, 0x000000);
+    if (this.hovered !== null) setEmissive(this.hovered, NO_EMISSIVE);
     this.domElement.style.cursor = "default";
   }
 
@@ -119,7 +125,7 @@ export class Picker {
   private readonly handleUp = (e: PointerEvent) => {
     const dx = e.clientX - this.downX;
     const dy = e.clientY - this.downY;
-    if (Math.sqrt(dx * dx + dy * dy) > 5) return; // drag — not a click
+    if (Math.hypot(dx, dy) > CLICK_MAX_TRAVEL_PX) return;
 
     const rect = this.domElement.getBoundingClientRect();
     this.pointer.set(

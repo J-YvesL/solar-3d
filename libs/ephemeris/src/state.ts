@@ -8,9 +8,15 @@ import { mod360, planetOrbitalAngle } from "./kepler";
 import { snapshotTle, type ParsedTle } from "./tle";
 import { propagateIss } from "./issOrbit";
 
-// Earth's obliquity (doc 03 Table — Earth axialTiltDeg): the equatorial→ecliptic
+// Earth's obliquity, which is its axial tilt (doc 03 table): the equatorial→ecliptic
 // rotation angle used to place the ISS orbit plane in the scene's ecliptic frame.
-const EARTH_OBLIQUITY_DEG = 23.44;
+const EARTH_OBLIQUITY_DEG = earthAxialTiltDeg();
+
+function earthAxialTiltDeg(): number {
+  const earth = BODIES.find((b) => b.id === "earth");
+  if (earth === undefined) throw new Error("Earth is missing from BODIES");
+  return earth.axialTiltDeg;
+}
 
 /**
  * Assemble the full BodyDto array for 32 bodies at the given date.

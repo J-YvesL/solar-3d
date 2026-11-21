@@ -1,5 +1,5 @@
 import type { Locale } from "@solar/contracts";
-import { t } from "@solar/body-card";
+import { TEXTURES_CREDIT, t } from "@solar/body-card";
 
 interface Props {
   focused: boolean;
@@ -38,12 +38,8 @@ export function Hud({ focused, onBack, locale }: Props) {
           {afterAuthor}
         </span>
         {" · "}
-        <a
-          href="https://www.solarsystemscope.com/textures/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Textures: Solar System Scope (CC BY 4.0)
+        <a href={TEXTURES_CREDIT.url} target="_blank" rel="noopener noreferrer">
+          {TEXTURES_CREDIT.label}
         </a>
       </footer>
     </>

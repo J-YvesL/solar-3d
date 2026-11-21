@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchBodies, mapBodies } from "../api/client";
+import { fetchBodies } from "../api/client";
+import { toSceneBodies } from "../domain/sceneBodies";
 import type { Locale } from "@solar/contracts";
 import { resolveLocale, t, panelContextFor } from "@solar/body-card";
 import { SolarSystemModel } from "../domain/solarSystemModel";
@@ -48,7 +49,7 @@ export function App() {
     fetchBodies(locale)
       .then((response) => {
         if (cancelled) return;
-        const bodies = mapBodies(response);
+        const bodies = toSceneBodies(response.bodies);
         const model = new SolarSystemModel(bodies, response.epochIso);
         setState({ phase: "ready", model });
       })

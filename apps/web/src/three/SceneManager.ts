@@ -1,19 +1,16 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import {
-  SimulationClock,
-  SIM_DAYS_PER_REAL_SECOND_FOCUSED,
-  SIM_DAYS_PER_REAL_SECOND_SYSTEM,
-} from "../domain/simulationClock";
+import { SimulationClock, SIM_DAYS_PER_REAL_SECOND } from "../domain/simulationClock";
 import type { SolarSystemModel } from "../domain/solarSystemModel";
-import { isPlanetLike } from "../domain/types";
+import { isPlanetLike, orbitsPlanet, planetSystemId, type Layout } from "../domain/types";
 import {
   createBodyObject,
   createOrbitFrame,
   createTextureSlots,
   createStarfield,
-  createSun,
+  createSunLights,
+  createSunMesh,
   createTiltGroup,
   decorateBody,
   disposeObject,
@@ -23,13 +20,26 @@ import {
 } from "@solar/scene3d";
 import { AssetStreamer } from "./AssetStreamer";
 import { createHitbox, createOrbitLine } from "./buildScene";
-import { CameraDirector } from "./CameraDirector";
+import {
+  CameraDirector,
+  SYSTEM_CAMERA_POSITION,
+  SYSTEM_MAX_DISTANCE,
+  SYSTEM_MIN_DISTANCE,
+} from "./CameraDirector";
 import { visitorLongitudeDeg } from "../domain/visitorLongitude";
 import { createComposer } from "./postprocessing";
 import { Picker } from "./Picker";
 
 /** Device pixel ratio cap: 1.5 keeps the scene sharp at 44 % of the fill rate of a 2× ratio. */
 const MAX_PIXEL_RATIO = 1.5;
+/** Perspective camera: vertical field of view (deg) and clip planes (doc 05). */
+const CAMERA_FOV_DEG = 55;
+const CAMERA_NEAR = 0.1;
+const CAMERA_FAR = 5000;
+/** OrbitControls inertia (doc 05). */
+const CONTROLS_DAMPING = 0.08;
+/** Moon and satellite orbit lines are fainter than the planets' (doc 05). */
+const MOON_ORBIT_OPACITY = 0.25;
 
 export interface SceneBodyEntry {
   anchor: THREE.Object3D;
@@ -52,7 +62,7 @@ export class SceneManager {
   private readonly cameraDirector: CameraDirector;
 
   private readonly threeClock = new THREE.Clock();
-  private readonly simClock = new SimulationClock(SIM_DAYS_PER_REAL_SECOND_SYSTEM);
+  private readonly simClock = new SimulationClock(SIM_DAYS_PER_REAL_SECOND);
 
   readonly sceneBodyMap = new Map<string, SceneBodyEntry>();
   readonly moonsGroupMap = new Map<string, THREE.Group>();
@@ -93,17 +103,18 @@ export class SceneManager {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x000000);
 
-    this.camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 5000);
-    this.camera.position.set(0, 160, 320);
+    this.camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, w / h, CAMERA_NEAR, CAMERA_FAR);
+    this.camera.position.copy(SYSTEM_CAMERA_POSITION);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 15;
-    this.controls.maxDistance = 900;
+    this.controls.dampingFactor = CONTROLS_DAMPING;
+    this.controls.minDistance = SYSTEM_MIN_DISTANCE;
+    this.controls.maxDistance = SYSTEM_MAX_DISTANCE;
 
     // Sun + starfield
-    const { sunMesh, sunLight, ambient } = createSun(this.textures);
+    const sunMesh = createSunMesh(this.textures);
+    const { sunLight, ambient } = createSunLights();
     this.scene.add(createStarfield(), sunMesh, sunLight, ambient);
 
     const sunBody = model.bodies.find((b) => b.type === "star");
@@ -176,8 +187,6 @@ export class SceneManager {
     this.updatePickables(this.cameraDirector.focusedBodyId);
   }
 
-  // ── Scene construction ────────────────────────────────────────────────────
-
   private buildSolarSystem(): void {
     // Planets + Pluto (dwarf planet, S28) are built as planet systems with their moons.
     const planets = this.model.bodies.filter((b) => isPlanetLike(b.type));
@@ -219,7 +228,7 @@ export class SceneManager {
         // ignore the node longitude — documented simplification (doc 05).
         const { outer: moonOrbitGroup, plane: moonPlane } = createOrbitFrame(moon);
         moonsGroup.add(moonOrbitGroup);
-        moonPlane.add(createOrbitLine(moonOrbitRadius, 0.25));
+        moonPlane.add(createOrbitLine(moonOrbitRadius, MOON_ORBIT_OPACITY));
 
         const moonAnchor = new THREE.Object3D();
         setOrbitPosition(moonAnchor.position, moonOrbitRadius, moon.orbitalAngleDeg ?? 0);
@@ -256,8 +265,6 @@ export class SceneManager {
     }
   }
 
-  // ── S15 — Earth focus direction ───────────────────────────────────────────
-
   /** Returns the visitor-meridian world direction for Earth, null for all other bodies. */
   private earthFocusDirection(bodyId: string): THREE.Vector3 | null {
     if (bodyId !== "earth") return null;
@@ -283,8 +290,6 @@ export class SceneManager {
     return this._earthFocusDir;
   }
 
-  // ── Animation ─────────────────────────────────────────────────────────────
-
   private animateBodies(): void {
     const simDays = this.simClock.simDaysSinceEpoch;
 
@@ -292,7 +297,7 @@ export class SceneManager {
       const body = this.model.byId(id);
       if (body === undefined) continue;
 
-      if ((body.type === "moon" || body.type === "satellite") && body.parentId !== null) {
+      if (orbitsPlanet(body.type) && body.parentId !== null) {
         const mg = this.moonsGroupMap.get(body.parentId);
         if (mg !== undefined && !mg.visible) continue;
       }
@@ -308,8 +313,6 @@ export class SceneManager {
     }
   }
 
-  // ── Picking handlers ──────────────────────────────────────────────────────
-
   private handleBodyPick(bodyId: string): void {
     if (this.cameraDirector.isTransitioning) return;
     for (const cb of this._bodySelectedCbs) cb(bodyId);
@@ -323,15 +326,8 @@ export class SceneManager {
   private updatePickables(focusedId: string | null): void {
     const meshes: THREE.Mesh[] = [];
     // Resolve which planet's moons/satellites are pickable (handles moon/satellite-is-focused case)
-    let moonParentId: string | null = null;
-    if (focusedId !== null) {
-      const focused = this.model.byId(focusedId);
-      if (focused !== undefined && isPlanetLike(focused.type)) {
-        moonParentId = focusedId;
-      } else if (focused?.type === "moon" || focused?.type === "satellite") {
-        moonParentId = focused.parentId;
-      }
-    }
+    const focused = focusedId !== null ? this.model.byId(focusedId) : undefined;
+    const moonParentId = focused !== undefined ? planetSystemId(focused) : null;
 
     // Collect Mesh instances from an Object3D (handles both plain Mesh and GLTF Group).
     const collectMeshes = (obj: THREE.Object3D): void => {
@@ -347,7 +343,7 @@ export class SceneManager {
     for (const [id, entry] of this.sceneBodyMap) {
       const body = this.model.byId(id);
       if (body === undefined) continue;
-      if (body.type === "moon" || body.type === "satellite") {
+      if (orbitsPlanet(body.type)) {
         if (body.parentId === moonParentId) {
           collectMeshes(entry.mesh);
           meshes.push(entry.hitbox);
@@ -362,8 +358,6 @@ export class SceneManager {
     this.picker.setFocusedBodyId(focusedId);
   }
 
-  // ── Public API ────────────────────────────────────────────────────────────
-
   onBodySelected(cb: (bodyId: string) => void): () => void {
     this._bodySelectedCbs.add(cb);
     return () => this._bodySelectedCbs.delete(cb);
@@ -374,21 +368,16 @@ export class SceneManager {
     return () => this._selectionClearedCbs.delete(cb);
   }
 
-  focusBody(bodyId: string, layout: "horizontal" | "vertical"): void {
+  focusBody(bodyId: string, layout: Layout): void {
     if (this.cameraDirector.isTransitioning) return;
     if (this.cameraDirector.focusedBodyId === bodyId) return;
 
     const prevId = this.cameraDirector.focusedBodyId;
 
-    // Resolve the owning-planet id for moonsGroup management.
-    // For moons/satellites their planet is the parentId; for planets it's themselves.
+    // The planet whose moons group is shown: the planet itself, or a moon's parent.
     const ownerPlanetId = (id: string | null): string | null => {
-      if (id === null) return null;
-      const b = this.model.byId(id);
-      if (b === undefined) return null;
-      if (isPlanetLike(b.type)) return id;
-      if ((b.type === "moon" || b.type === "satellite") && b.parentId !== null) return b.parentId;
-      return null;
+      const b = id !== null ? this.model.byId(id) : undefined;
+      return b !== undefined ? planetSystemId(b) : null;
     };
 
     const prevPlanetId = ownerPlanetId(prevId);
@@ -408,7 +397,6 @@ export class SceneManager {
 
     this.assets.prioritize(bodyId);
     this.updatePickables(bodyId);
-    this.simClock.setRate(SIM_DAYS_PER_REAL_SECOND_FOCUSED);
     this.cameraDirector.focusBody(bodyId, layout, this.earthFocusDirection(bodyId));
   }
 
@@ -417,19 +405,15 @@ export class SceneManager {
     if (prevId !== null) {
       // For moons/satellites, hide the parent planet's moonsGroup
       const prevBody = this.model.byId(prevId);
-      const planetId =
-        (prevBody?.type === "moon" || prevBody?.type === "satellite") && prevBody?.parentId !== null
-          ? prevBody.parentId
-          : prevId;
+      const planetId = (prevBody !== undefined ? planetSystemId(prevBody) : null) ?? prevId;
       const mg = this.moonsGroupMap.get(planetId);
       if (mg !== undefined) mg.visible = false;
     }
     this.updatePickables(null);
-    this.simClock.setRate(SIM_DAYS_PER_REAL_SECOND_SYSTEM);
     this.cameraDirector.resetView();
   }
 
-  setFocusLayout(layout: "horizontal" | "vertical"): void {
+  setFocusLayout(layout: Layout): void {
     this.cameraDirector.setFocusLayout(layout);
   }
 

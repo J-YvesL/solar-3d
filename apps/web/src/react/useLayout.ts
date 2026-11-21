@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-
-export type Layout = "horizontal" | "vertical";
+import type { Layout } from "../domain/types";
 
 /** Subscribe to a media query and return its current match (doc 06). */
 function useMediaQuery(query: string): boolean {

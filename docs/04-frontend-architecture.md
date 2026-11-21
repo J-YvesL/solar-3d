@@ -27,7 +27,8 @@ apps/web/src/
 ├── api/
 │   └── client.ts            # fetchBodies(lang): Promise<BodiesResponse> ; throws ApiError on !ok (lang: doc 09)
 ├── domain/                  # pure business logic — unit-testable without a browser
-│   ├── types.ts             # Body (domain model), ViewMode = "system" | "focused"
+│   ├── types.ts             # Body (domain model), Layout = "horizontal" | "vertical"; re-exports the body-kind rules of @solar/body-card
+│   ├── sceneBodies.ts       # toSceneBodies(dtos): BodyDto[] → Body[] with display and orbit radii (doc 05)
 │   ├── solarSystemModel.ts  # SolarSystemModel class (see below)
 │   ├── scaling.ts           # displayRadius(), orbitDisplayRadius(), moonOrbitDisplayRadius(), satelliteOrbitDisplayRadius() (S23) — formulas in doc 05
 │   ├── simulationClock.ts   # SimulationClock class (see below)
@@ -62,14 +63,15 @@ apps/mcp/widget/             # MCP App view of show_body — its own Vite build 
     ├── BodyCanvas.tsx       # React host of the 3D view: one BodyView, fed each new result
     ├── scene/
     │   └── BodyView.ts      # single-body Three.js view: shared building blocks, own camera and render loop
-    ├── showBodyResult.ts    # parseShowBodyResult(): structuredContent → ShowBodyResult | null
+    ├── showBodyResult.ts    # parseShowBodyResult(): structuredContent → ShowBodyResult | null, every field checked
+    ├── guards.ts            # isRecord(), hasFields(): runtime checks of the host's JSON (no casts)
     ├── widget.css           # transparent page, view and card placement, theme, fullscreen (the card look is shared)
-    ├── HostLink.tsx         # footer links opened by the host, texture credit (both widgets)
+    ├── HostLink.tsx         # footer links opened by the host (both widgets; credit text from @solar/body-card)
     ├── iss-map.html         # entry page of the ISS map build
     └── iss-map/             # MCP App view of where_is_iss
         ├── main.tsx         # ext-apps App: host context, tool result, model context once a minute while live
         ├── IssMap.tsx       # SVG world map: Earth texture, ground track, ISS marker, facts line, footer
-        ├── issMapResult.ts  # parseWhereIsIssResult(), tleOf(), issMapState() (position + track), trackSegments()
+        ├── issMapResult.ts  # parseWhereIsIssResult(), tleOf(), issMapState() (position + track), mapPoint(), trackSegments()
         └── issMap.css       # transparent page, 2:1 map, track and marker styles, fullscreen
 ```
 
@@ -90,7 +92,7 @@ libs/body-card/src/          # pure TS (domain-like)
     ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale, onMoonSelect?
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
 libs/scene3d/src/            # scene building blocks (no React)
-├── bodyMeshes.ts        # createStarfield(), createSun(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
+├── bodyMeshes.ts        # createStarfield(), createSunMesh(), createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
 ├── bodyFrame.ts             # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
 ├── earthNightLights.ts      # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
 ├── textures.ts              # preloadTextures({ baseUrl?, only?, size? }), textureNamesFor(bodyId), TEXTURE_NAMES; site: createTextureSlots(), loadTextureImage() (ImageBitmap), setTextureImage() (doc 08)
@@ -135,14 +137,13 @@ rotationAngleDeg = (rot0   + 360 · simDays·24 / rotationPeriodHours) mod 360
 
 ```ts
 class SimulationClock {
-  constructor(daysPerRealSecond: number)   // SceneManager uses SIM_DAYS_PER_REAL_SECOND_SYSTEM = 1/86 400 (real time, doc 05)
+  constructor(daysPerRealSecond: number)   // SceneManager uses SIM_DAYS_PER_REAL_SECOND = 1/86 400 (real time, doc 05)
   tick(realDeltaSeconds: number): void     // advances internal simDays
   get simDaysSinceEpoch(): number
-  setRate(daysPerRealSecond: number): void // switch rate without jumping simDays (system ↔ focused)
 }
 ```
 
-`domain/` is covered by unit tests: `scaling.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts` and `routes.ts` (happy paths + mod-360 wraparound). The texts (`resolveLocale`, `t`, formatters, `buildPanelContent`) are tested in `@solar/body-card`.
+`domain/` is covered by unit tests: `scaling.ts`, `sceneBodies.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts` and `routes.ts` (happy paths + mod-360 wraparound). The texts (`resolveLocale`, `t`, formatters, `buildPanelContent`) are tested in `@solar/body-card`.
 
 ## Routing & i18n placement (v2 — stories S20/S21)
 
@@ -217,7 +218,7 @@ sequenceDiagram
     api->>B: GET /api/bodies?lang=
     B-->>api: BodiesResponse
     alt resolved
-        Note over App,api: api mapper: BodyDto[] → Body[]<br/>(adds displayRadius, orbitDisplayRadius via domain/scaling)<br/>new SolarSystemModel(bodies, epochIso)
+        Note over App,api: domain/sceneBodies: BodyDto[] → Body[]<br/>(adds displayRadius, orbitDisplayRadius via domain/scaling)<br/>new SolarSystemModel(bodies, epochIso)
         App->>SM: loadState = "ready" → render CanvasHost → new SceneManager(...)
         Note over SM: builds scene on flat-color texture slots (doc 05) and starts setAnimationLoop
         SM->>AS: start(): 1k maps, then in idle time the ISS model and the 2k maps

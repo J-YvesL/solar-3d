@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Locale, WhereIsIssResult } from "@solar/contracts";
-import { t } from "@solar/body-card";
-import { HostLink, TEXTURES_CREDIT_URL } from "../HostLink";
-import { issMapState, tleOf, trackSegments } from "./issMapResult";
+import { TEXTURES_CREDIT, t } from "@solar/body-card";
+import { HostLink } from "../HostLink";
+import { MAP_HEIGHT, MAP_WIDTH, issMapState, mapPoint, tleOf, trackSegments } from "./issMapResult";
 
 /** What the ISS map shows; driven by main.tsx from the host's notifications. */
 export interface IssMapState {
@@ -23,6 +23,9 @@ interface Props {
 }
 
 const TICK_MS = 1000;
+/** Radii of the ISS dot and of its pulse ring (live only), in map units (degrees). */
+const DOT_RADIUS = 2.2;
+const PULSE_RADIUS = 3;
 
 /** The current time, every second while `live` and the page is visible; frozen otherwise. */
 function useNow(live: boolean, fixedMs: number): number {
@@ -89,8 +92,7 @@ export function IssMap({ state, openLink }: Props) {
   const { point, track } = view;
   const past = trackSegments(track.filter((p) => p.timeMs <= now));
   const ahead = trackSegments(track.filter((p) => p.timeMs >= now));
-  const x = point.longitudeDeg + 180;
-  const y = 90 - point.latitudeDeg;
+  const { x, y } = mapPoint(point.longitudeDeg, point.latitudeDeg);
   const km = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const speed = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,
@@ -106,11 +108,16 @@ export function IssMap({ state, openLink }: Props) {
         </div>
       )}
       <div className="iss-map">
-        <svg viewBox="0 0 360 180" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ISS">
+        <svg
+          viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label="ISS"
+        >
           <image
             href={`${result.assetBaseUrl}/textures/earth-1k.webp`}
-            width="360"
-            height="180"
+            width={MAP_WIDTH}
+            height={MAP_HEIGHT}
             preserveAspectRatio="none"
             onLoad={() => (document.body.dataset["view"] = "iss-map")}
           />
@@ -120,8 +127,8 @@ export function IssMap({ state, openLink }: Props) {
           {ahead.map((pts) => (
             <polyline key={`a${pts}`} className="iss-track iss-track-ahead" points={pts} />
           ))}
-          {live && <circle className="iss-pulse" cx={x} cy={y} r="3" />}
-          <circle className="iss-dot" cx={x} cy={y} r="2.2" />
+          {live && <circle className="iss-pulse" cx={x} cy={y} r={PULSE_RADIUS} />}
+          <circle className="iss-dot" cx={x} cy={y} r={DOT_RADIUS} />
         </svg>
         {loading && <div className="iss-badge iss-loading">{t(locale, "widgetLoading")}</div>}
       </div>
@@ -146,11 +153,7 @@ export function IssMap({ state, openLink }: Props) {
           label={`${t(locale, "openInSite")} ↗`}
           openLink={openLink}
         />
-        <HostLink
-          url={TEXTURES_CREDIT_URL}
-          label="Textures: Solar System Scope (CC BY 4.0)"
-          openLink={openLink}
-        />
+        <HostLink url={TEXTURES_CREDIT.url} label={TEXTURES_CREDIT.label} openLink={openLink} />
       </footer>
     </main>
   );

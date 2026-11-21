@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BodyDto, ShowBodyResult, SunOrbit } from "@solar/contracts";
+import { orbitsPlanet } from "@solar/body-card";
 import {
   disposeObject,
   createBodyObject,
   createOrbitFrame,
   createStarfield,
-  createSun,
+  createSunLights,
+  createSunMesh,
   createTiltGroup,
   decorateBody,
   preloadSandboxedModels,
@@ -71,7 +73,7 @@ export class BodyView {
     container.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color(0x000000);
-    const { sunLight, ambient } = createSun(new Map());
+    const { sunLight, ambient } = createSunLights();
     this.scene.add(createStarfield(), sunLight, ambient);
 
     // Drag to turn around the body; no zoom or pan, so the wheel still scrolls the conversation.
@@ -143,8 +145,6 @@ export class BodyView {
     this.renderer.domElement.remove();
   }
 
-  // ── Scene ────────────────────────────────────────────────────────────────
-
   private build(
     body: BodyDto,
     sunOrbit: SunOrbit | null,
@@ -156,7 +156,7 @@ export class BodyView {
 
     if (body.type === "star" || sunOrbit === null) {
       // The Sun: its own mesh at the world origin, lit by nothing (basic material).
-      const { sunMesh } = createSun(textures);
+      const sunMesh = createSunMesh(textures);
       this.scene.add(sunMesh);
       return {
         root: sunMesh,
@@ -178,7 +178,7 @@ export class BodyView {
     sunPlane.add(anchor);
 
     let holder: THREE.Object3D = anchor;
-    if (body.type === "moon" || body.type === "satellite") {
+    if (orbitsPlanet(body.type)) {
       // The moon's orbit plane inside its planet's frame, as on the site.
       const { outer, plane } = createOrbitFrame(body);
       anchor.add(outer);
@@ -262,8 +262,6 @@ export class BodyView {
     for (const t of this.shown.textures) t.dispose();
     this.shown = null;
   }
-
-  // ── Render loop ──────────────────────────────────────────────────────────
 
   /** Real-time spin from the result's rotation angle, then one frame. */
   private renderFrame(): void {

@@ -7,6 +7,8 @@ import {
   SUPPORTED_LOCALES,
   buildPanelContent,
   localizeBodies,
+  moonsOf,
+  orbitsPlanet,
   panelContextFor,
 } from "@solar/body-card";
 import { BODIES, computeBodyStates } from "@solar/ephemeris";
@@ -17,7 +19,6 @@ export const SHOW_BODY = "show_body";
 
 /** Body ids straight from the data table, so the enum follows the bodies the API serves. */
 const BODY_IDS = BODIES.map((b) => b.id) as [string, ...string[]];
-const LOCALES = SUPPORTED_LOCALES as unknown as [Locale, ...Locale[]];
 
 export const showBodyInput = z.object({
   bodyId: z
@@ -28,7 +29,7 @@ export const showBodyInput = z.object({
         "(« Saturne » → saturn, « la Lune » → moon).",
     ),
   lang: z
-    .enum(LOCALES)
+    .enum(SUPPORTED_LOCALES)
     .default(DEFAULT_LOCALE)
     .describe("Language of the texts: the language of the conversation if supported, else en."),
   date: z.iso
@@ -43,7 +44,7 @@ const namedBody = z.object({ id: z.string(), name: z.string() });
 
 export const showBodyOutput = z.object({
   epochIso: z.string().describe("Instant of the orbital state (UTC)."),
-  lang: z.enum(LOCALES),
+  lang: z.enum(SUPPORTED_LOCALES),
   body: z
     .looseObject({
       id: z.string(),
@@ -92,9 +93,7 @@ export function showBody(
   if (body === undefined) throw new Error(`Unknown body: ${bodyId}`);
   const context = panelContextFor(body, bodies);
   const parent = bodies.find((b) => b.id === body.parentId);
-  const moons = bodies
-    .filter((b) => b.parentId === body.id && b.type === "moon")
-    .sort((a, b) => (a.semiMajorAxisKm ?? 0) - (b.semiMajorAxisKm ?? 0));
+  const moons = moonsOf(body.id, bodies);
   return {
     epochIso: date.toISOString(),
     lang,
@@ -109,10 +108,7 @@ export function showBody(
 
 /** The body's own orbit around the Sun, or its parent planet's for a moon or satellite. */
 function sunOrbitOf(body: BodyDto, bodies: readonly BodyDto[]): SunOrbit | null {
-  const around =
-    body.type === "moon" || body.type === "satellite"
-      ? bodies.find((b) => b.id === body.parentId)
-      : body;
+  const around = orbitsPlanet(body.type) ? bodies.find((b) => b.id === body.parentId) : body;
   if (around === undefined || around.orbitalAngleDeg === null) return null;
   return { orbitalAngleDeg: around.orbitalAngleDeg, inclinationDeg: around.inclinationDeg ?? 0 };
 }

@@ -2,7 +2,7 @@ import { McpServer, type McpRequestContext } from "@modelcontextprotocol/server"
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/validators/cf-worker";
 import { createLogger, tleSourceFor } from "@solar/worker-kit";
 import pkg from "../package.json";
-import type { Bindings } from "./env";
+import { PUBLIC_HOSTNAME, type Bindings } from "./env";
 import { registerShowBody } from "./tools/showBody";
 import { registerWhereIsIss } from "./tools/whereIsIss";
 import { registerBodyViewer } from "./resource/bodyViewer";
@@ -20,7 +20,7 @@ const INSTRUCTIONS =
   "country, region or ocean it is over.";
 
 /** Production origin, used only if a request carries no URL (never over HTTP). */
-const PUBLIC_ORIGIN = "https://solar.jynfra.com";
+const PUBLIC_ORIGIN = `https://${PUBLIC_HOSTNAME}`;
 
 /** Origin of the /mcp request: https://solar.jynfra.com in production, localhost in dev. */
 function requestOrigin(ctx: McpRequestContext): string {

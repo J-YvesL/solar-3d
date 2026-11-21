@@ -2,18 +2,10 @@
 // languages, UI strings, fact formatting, the card content, and the bodies' own texts with
 // their translations. The React card itself is the separate entry @solar/body-card/react.
 export { SUPPORTED_LOCALES, DEFAULT_LOCALE, isLocale, resolveLocale } from "./locale";
-export type { UiKey } from "./strings";
 export { t } from "./strings";
-export { isPlanetLike } from "./bodyKind";
-export {
-  formatInteger,
-  formatDecimal1,
-  formatRadius,
-  humanizeOrbitalPeriod,
-  humanizeRotation,
-  typeLabel,
-} from "./format";
-export type { PanelContext } from "./panelContent";
+export { TEXTURES_CREDIT } from "./credits";
+export { childrenOf, isPlanetLike, moonsOf, orbitsPlanet, planetSystemId } from "./bodyKind";
+export { typeLabel } from "./format";
 export { bodyInfo } from "./texts/bodyInfo";
 export { localizeBodies, localizedTexts } from "./texts/localize";
 export { buildPanelContent, panelContextFor } from "./panelContent";

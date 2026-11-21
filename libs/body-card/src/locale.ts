@@ -1,6 +1,12 @@
 import type { Locale } from "@solar/contracts";
 
-export const SUPPORTED_LOCALES: readonly Locale[] = ["en", "fr", "es", "it", "de"];
+export const SUPPORTED_LOCALES = [
+  "en",
+  "fr",
+  "es",
+  "it",
+  "de",
+] as const satisfies readonly Locale[];
 export const DEFAULT_LOCALE: Locale = "en";
 
 /** True when `value` is exactly one of the supported locale codes (no region suffix). */

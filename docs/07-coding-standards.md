@@ -31,7 +31,7 @@ The conventions the codebase follows today. They exist to keep the code consiste
 
 - Files: `camelCase.ts` for modules, `PascalCase.ts(x)` for a file exporting a single class/component.
 - Body ids: lowercase ASCII (`"earth"`, `"io"`) — the ids of doc 03; the UI displays `name`, not the id.
-- Constants: `SCREAMING_SNAKE_CASE`, defined next to their domain (`SIM_DAYS_PER_REAL_SECOND_SYSTEM` lives in `domain/simulationClock.ts`).
+- Constants: `SCREAMING_SNAKE_CASE`, defined next to their domain (`SIM_DAYS_PER_REAL_SECOND` lives in `domain/simulationClock.ts`).
 - Identifiers are spelled out, with the usual unit abbreviations (`deg`, `rad`, `km`, `au`, `pos`).
 
 ## ESLint

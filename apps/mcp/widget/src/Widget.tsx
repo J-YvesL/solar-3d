@@ -1,8 +1,8 @@
 import { InfoPanel } from "@solar/body-card/react";
 import type { NamedBody, ShowBodyResult, Locale } from "@solar/contracts";
-import { t } from "@solar/body-card";
+import { TEXTURES_CREDIT, orbitsPlanet, t } from "@solar/body-card";
 import { BodyCanvas } from "./BodyCanvas";
-import { HostLink, TEXTURES_CREDIT_URL } from "./HostLink";
+import { HostLink } from "./HostLink";
 
 /** What the widget shows; driven by main.tsx from the host's notifications. */
 export interface WidgetState {
@@ -47,8 +47,7 @@ export function Widget({ state, openLink, selectBody }: Props) {
   }
 
   // Only moons and the ISS go back up; a planet's parent (the Sun) is not offered.
-  const back =
-    result.body.type === "moon" || result.body.type === "satellite" ? result.parent : null;
+  const back = orbitsPlanet(result.body.type) ? result.parent : null;
 
   return (
     <main className={fullscreen ? "widget widget-fullscreen" : "widget"} aria-busy={loading}>
@@ -97,11 +96,7 @@ export function Widget({ state, openLink, selectBody }: Props) {
           label={`${t(locale, "openInSite")} ↗`}
           openLink={openLink}
         />
-        <HostLink
-          url={TEXTURES_CREDIT_URL}
-          label="Textures: Solar System Scope (CC BY 4.0)"
-          openLink={openLink}
-        />
+        <HostLink url={TEXTURES_CREDIT.url} label={TEXTURES_CREDIT.label} openLink={openLink} />
       </footer>
     </main>
   );

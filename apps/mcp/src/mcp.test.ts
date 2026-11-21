@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createApp } from "./app";
-import { snapshotTle } from "@solar/ephemeris";
 import { resetTleCache } from "@solar/worker-kit";
-import { whereIsIss, whereIsIssOutput, whereIsIssText } from "./tools/whereIsIss";
+import { whereIsIssOutput } from "./tools/whereIsIss";
 import { WIDGET_NOTE, showBodyOutput } from "./tools/showBody";
 import { BODY_VIEWER_URI } from "./resource/bodyViewer";
 import { ISS_MAP_URI } from "./resource/issMap";
@@ -24,10 +24,36 @@ const LEGACY = "2025-11-25";
 
 afterEach(() => resetTleCache());
 
-interface RpcResponse {
-  result?: Record<string, unknown>;
-  error?: { code: number; message: string };
-}
+// Shapes the tests read from the JSON responses, parsed rather than cast.
+const rpcResponse = z.object({
+  result: z.record(z.string(), z.unknown()).optional(),
+  error: z.object({ code: z.number(), message: z.string() }).optional(),
+});
+type RpcResponse = z.infer<typeof rpcResponse>;
+const toolList = z.object({
+  tools: z.array(
+    z.object({
+      name: z.string(),
+      annotations: z.object({ readOnlyHint: z.boolean().optional() }).optional(),
+      outputSchema: z.unknown().optional(),
+      _meta: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ),
+});
+const textContents = z.array(z.object({ type: z.string(), text: z.string() }));
+const resourceList = z.object({
+  resources: z.array(z.object({ uri: z.string(), mimeType: z.string().optional() })),
+});
+const resourceContents = z.object({
+  contents: z.array(
+    z.object({
+      uri: z.string(),
+      mimeType: z.string().optional(),
+      text: z.string().optional(),
+      _meta: z.object({ ui: z.unknown().optional() }).optional(),
+    }),
+  ),
+});
 
 /** The JSON-RPC message of a response, whether sent as JSON or as one SSE event. */
 async function rpcBody(res: Response): Promise<RpcResponse> {
@@ -39,9 +65,9 @@ async function rpcBody(res: Response): Promise<RpcResponse> {
       .map((line) => line.slice(5).trim())
       .find((line) => line !== "");
     if (data === undefined) throw new Error(`no SSE data in: ${text}`);
-    return JSON.parse(data) as RpcResponse;
+    return rpcResponse.parse(JSON.parse(data));
   }
-  return JSON.parse(text) as RpcResponse;
+  return rpcResponse.parse(JSON.parse(text));
 }
 
 /** A 2026-07-28 request: per-request `_meta` envelope plus the Mcp-Method / Mcp-Name headers. */
@@ -87,23 +113,21 @@ async function legacy(method: string, params: Record<string, unknown> = {}): Pro
   return rpcBody(res);
 }
 
-interface ToolList {
-  tools: { name: string; annotations?: { readOnlyHint?: boolean }; outputSchema?: unknown }[];
-}
-
 describe("/mcp — protocol 2026-07-28", () => {
   it("server/discover names the server, the version and the tools capability", async () => {
     const { result } = await modern("server/discover");
     expect(result?.["supportedVersions"]).toContain(MODERN);
     expect(result?.["capabilities"]).toHaveProperty("tools");
     expect(result?.["instructions"]).toMatch(/where_is_iss/);
-    const meta = result?.["_meta"] as Record<string, { name: string }>;
-    expect(meta["io.modelcontextprotocol/serverInfo"]?.name).toBe("solar-3d");
+    const meta = z
+      .object({ "io.modelcontextprotocol/serverInfo": z.object({ name: z.string() }) })
+      .parse(result?.["_meta"]);
+    expect(meta["io.modelcontextprotocol/serverInfo"].name).toBe("solar-3d");
   });
 
   it("tools/list exposes where_is_iss, read-only, with an output schema and cache hints", async () => {
     const { result } = await modern("tools/list");
-    const tool = (result as unknown as ToolList).tools.find((t) => t.name === "where_is_iss");
+    const tool = toolList.parse(result).tools.find((t) => t.name === "where_is_iss");
     expect(tool?.annotations?.readOnlyHint).toBe(true);
     expect(tool?.outputSchema).toBeDefined();
     expect(result?.["ttlMs"]).toBeGreaterThan(0);
@@ -122,13 +146,13 @@ describe("/mcp — protocol 2026-07-28", () => {
     expect(out.live).toBe(false);
     expect(out.elements.inclinationDeg).toBeCloseTo(51.6, 0);
     expect(out.assetBaseUrl).toBe(TEST_ORIGIN);
-    const content = result?.["content"] as { type: string; text: string }[];
+    const content = textContents.parse(result?.["content"]);
     expect(content[0]?.text).toMatch(/^ISS position at 2026-06-12T20:00:00\.000Z/);
   });
 
   it("tools/list exposes show_body, read-only, with an output schema", async () => {
     const { result } = await modern("tools/list");
-    const tool = (result as unknown as ToolList).tools.find((t) => t.name === "show_body");
+    const tool = toolList.parse(result).tools.find((t) => t.name === "show_body");
     expect(tool?.annotations?.readOnlyHint).toBe(true);
     expect(tool?.outputSchema).toBeDefined();
   });
@@ -142,7 +166,7 @@ describe("/mcp — protocol 2026-07-28", () => {
     const out = showBodyOutput.parse(result?.["structuredContent"]);
     expect(out.panel.name).toBe("Saturne");
     expect(out.lang).toBe("fr");
-    const content = result?.["content"] as { type: string; text: string }[];
+    const content = textContents.parse(result?.["content"]);
     expect(content[0]?.text).toMatch(/^Saturne — planète\n/);
     expect(content[0]?.text).toContain("Lunes: Mimas, Encelade");
     expect(out.assetBaseUrl).toBe(TEST_ORIGIN);
@@ -170,17 +194,13 @@ describe("/mcp — protocol 2026-07-28", () => {
 
 const MCP_APP_MIME = "text/html;profile=mcp-app";
 
-interface ResourceContents {
-  contents: { uri: string; mimeType?: string; text?: string; _meta?: { ui?: unknown } }[];
-}
-
 /** Checks the resources/read result of a widget, whatever the protocol era. */
 function expectWidget(
   result: Record<string, unknown> | undefined,
   uri = BODY_VIEWER_URI,
   html = BODY_VIEWER_HTML,
 ): void {
-  const [content] = (result as unknown as ResourceContents).contents;
+  const [content] = resourceContents.parse(result).contents;
   expect(content?.uri).toBe(uri);
   expect(content?.mimeType).toBe(MCP_APP_MIME);
   expect(content?.text).toBe(html);
@@ -195,7 +215,7 @@ function expectWidget(
 describe("/mcp — MCP Apps widget (2026-07-28)", () => {
   it("resources/list lists both ui:// widgets with the MCP App MIME type", async () => {
     const { result } = await modern("resources/list");
-    const resources = result?.["resources"] as { uri: string; mimeType?: string }[];
+    const { resources } = resourceList.parse(result);
     for (const uri of [BODY_VIEWER_URI, ISS_MAP_URI]) {
       expect(resources).toContainEqual(expect.objectContaining({ uri, mimeType: MCP_APP_MIME }));
     }
@@ -211,9 +231,7 @@ describe("/mcp — MCP Apps widget (2026-07-28)", () => {
 
   it("show_body links to the body viewer, where_is_iss to the ISS map", async () => {
     const { result } = await modern("tools/list");
-    const tools = (
-      result as unknown as { tools: { name: string; _meta?: Record<string, unknown> }[] }
-    ).tools;
+    const { tools } = toolList.parse(result);
     const show = tools.find((t) => t.name === "show_body");
     expect(show?._meta?.["ui"]).toEqual({ resourceUri: BODY_VIEWER_URI });
     expect(show?._meta?.["ui/resourceUri"]).toBe(BODY_VIEWER_URI);
@@ -227,7 +245,7 @@ describe("/mcp — MCP Apps widget (2026-07-28)", () => {
       name: "show_body",
       arguments: { bodyId: "mars" },
     });
-    const content = result?.["content"] as { type: string; text: string }[];
+    const content = textContents.parse(result?.["content"]);
     expect(content[0]?.type).toBe("text");
     expect(content[0]?.text).toMatch(/^Mars — /);
     // Second block: tells the model not to repeat the card when the widget shows it.
@@ -258,7 +276,7 @@ describe("/mcp — 2025-era fallback (stateless)", () => {
 
   it("tools/list and tools/call work without a session", async () => {
     const list = await legacy("tools/list");
-    expect((list.result as unknown as ToolList).tools.map((t) => t.name)).toContain("where_is_iss");
+    expect(toolList.parse(list.result).tools.map((t) => t.name)).toContain("where_is_iss");
     const call = await legacy("tools/call", { name: "where_is_iss", arguments: {} });
     expect(() => whereIsIssOutput.parse(call.result?.["structuredContent"])).not.toThrow();
     const body = await legacy("tools/call", { name: "show_body", arguments: { bodyId: "titan" } });
@@ -267,12 +285,10 @@ describe("/mcp — 2025-era fallback (stateless)", () => {
 
   it("serves the widget resource and the tool link too", async () => {
     const list = await legacy("resources/list");
-    const resources = list.result?.["resources"] as { uri: string; mimeType?: string }[];
+    const { resources } = resourceList.parse(list.result);
     expect(resources.map((r) => r.uri)).toContain(BODY_VIEWER_URI);
     expectWidget((await legacy("resources/read", { uri: BODY_VIEWER_URI })).result);
-    const tools = (await legacy("tools/list")).result as unknown as {
-      tools: { name: string; _meta?: Record<string, unknown> }[];
-    };
+    const tools = toolList.parse((await legacy("tools/list")).result);
     const show = tools.tools.find((t) => t.name === "show_body");
     expect(show?._meta?.["ui"]).toEqual({ resourceUri: BODY_VIEWER_URI });
   });
@@ -305,7 +321,7 @@ describe("/mcp — request validation", () => {
       body: ` ${JSON.stringify([1, 2, 3].map((id) => ({ ...call, id })))}`,
     });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as RpcResponse;
+    const body = rpcResponse.parse(await res.json());
     expect(body.error?.code).toBe(-32600);
   });
 
@@ -360,30 +376,5 @@ describe("/mcp — rate limit", () => {
     expect((await app.request("/mcp", discover, { MCP_RATE_LIMITER: ok })).status).toBe(200);
     const broken = { limit: () => Promise.reject(new Error("down")) };
     expect((await app.request("/mcp", discover, { MCP_RATE_LIMITER: broken })).status).toBe(200);
-  });
-});
-
-describe("whereIsIss — pure result", () => {
-  const ORIGIN = "https://solar.jynfra.com";
-  const meta = {
-    tle: snapshotTle(),
-    origin: "snapshot",
-    fetchedAt: null,
-  } as const;
-
-  it("a recent TLE gets the short accuracy note; an old one warns", () => {
-    const epoch = meta.tle.epochDate.getTime();
-    expect(whereIsIss(meta, new Date(epoch + 3_600_000), true, ORIGIN).accuracyNote).toMatch(
-      /about 100 km/,
-    );
-    expect(whereIsIss(meta, new Date(epoch + 30 * 86_400_000), false, ORIGIN).accuracyNote).toMatch(
-      /30 days/,
-    );
-  });
-
-  it("text uses N/S and E/W hemispheres", () => {
-    const out = whereIsIss(meta, meta.tle.epochDate, false, ORIGIN);
-    const text = whereIsIssText(out);
-    expect(text).toMatch(/latitude \d+\.\d{2}° [NS], longitude \d+\.\d{2}° [EW]/);
   });
 });

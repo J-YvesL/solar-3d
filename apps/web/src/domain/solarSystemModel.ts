@@ -1,3 +1,4 @@
+import { childrenOf } from "@solar/body-card";
 import type { Body } from "./types";
 
 /** Normalize degrees to [0, 360). Works correctly for negative inputs. */
@@ -24,11 +25,9 @@ export class SolarSystemModel {
     return this._byId.get(id);
   }
 
-  /** Moons of the given body, ordered by semiMajorAxisKm ascending. */
+  /** Moons and satellites of the given body, nearest first. */
   childrenOf(id: string): Body[] {
-    return this._bodies
-      .filter((b) => b.parentId === id)
-      .sort((a, b) => (a.semiMajorAxisKm ?? 0) - (b.semiMajorAxisKm ?? 0));
+    return childrenOf(id, this._bodies);
   }
 
   /**

@@ -3,5 +3,5 @@
 export type { BodyType, BodyInfo, BodyDto, BodiesResponse } from "./bodies";
 export type { NamedBody, ShowBodyResult, SunOrbit } from "./showBody";
 export type { Locale } from "./locale";
-export type { Fact, FactKey, PanelContent } from "./panel";
+export type { Fact, PanelContent } from "./panel";
 export type { TleElements, WhereIsIssResult } from "./whereIsIss";

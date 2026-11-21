@@ -5,10 +5,7 @@ import {
   type GroundTrackPoint,
   type ParsedTle,
 } from "@solar/ephemeris";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { hasFields, isRecord } from "../guards";
 
 const ELEMENT_KEYS = [
   "inclinationDeg",
@@ -28,20 +25,46 @@ function isElements(value: unknown): value is TleElements {
   );
 }
 
+const TLE_SOURCES: readonly string[] = ["celestrak", "wheretheiss", "snapshot", "unknown"];
+
+function isTleMeta(value: unknown): value is WhereIsIssResult["tle"] {
+  return (
+    isRecord(value) &&
+    hasFields(value, { epochIso: "string", ageHours: "number", fetchedAtIso: "string?null" }) &&
+    typeof value["source"] === "string" &&
+    TLE_SOURCES.includes(value["source"])
+  );
+}
+
+function isWhereIsIssResult(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & WhereIsIssResult {
+  return (
+    hasFields(value, {
+      timestampIso: "string",
+      live: "boolean",
+      latitudeDeg: "number",
+      longitudeDeg: "number",
+      altitudeKm: "number",
+      speedKmS: "number",
+      orbitalPeriodMin: "number",
+      accuracyNote: "string",
+      assetBaseUrl: "string",
+    }) &&
+    !Number.isNaN(Date.parse(String(value["timestampIso"]))) &&
+    isTleMeta(value["tle"]) &&
+    isElements(value["elements"])
+  );
+}
+
 /**
  * Reads the `where_is_iss` structuredContent, or returns null when it is missing or malformed
- * (an error result, an older server without the map fields). Only what the map relies on is
- * checked; the rest is trusted as shaped by the server's output schema.
+ * (an error result, an older server without the map fields).
  */
 export function parseWhereIsIssResult(structuredContent: unknown): WhereIsIssResult | null {
-  if (!isRecord(structuredContent)) return null;
-  const { timestampIso, live, latitudeDeg, longitudeDeg, elements, assetBaseUrl } =
-    structuredContent;
-  if (typeof timestampIso !== "string" || Number.isNaN(Date.parse(timestampIso))) return null;
-  if (typeof live !== "boolean" || typeof assetBaseUrl !== "string") return null;
-  if (typeof latitudeDeg !== "number" || typeof longitudeDeg !== "number") return null;
-  if (!isElements(elements)) return null;
-  return structuredContent as unknown as WhereIsIssResult;
+  return isRecord(structuredContent) && isWhereIsIssResult(structuredContent)
+    ? structuredContent
+    : null;
 }
 
 /** The TLE the widget propagates, rebuilt from the result's elements. */
@@ -58,28 +81,40 @@ export function tleOf(result: WhereIsIssResult): ParsedTle {
   };
 }
 
+/** Size of the map frame: one unit per degree, equirectangular (doc 04). */
+export const MAP_WIDTH = 360;
+export const MAP_HEIGHT = 180;
+/** Time between two points of the ground track. */
+const TRACK_STEP_MS = 30_000;
+
+/** Position on the map of a longitude and a latitude (x = longitude + 180, y = 90 − latitude). */
+export function mapPoint(longitudeDeg: number, latitudeDeg: number): { x: number; y: number } {
+  return { x: longitudeDeg + MAP_WIDTH / 2, y: MAP_HEIGHT / 2 - latitudeDeg };
+}
+
 /** Where the ISS is at `timeMs`, and its ground track one orbit before and after. */
 export function issMapState(tle: ParsedTle, timeMs: number) {
   const point = issGroundPoint(tle, new Date(timeMs));
   const periodMs = point.orbitalPeriodMin * 60_000;
-  const track = issGroundTrack(tle, timeMs - periodMs, timeMs + periodMs, 30_000);
+  const track = issGroundTrack(tle, timeMs - periodMs, timeMs + periodMs, TRACK_STEP_MS);
   return { point, track };
 }
 
 /**
- * The track as SVG polylines in a 360 × 180 equirectangular frame (x = longitude + 180,
- * y = 90 − latitude), cut where it crosses the antimeridian so no line spans the map.
+ * The track as SVG polylines in the map frame (`mapPoint`), cut where it crosses the
+ * antimeridian so no line spans the map.
  */
 export function trackSegments(track: readonly GroundTrackPoint[]): string[] {
   const segments: string[] = [];
   let current: string[] = [];
   let previousLon: number | null = null;
   for (const p of track) {
-    if (previousLon !== null && Math.abs(p.longitudeDeg - previousLon) > 180) {
+    if (previousLon !== null && Math.abs(p.longitudeDeg - previousLon) > MAP_WIDTH / 2) {
       if (current.length > 1) segments.push(current.join(" "));
       current = [];
     }
-    current.push(`${(p.longitudeDeg + 180).toFixed(2)},${(90 - p.latitudeDeg).toFixed(2)}`);
+    const { x, y } = mapPoint(p.longitudeDeg, p.latitudeDeg);
+    current.push(`${x.toFixed(2)},${y.toFixed(2)}`);
     previousLon = p.longitudeDeg;
   }
   if (current.length > 1) segments.push(current.join(" "));

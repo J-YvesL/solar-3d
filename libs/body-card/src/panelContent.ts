@@ -1,6 +1,6 @@
 import type { BodyDto, Fact, Locale, PanelContent } from "@solar/contracts";
 import { t } from "./strings";
-import { isPlanetLike } from "./bodyKind";
+import { isPlanetLike, moonsOf, orbitsPlanet } from "./bodyKind";
 import {
   formatInteger,
   formatRadius,
@@ -23,12 +23,7 @@ export interface PanelContext {
 export function panelContextFor(body: BodyDto, bodies: readonly BodyDto[]): PanelContext {
   const parentName =
     body.parentId !== null ? (bodies.find((b) => b.id === body.parentId)?.name ?? null) : null;
-  const moonNames = isPlanetLike(body.type)
-    ? bodies
-        .filter((b) => b.parentId === body.id && b.type === "moon")
-        .sort((a, b) => (a.semiMajorAxisKm ?? 0) - (b.semiMajorAxisKm ?? 0))
-        .map((b) => b.name)
-    : [];
+  const moonNames = isPlanetLike(body.type) ? moonsOf(body.id, bodies).map((b) => b.name) : [];
   return { parentName, moonNames };
 }
 
@@ -59,8 +54,7 @@ export function buildPanelContent(
     value: humanizeRotation(body.rotationPeriodHours, locale),
   });
   if (body.semiMajorAxisKm !== null) {
-    const orbitsParent =
-      (body.type === "moon" || body.type === "satellite") && body.parentId !== null;
+    const orbitsParent = orbitsPlanet(body.type) && body.parentId !== null;
     facts.push({
       key: "distance",
       label: orbitsParent

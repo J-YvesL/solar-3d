@@ -319,12 +319,11 @@ Subtle on purpose: stars stay visually behind the planets.
 ## Time & animation loop
 
 ```ts
-// Real-time: 1 simulated day = 86 400 real seconds = 24 real hours
-export const SIM_DAYS_PER_REAL_SECOND_SYSTEM = 1 / 86_400;
-export const SIM_DAYS_PER_REAL_SECOND_FOCUSED = 1 / 86_400;
+// Real time, in the system view as in a focus: 1 simulated day = 86 400 real seconds
+export const SIM_DAYS_PER_REAL_SECOND = 1 / 86_400;
 ```
 
-The simulation runs at real-time speed: Earth takes ~365 real days to complete one orbit, the Moon ~27 real days, etc. The `SimulationClock` (doc 04) integrates `simDays += rate · realDelta`; `SceneManager` switches the rate when entering/leaving focus (the clock keeps its accumulated `simDays` — no jump).
+The simulation runs at real-time speed: Earth takes ~365 real days to complete one orbit, the Moon ~27 real days, etc. The `SimulationClock` (doc 04) integrates `simDays += rate · realDelta` at this one rate.
 
 Per frame (`renderer.setAnimationLoop`):
 
@@ -389,7 +388,7 @@ On `window.resize`: update `camera.aspect` + `updateProjectionMatrix()`, `render
 
 The `show_body` widget (doc 04) renders one body with the building blocks above, in `apps/mcp/widget/src/scene/BodyView.ts`:
 
-- **Same lighting as the site**: the Sun's `PointLight` (no falloff) and the 0.07 ambient light (`createSun()`), at the world origin. The body sits in its orbit plane at its `orbitalAngleDeg`, at an arbitrary distance (100 units) — only the direction to the Sun matters. A moon or the ISS sits on its planet's spot, inside its own orbit frame (`createOrbitFrame(moon)`): its offset from the planet does not change the Sun's direction noticeably. The result carries the angles as `sunOrbit` (doc 02). So at the result's epoch the terminator and Earth's night lights fall where the site has them.
+- **Same lighting as the site**: the Sun's `PointLight` (no falloff) and the 0.07 ambient light (`createSunLights()`), at the world origin. The body sits in its orbit plane at its `orbitalAngleDeg`, at an arbitrary distance (100 units) — only the direction to the Sun matters. A moon or the ISS sits on its planet's spot, inside its own orbit frame (`createOrbitFrame(moon)`): its offset from the planet does not change the Sun's direction noticeably. The result carries the angles as `sunOrbit` (doc 02). So at the result's epoch the terminator and Earth's night lights fall where the site has them.
 - **Size**: spheres at radius 1 (`createBodyMesh` with `displayRadius: 1`), the ISS model normalized as on the site; the Sun is its own mesh at the origin.
 - **Spin**: real time from the result's `rotationAngleDeg` (`360° × elapsed hours / rotationPeriodHours`, `spinRadians()`); no orbital motion.
 - **Camera**: field of view 35°, distance fitting the body's bounding sphere (rings and clouds included) in the narrower of the two fields of view, with a 10 % margin. Direction: the Sun direction turned 75° about the ecliptic pole and lifted (0.45) above or below the ecliptic, so the day side, the terminator and part of the night side show; of the four sides (±75°, above or below), the one that sees the pole best is kept, which opens Saturn's rings. Drag orbits around the body (no zoom, no pan).

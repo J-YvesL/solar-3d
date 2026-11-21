@@ -7,14 +7,14 @@ import {
   type McpHttpHandler,
 } from "@modelcontextprotocol/server";
 import { RETRY_AFTER_SECONDS, createLogger, withinRateLimit } from "@solar/worker-kit";
-import type { Bindings } from "./env";
+import { PUBLIC_HOSTNAME, type Bindings } from "./env";
 import { createSolarMcpServer } from "./server";
 
 const logger = createLogger("mcp");
 
 /** Public hostname (wrangler.jsonc custom domain) plus localhost for development. */
-const ALLOWED_HOSTNAMES = [...localhostAllowedHostnames(), "solar.jynfra.com"];
-const ALLOWED_ORIGINS = [...localhostAllowedOrigins(), "solar.jynfra.com"];
+const ALLOWED_HOSTNAMES = [...localhostAllowedHostnames(), PUBLIC_HOSTNAME];
+const ALLOWED_ORIGINS = [...localhostAllowedOrigins(), PUBLIC_HOSTNAME];
 
 /** Our tool inputs are tiny; refuse large bodies before parsing (413). */
 const MAX_REQUEST_BODY_BYTES = 64 * 1024;

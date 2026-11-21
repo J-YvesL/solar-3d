@@ -1,10 +1,11 @@
 import type { BodyDto } from "@solar/contracts";
 
-// isPlanetLike lives in @solar/body-card (also used by the info-panel content);
-// re-exported here so the site's layers keep importing it from domain/.
-export { isPlanetLike } from "@solar/body-card";
+// The body-kind rules live in @solar/body-card (shared with the MCP tools and widget);
+// re-exported here so the site's layers keep importing them from domain/.
+export { isPlanetLike, orbitsPlanet, planetSystemId } from "@solar/body-card";
 
-export type ViewMode = "system" | "focused";
+/** Where the info panel sits next to the focused body (doc 06). */
+export type Layout = "horizontal" | "vertical";
 
 export interface Body extends BodyDto {
   /** Scaled display radius for Three.js scene (doc 05). */

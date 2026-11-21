@@ -4,6 +4,14 @@ import { hitboxRadius } from "../domain/scaling";
 // Site-only scene helpers (picking hitboxes, orbit lines). The body meshes, rings,
 // clouds, starfield and loaders shared with the MCP widget live in @solar/scene3d.
 
+/** Sphere segments of a hitbox: it is never drawn, a coarse sphere is enough to pick. */
+const HITBOX_SEGMENTS = 12;
+/** Segments of an orbit line (doc 05). */
+const ORBIT_SEGMENTS = 128;
+/** Orbit line color and default opacity (planets; moons pass 0.25), doc 05. */
+const ORBIT_COLOR = 0x445566;
+const ORBIT_OPACITY = 0.35;
+
 /**
  * Invisible spherical hitbox around a body (S26, doc 06).
  * An invisible material is not rendered but the mesh is still raycastable,
@@ -12,7 +20,7 @@ import { hitboxRadius } from "../domain/scaling";
  */
 export function createHitbox(bodyId: string, displayRadius: number): THREE.Mesh {
   const hitbox = new THREE.Mesh(
-    new THREE.SphereGeometry(hitboxRadius(displayRadius), 12, 12),
+    new THREE.SphereGeometry(hitboxRadius(displayRadius), HITBOX_SEGMENTS, HITBOX_SEGMENTS),
     new THREE.MeshBasicMaterial({ visible: false }),
   );
   hitbox.userData["bodyId"] = bodyId;
@@ -20,14 +28,14 @@ export function createHitbox(bodyId: string, displayRadius: number): THREE.Mesh 
   return hitbox;
 }
 
-/** Circular orbit line in the XZ plane (128 segments). */
-export function createOrbitLine(radius: number, opacity = 0.35): THREE.LineLoop {
-  const pts = Array.from({ length: 128 }, (_, i) => {
-    const a = (i / 128) * Math.PI * 2;
+/** Circular orbit line in the XZ plane. */
+export function createOrbitLine(radius: number, opacity = ORBIT_OPACITY): THREE.LineLoop {
+  const pts = Array.from({ length: ORBIT_SEGMENTS }, (_, i) => {
+    const a = (i / ORBIT_SEGMENTS) * Math.PI * 2;
     return new THREE.Vector3(radius * Math.cos(a), 0, -radius * Math.sin(a));
   });
   return new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: 0x445566, transparent: true, opacity }),
+    new THREE.LineBasicMaterial({ color: ORBIT_COLOR, transparent: true, opacity }),
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SolarSystemModel } from "../domain/solarSystemModel";
 import type { SceneManager } from "../three/SceneManager";
-import type { Layout } from "./useLayout";
+import { orbitsPlanet, type Layout } from "../domain/types";
 
 export function useSolarSystemScene(model: SolarSystemModel | null, layout: Layout) {
   const sceneRef = useRef<SceneManager | null>(null);
@@ -41,7 +41,7 @@ export function useSolarSystemScene(model: SolarSystemModel | null, layout: Layo
     const currentId = selectedIdRef.current;
     if (currentId !== null && modelRef.current !== null) {
       const body = modelRef.current.byId(currentId);
-      if ((body?.type === "moon" || body?.type === "satellite") && body.parentId !== null) {
+      if (body !== undefined && orbitsPlanet(body.type) && body.parentId !== null) {
         focus(body.parentId);
         return;
       }

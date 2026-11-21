@@ -1,5 +1,5 @@
 import type { SolarSystemModel } from "../domain/solarSystemModel";
-import { isPlanetLike } from "../domain/types";
+import { isPlanetLike, planetSystemId } from "../domain/types";
 
 interface Props {
   model: SolarSystemModel;
@@ -15,10 +15,7 @@ export function NavMenu({ model, selectedBodyId, focus }: Props) {
   let activeId: string | null = null;
   if (selectedBodyId !== null) {
     const body = model.byId(selectedBodyId);
-    activeId =
-      (body?.type === "moon" || body?.type === "satellite") && body.parentId !== null
-        ? body.parentId
-        : selectedBodyId;
+    activeId = (body !== undefined ? planetSystemId(body) : null) ?? selectedBodyId;
   }
 
   return (
