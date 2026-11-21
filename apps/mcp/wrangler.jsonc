@@ -23,12 +23,18 @@
   "kv_namespaces": [{ "binding": "TLE_CACHE", "id": "8f41875a59cf4a85be59ed260d81887b" }],
 
   // Per-client budget (doc 02), per client IP and counted per Cloudflare location: /mcp
-  // 120 requests per 60 s. namespace_id is an arbitrary id unique within the account.
+  // 120 requests per 60 s; 600 per 60 s for Claude's published outbound IPs, which all
+  // Claude users share. namespace_id is an arbitrary id unique within the account.
   "ratelimits": [
     {
       "name": "MCP_RATE_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 120, "period": 60 },
+    },
+    {
+      "name": "MCP_CLAUDE_RATE_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 600, "period": 60 },
     },
   ],
 

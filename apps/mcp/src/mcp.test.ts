@@ -283,6 +283,28 @@ describe("/mcp — 2025-era fallback (stateless)", () => {
     expect(showBodyOutput.parse(body.result?.["structuredContent"]).parent?.id).toBe("saturn");
   });
 
+  it("answers a single-message reply as JSON, which Cloudflare compresses, not SSE", async () => {
+    const res = await app.request("/mcp", {
+      method: "POST",
+      headers: {
+        host: "localhost:3001",
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": LEGACY,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 7,
+        method: "resources/read",
+        params: { uri: BODY_VIEWER_URI },
+      }),
+    });
+    expect(res.headers.get("content-type")).toBe("application/json");
+    const body = rpcResponse.extend({ id: z.number() }).parse(await res.json());
+    expect(body.id).toBe(7);
+    expectWidget(body.result);
+  });
+
   it("serves the widget resource and the tool link too", async () => {
     const list = await legacy("resources/list");
     const { resources } = resourceList.parse(list.result);
@@ -369,6 +391,27 @@ describe("/mcp — rate limit", () => {
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("60");
     expect(keys).toEqual(["203.0.113.7"]);
+  });
+
+  it("Claude's published outbound IPs use their own, larger budget", async () => {
+    const used: string[] = [];
+    const limiter = (name: string) => ({
+      limit: () => {
+        used.push(name);
+        return Promise.resolve({ success: true });
+      },
+    });
+    const env = {
+      MCP_RATE_LIMITER: limiter("clients"),
+      MCP_CLAUDE_RATE_LIMITER: limiter("claude"),
+    };
+    const fromClaude = {
+      ...discover,
+      headers: { ...discover.headers, "cf-connecting-ip": "160.79.104.12" },
+    };
+    expect((await app.request("/mcp", fromClaude, env)).status).toBe(200);
+    expect((await app.request("/mcp", discover, env)).status).toBe(200);
+    expect(used).toEqual(["claude", "clients"]);
   });
 
   it("serves the request when the budget allows it or the limiter fails", async () => {
