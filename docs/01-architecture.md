@@ -92,6 +92,8 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "download-textures": "node scripts/download-textures.mjs",
     "clean": "node scripts/clean.mjs"
   }

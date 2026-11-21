@@ -25,6 +25,8 @@ export interface StaticBody {
 }
 
 /** All 32 bodies: sun, planets by distance, Pluto (dwarf planet), then moons grouped by parent, then the ISS. */
+// Grouped fields per line (identity, size and spin, orbit): kept as written.
+// prettier-ignore
 export const BODIES: StaticBody[] = [
   // ── Sun ──────────────────────────────────────────────────────────────────
   {

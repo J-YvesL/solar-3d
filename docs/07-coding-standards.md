@@ -51,7 +51,11 @@ Each package has a flat config (`eslint.config.mjs`, `eslint.config.js` for the 
 
 ## Prettier
 
-Root `.prettierrc`: `{ "printWidth": 100, "singleQuote": false, "trailingComma": "all" }`.
+Root `.prettierrc`: `{ "printWidth": 100, "singleQuote": false, "trailingComma": "all" }`. `pnpm format` rewrites the repo, `pnpm format:check` checks it.
+
+- `.prettierignore` leaves out the lockfile, build outputs, caches, generated files, `apps/web/public/` and **Markdown** (hand-formatted prose and tables).
+- Aligned data tables keep their layout with a `// prettier-ignore` line: `BODIES` and `keplerianElements` in `@solar/ephemeris`.
+- The repo-wide formatting commit is listed in `.git-blame-ignore-revs`: `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip it.
 
 ## Tests (Vitest)
 
@@ -87,6 +91,7 @@ In the frontend, `console.warn` reports missing assets (textures, GLB) on the gr
 1. `pnpm lint` — zero errors/warnings.
 2. `pnpm typecheck` — clean.
 3. `pnpm test` — all green.
-4. `pnpm audit --prod` — no advisory (a dependency bump fixes it, or the advisory is noted as not applicable).
-5. The change is verified in a real browser when it affects the UI or the scene.
-6. No leftover TODO/FIXME, dead code, or stray `console.*` (backend logs go through the logger).
+4. `pnpm format:check` — clean.
+5. `pnpm audit --prod` — no advisory (a dependency bump fixes it, or the advisory is noted as not applicable).
+6. The change is verified in a real browser when it affects the UI or the scene.
+7. No leftover TODO/FIXME, dead code, or stray `console.*` (backend logs go through the logger).

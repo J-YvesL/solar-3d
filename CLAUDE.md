@@ -22,6 +22,7 @@ pnpm dev:worker          # both Workers under wrangler dev instead of Node (host
 pnpm test                # vitest, every package
 pnpm lint                # eslint, every package
 pnpm typecheck           # tsc --noEmit, every package
+pnpm format              # prettier --write (pnpm format:check in the definition of done)
 pnpm build               # site + MCP widget
 pnpm download-textures   # one-shot asset download
 pnpm clean               # remove node_modules, builds, generated files, caches (pnpm run clean --dry-run to list)
@@ -54,4 +55,4 @@ pnpm run deploy          # build, embed the widget, deploy the MCP Worker then t
 
 - **Commit only when the user explicitly asks.** By default, when a unit of work is done, give a one-line commit message and let the user commit. Format: `feat: s<n> <summary>` for a backlog story, otherwise `feat:` / `fix:` / `docs:` / `chore:` + summary — all lowercase, no dashes, no `Co-Authored-By` line.
 - When a value, formula or text comes from a doc, take it from there; if the doc lacks it and it matters (astronomical data, UI copy), ask rather than guess.
-- Definition of done: `pnpm lint` + `pnpm typecheck` + `pnpm test` green, behavior checked in a real browser when the UI/scene changes, no leftover TODOs or `console.log`.
+- Definition of done: `pnpm lint` + `pnpm typecheck` + `pnpm test` + `pnpm format:check` green, behavior checked in a real browser when the UI/scene changes, no leftover TODOs or `console.log`.

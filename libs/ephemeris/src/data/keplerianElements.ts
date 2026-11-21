@@ -38,6 +38,8 @@ export interface KeplerianRow {
 }
 
 /** JPL "Approximate Positions of the Planets" Table 1, valid 1800–2050, mean ecliptic and equinox of J2000. */
+// Aligned columns, as in the JPL table they copy.
+// prettier-ignore
 export const keplerianElements: Record<PlanetId, KeplerianRow> = {
   mercury: {
     a0: 0.38709927, aDot: 0.00000037,
