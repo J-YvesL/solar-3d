@@ -137,10 +137,7 @@ export function createSaturnRings(
  * bodyMesh so it inherits the exact spin + tilt → geostationary, clouds stay aligned with
  * the continents (doc 05). Excluded from picking via a no-op raycast.
  */
-export function createEarthClouds(
-  earthDisplayRadius: number,
-  texture: THREE.Texture,
-): THREE.Mesh {
+export function createEarthClouds(earthDisplayRadius: number, texture: THREE.Texture): THREE.Mesh {
   const geo = new THREE.SphereGeometry(earthDisplayRadius * CLOUD_RADIUS_FACTOR, 48, 48);
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,

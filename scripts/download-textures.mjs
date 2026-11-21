@@ -6,14 +6,29 @@ const TEXTURES_DIR = "apps/web/public/textures";
 const MANIFEST = [
   { file: "sun.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_sun.jpg" },
   { file: "mercury.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_mercury.jpg" },
-  { file: "venus.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_venus_atmosphere.jpg" },
-  { file: "earth.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg" },
-  { file: "earth-night.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_earth_nightmap.jpg" },
-  { file: "earth-clouds.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg" },
+  {
+    file: "venus.jpg",
+    url: "https://www.solarsystemscope.com/textures/download/2k_venus_atmosphere.jpg",
+  },
+  {
+    file: "earth.jpg",
+    url: "https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg",
+  },
+  {
+    file: "earth-night.jpg",
+    url: "https://www.solarsystemscope.com/textures/download/2k_earth_nightmap.jpg",
+  },
+  {
+    file: "earth-clouds.jpg",
+    url: "https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg",
+  },
   { file: "mars.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_mars.jpg" },
   { file: "jupiter.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg" },
   { file: "saturn.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_saturn.jpg" },
-  { file: "saturn-ring.png", url: "https://www.solarsystemscope.com/textures/download/2k_saturn_ring_alpha.png" },
+  {
+    file: "saturn-ring.png",
+    url: "https://www.solarsystemscope.com/textures/download/2k_saturn_ring_alpha.png",
+  },
   { file: "uranus.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_uranus.jpg" },
   { file: "neptune.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_neptune.jpg" },
   { file: "moon.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_moon.jpg" },

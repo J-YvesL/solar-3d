@@ -26,8 +26,8 @@ import { Picker } from "./Picker";
 
 export interface SceneBodyEntry {
   anchor: THREE.Object3D;
-  mesh: THREE.Object3D;  // THREE.Mesh for spheres, THREE.Group for GLTF models (S24)
-  hitbox: THREE.Mesh;    // S26 — invisible pick sphere, follows the anchor
+  mesh: THREE.Object3D; // THREE.Mesh for spheres, THREE.Group for GLTF models (S24)
+  hitbox: THREE.Mesh; // S26 — invisible pick sphere, follows the anchor
   orbitRadius: number;
 }
 
@@ -239,7 +239,7 @@ export class SceneManager {
       "earth",
       this.simClock.simDaysSinceEpoch,
     );
-    const lss = ((orbitalAngleDeg + 180 - rotationAngleDeg) % 360 + 360) % 360;
+    const lss = (((orbitalAngleDeg + 180 - rotationAngleDeg) % 360) + 360) % 360;
     const delta = visitorLongitudeDeg() - lss;
 
     // dSun = direction from Earth toward the Sun (sun is at the world origin)
@@ -386,8 +386,7 @@ export class SceneManager {
       // For moons/satellites, hide the parent planet's moonsGroup
       const prevBody = this.model.byId(prevId);
       const planetId =
-        (prevBody?.type === "moon" || prevBody?.type === "satellite") &&
-        prevBody?.parentId !== null
+        (prevBody?.type === "moon" || prevBody?.type === "satellite") && prevBody?.parentId !== null
           ? prevBody.parentId
           : prevId;
       const mg = this.moonsGroupMap.get(planetId);

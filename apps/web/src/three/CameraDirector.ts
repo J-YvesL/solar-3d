@@ -179,10 +179,12 @@ export class CameraDirector {
     // Ease the view offset in alongside the fly-in (0 → target), so the body slides
     // smoothly into the framed position instead of snapping at the end.
     const ox = Math.round(
-      this.state.startViewOffsetX + (this.state.targetViewOffsetX - this.state.startViewOffsetX) * ease,
+      this.state.startViewOffsetX +
+        (this.state.targetViewOffsetX - this.state.startViewOffsetX) * ease,
     );
     const oy = Math.round(
-      this.state.startViewOffsetY + (this.state.targetViewOffsetY - this.state.startViewOffsetY) * ease,
+      this.state.startViewOffsetY +
+        (this.state.targetViewOffsetY - this.state.startViewOffsetY) * ease,
     );
     this.applyOffsetRaw(ox, oy);
 
@@ -254,9 +256,7 @@ export class CameraDirector {
   private computeViewOffsetTarget(layout: "horizontal" | "vertical"): [number, number] {
     const w = this.renderer.domElement.width;
     const h = this.renderer.domElement.height;
-    return layout === "horizontal"
-      ? [Math.round(0.25 * w), 0]
-      : [0, Math.round(0.25 * h)];
+    return layout === "horizontal" ? [Math.round(0.25 * w), 0] : [0, Math.round(0.25 * h)];
   }
 
   /** Apply an absolute view offset (or clear it when zero), tracking the current value. */

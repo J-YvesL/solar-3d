@@ -14,7 +14,15 @@ interface Props {
   onSceneReady: () => void;
 }
 
-export function CanvasHost({ sceneRef, model, textures, gltfs, onSelect, onClear, onSceneReady }: Props) {
+export function CanvasHost({
+  sceneRef,
+  model,
+  textures,
+  gltfs,
+  onSelect,
+  onClear,
+  onSceneReady,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

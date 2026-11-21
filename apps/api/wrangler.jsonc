@@ -19,7 +19,7 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*"],
   },
 
   // Production fetches the ISS TLE (at most once per 24 h). `pnpm dev:worker` overrides
@@ -27,7 +27,7 @@
   // Same vars and KV namespace in apps/mcp/wrangler.jsonc.
   "vars": {
     "ISS_TLE_OFFLINE": "0",
-    "LOG_LEVEL": "info"
+    "LOG_LEVEL": "info",
   },
 
   // Persistent ISS TLE cache shared by every isolate and location (doc 02 step E).
@@ -39,9 +39,9 @@
   // 60 requests per 60 s (the site calls /api once per page load). namespace_id is an
   // arbitrary id unique within the account (the MCP Worker uses 1001).
   "ratelimits": [
-    { "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+    { "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
   ],
 
   // Logs and traces of 1 request in 10: enough to watch the Worker, bounded under abuse.
-  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
 }

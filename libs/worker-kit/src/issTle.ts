@@ -6,11 +6,10 @@ import { createLogger } from "./logger";
 
 const logger = createLogger("iss-tle");
 
-const CELESTRAK_URL =
-  "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE";
+const CELESTRAK_URL = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE";
 // Fallback TLE source when CelesTrak is unreachable or blocks the host (doc 02 step E).
 const WHERETHEISS_URL = "https://api.wheretheiss.at/v1/satellites/25544/tles";
-const TTL_MS = 24 * 60 * 60 * 1000;       // 24 h
+const TTL_MS = 24 * 60 * 60 * 1000; // 24 h
 const RETRY_COOLDOWN_MS = 30 * 60 * 1000; // 30 min after a failure
 /** A source that does not answer within this delay counts as failed. */
 const FETCH_TIMEOUT_MS = 5_000;
@@ -131,7 +130,11 @@ function snapshotWithMeta(): TleWithMeta {
 }
 
 /** The in-memory cache entry with its provenance. */
-function cachedWithMeta(entry: { tle: ParsedTle; fetchedAt: number; origin: TleOrigin }): TleWithMeta {
+function cachedWithMeta(entry: {
+  tle: ParsedTle;
+  fetchedAt: number;
+  origin: TleOrigin;
+}): TleWithMeta {
   // fetchedAt 0 marks the snapshot stored after a double failure.
   if (entry.fetchedAt === 0) return snapshotWithMeta();
   return { tle: entry.tle, origin: entry.origin, fetchedAt: new Date(entry.fetchedAt) };
@@ -261,4 +264,3 @@ async function fetchWhereTheIss(
     return null;
   }
 }
-

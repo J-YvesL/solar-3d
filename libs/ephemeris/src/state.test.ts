@@ -48,15 +48,14 @@ describe("state", () => {
     const noon = (await computeBodyStates(new Date("2026-06-11T12:00:00Z"))).find(
       (b) => b.id === "earth",
     )!;
-    expect(
-      subSolarLongitude(noon.orbitalAngleDeg!, noon.rotationAngleDeg),
-    ).toBeCloseTo(0.74, 1);
+    expect(subSolarLongitude(noon.orbitalAngleDeg!, noon.rotationAngleDeg)).toBeCloseTo(0.74, 1);
 
     const midnight = (await computeBodyStates(new Date("2026-06-11T00:00:00Z"))).find(
       (b) => b.id === "earth",
     )!;
-    expect(
-      subSolarLongitude(midnight.orbitalAngleDeg!, midnight.rotationAngleDeg),
-    ).toBeCloseTo(180.75, 1);
+    expect(subSolarLongitude(midnight.orbitalAngleDeg!, midnight.rotationAngleDeg)).toBeCloseTo(
+      180.75,
+      1,
+    );
   });
 });

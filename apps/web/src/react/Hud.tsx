@@ -25,9 +25,7 @@ export function Hud({ focused, onBack, locale }: Props) {
         </button>
       )}
 
-      {!focused && (
-        <p className="hint-line">{t(locale, "hint")}</p>
-      )}
+      {!focused && <p className="hint-line">{t(locale, "hint")}</p>}
 
       <footer className="footer">
         <span>{displayVersion(__APP_VERSION__)}</span>

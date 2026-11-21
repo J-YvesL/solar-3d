@@ -55,10 +55,7 @@ describe("bodies data", () => {
     const colorRegex = /^#[0-9A-F]{6}$/i;
     for (const body of BODIES) {
       expect(bodyInfo[body.id], `missing info for ${body.id}`).toBeDefined();
-      expect(
-        colorRegex.test(body.color),
-        `invalid color for ${body.id}: ${body.color}`,
-      ).toBe(true);
+      expect(colorRegex.test(body.color), `invalid color for ${body.id}: ${body.color}`).toBe(true);
     }
   });
 
@@ -90,38 +87,38 @@ describe("bodies data", () => {
 
   it("21: localized files cover all 32 ids with non-empty fields and correct names (doc 09)", () => {
     const expectedNames: Record<string, { fr: string; es: string; it: string; de: string }> = {
-      sun:       { fr: "Soleil",   es: "Sol",      it: "Sole",     de: "Sonne"   },
-      mercury:   { fr: "Mercure",  es: "Mercurio", it: "Mercurio", de: "Merkur"  },
-      venus:     { fr: "Vénus",    es: "Venus",    it: "Venere",   de: "Venus"   },
-      earth:     { fr: "Terre",    es: "Tierra",   it: "Terra",    de: "Erde"    },
-      mars:      { fr: "Mars",     es: "Marte",    it: "Marte",    de: "Mars"    },
-      jupiter:   { fr: "Jupiter",  es: "Júpiter",  it: "Giove",    de: "Jupiter" },
-      saturn:    { fr: "Saturne",  es: "Saturno",  it: "Saturno",  de: "Saturn"  },
-      uranus:    { fr: "Uranus",   es: "Urano",    it: "Urano",    de: "Uranus"  },
-      neptune:   { fr: "Neptune",  es: "Neptuno",  it: "Nettuno",  de: "Neptun"  },
-      moon:      { fr: "Lune",     es: "Luna",     it: "Luna",     de: "Mond"    },
-      phobos:    { fr: "Phobos",   es: "Fobos",    it: "Fobos",    de: "Phobos"  },
-      deimos:    { fr: "Déimos",   es: "Deimos",   it: "Deimos",   de: "Deimos"  },
-      io:        { fr: "Io",       es: "Ío",       it: "Io",       de: "Io"      },
-      europa:    { fr: "Europe",   es: "Europa",   it: "Europa",   de: "Europa"  },
-      ganymede:  { fr: "Ganymède", es: "Ganimedes",it: "Ganimede", de: "Ganymed" },
-      callisto:  { fr: "Callisto", es: "Calisto",  it: "Callisto", de: "Kallisto"},
-      mimas:     { fr: "Mimas",    es: "Mimas",    it: "Mimante",  de: "Mimas"   },
-      enceladus: { fr: "Encelade", es: "Encélado", it: "Encelado", de: "Enceladus"},
-      tethys:    { fr: "Téthys",   es: "Tetis",    it: "Teti",     de: "Tethys"  },
-      dione:     { fr: "Dioné",    es: "Dione",    it: "Dione",    de: "Dione"   },
-      rhea:      { fr: "Rhéa",     es: "Rea",      it: "Rea",      de: "Rhea"    },
-      titan:     { fr: "Titan",    es: "Titán",    it: "Titano",   de: "Titan"   },
-      iapetus:   { fr: "Japet",    es: "Jápeto",   it: "Giapeto",  de: "Iapetus" },
-      miranda:   { fr: "Miranda",  es: "Miranda",  it: "Miranda",  de: "Miranda" },
-      ariel:     { fr: "Ariel",    es: "Ariel",    it: "Ariele",   de: "Ariel"   },
-      umbriel:   { fr: "Umbriel",  es: "Umbriel",  it: "Umbriel",  de: "Umbriel" },
-      titania:   { fr: "Titania",  es: "Titania",  it: "Titania",  de: "Titania" },
-      oberon:    { fr: "Obéron",   es: "Oberón",   it: "Oberon",   de: "Oberon"  },
-      triton:    { fr: "Triton",   es: "Tritón",   it: "Tritone",  de: "Triton"  },
-      charon:    { fr: "Charon",   es: "Caronte",  it: "Caronte",  de: "Charon"  },
-      pluto:     { fr: "Pluton",   es: "Plutón",   it: "Plutone",  de: "Pluto"   },
-      iss:       { fr: "ISS",      es: "ISS",      it: "ISS",      de: "ISS"     },
+      sun: { fr: "Soleil", es: "Sol", it: "Sole", de: "Sonne" },
+      mercury: { fr: "Mercure", es: "Mercurio", it: "Mercurio", de: "Merkur" },
+      venus: { fr: "Vénus", es: "Venus", it: "Venere", de: "Venus" },
+      earth: { fr: "Terre", es: "Tierra", it: "Terra", de: "Erde" },
+      mars: { fr: "Mars", es: "Marte", it: "Marte", de: "Mars" },
+      jupiter: { fr: "Jupiter", es: "Júpiter", it: "Giove", de: "Jupiter" },
+      saturn: { fr: "Saturne", es: "Saturno", it: "Saturno", de: "Saturn" },
+      uranus: { fr: "Uranus", es: "Urano", it: "Urano", de: "Uranus" },
+      neptune: { fr: "Neptune", es: "Neptuno", it: "Nettuno", de: "Neptun" },
+      moon: { fr: "Lune", es: "Luna", it: "Luna", de: "Mond" },
+      phobos: { fr: "Phobos", es: "Fobos", it: "Fobos", de: "Phobos" },
+      deimos: { fr: "Déimos", es: "Deimos", it: "Deimos", de: "Deimos" },
+      io: { fr: "Io", es: "Ío", it: "Io", de: "Io" },
+      europa: { fr: "Europe", es: "Europa", it: "Europa", de: "Europa" },
+      ganymede: { fr: "Ganymède", es: "Ganimedes", it: "Ganimede", de: "Ganymed" },
+      callisto: { fr: "Callisto", es: "Calisto", it: "Callisto", de: "Kallisto" },
+      mimas: { fr: "Mimas", es: "Mimas", it: "Mimante", de: "Mimas" },
+      enceladus: { fr: "Encelade", es: "Encélado", it: "Encelado", de: "Enceladus" },
+      tethys: { fr: "Téthys", es: "Tetis", it: "Teti", de: "Tethys" },
+      dione: { fr: "Dioné", es: "Dione", it: "Dione", de: "Dione" },
+      rhea: { fr: "Rhéa", es: "Rea", it: "Rea", de: "Rhea" },
+      titan: { fr: "Titan", es: "Titán", it: "Titano", de: "Titan" },
+      iapetus: { fr: "Japet", es: "Jápeto", it: "Giapeto", de: "Iapetus" },
+      miranda: { fr: "Miranda", es: "Miranda", it: "Miranda", de: "Miranda" },
+      ariel: { fr: "Ariel", es: "Ariel", it: "Ariele", de: "Ariel" },
+      umbriel: { fr: "Umbriel", es: "Umbriel", it: "Umbriel", de: "Umbriel" },
+      titania: { fr: "Titania", es: "Titania", it: "Titania", de: "Titania" },
+      oberon: { fr: "Obéron", es: "Oberón", it: "Oberon", de: "Oberon" },
+      triton: { fr: "Triton", es: "Tritón", it: "Tritone", de: "Triton" },
+      charon: { fr: "Charon", es: "Caronte", it: "Caronte", de: "Charon" },
+      pluto: { fr: "Pluton", es: "Plutón", it: "Plutone", de: "Pluto" },
+      iss: { fr: "ISS", es: "ISS", it: "ISS", de: "ISS" },
     };
 
     const langs = [

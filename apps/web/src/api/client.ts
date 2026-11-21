@@ -1,5 +1,10 @@
 import type { BodiesResponse, BodyDto, Locale } from "@solar/contracts";
-import { displayRadius, orbitDisplayRadius, moonOrbitDisplayRadius, satelliteOrbitDisplayRadius } from "../domain/scaling";
+import {
+  displayRadius,
+  orbitDisplayRadius,
+  moonOrbitDisplayRadius,
+  satelliteOrbitDisplayRadius,
+} from "../domain/scaling";
 import { isPlanetLike, type Body } from "../domain/types";
 
 const AU_KM = 149_597_870.7;

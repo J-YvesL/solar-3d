@@ -17,7 +17,12 @@ import "./styles.css";
 type AppState =
   | { phase: "loading" }
   | { phase: "error"; message: string }
-  | { phase: "ready"; model: SolarSystemModel; textures: Map<string, Texture>; gltfs: Map<string, Group> };
+  | {
+      phase: "ready";
+      model: SolarSystemModel;
+      textures: Map<string, Texture>;
+      gltfs: Map<string, Group>;
+    };
 
 export function App() {
   const locale: Locale = useMemo(() => resolveLocale(navigator.language), []);

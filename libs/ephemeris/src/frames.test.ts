@@ -23,8 +23,7 @@ describe("equatorialToEcliptic", () => {
       O = 247.4627;
     const d = Math.PI / 180;
     const cosIp =
-      Math.sin(i * d) * Math.cos(O * d) * Math.sin(EPS * d) +
-      Math.cos(i * d) * Math.cos(EPS * d);
+      Math.sin(i * d) * Math.cos(O * d) * Math.sin(EPS * d) + Math.cos(i * d) * Math.cos(EPS * d);
     const expectedIp = (Math.acos(cosIp) * 180) / Math.PI;
     const r = equatorialToEcliptic(i, O, 0, EPS);
     expect(r.inclinationDeg).toBeCloseTo(expectedIp, 3);

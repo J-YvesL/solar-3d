@@ -52,7 +52,7 @@ describe("GET /api/bodies", () => {
     const res = await get("/api/bodies?date=2000-01-01T12:00:00Z");
     expect(res.status).toBe(200);
     const earth = byId(res.body.bodies, "earth");
-    expect(earth.orbitalAngleDeg).toBeCloseTo(100.380, 2);
+    expect(earth.orbitalAngleDeg).toBeCloseTo(100.38, 2);
   });
 
   it("17: invalid date → 400 with error message", async () => {
@@ -68,9 +68,7 @@ describe("GET /api/bodies", () => {
     expect(resFr.status).toBe(200);
     const earth = byId(resFr.body.bodies, "earth");
     expect(earth.name).toBe("Terre");
-    expect(earth.info.description).not.toBe(
-      byId(resEn.body.bodies, "earth").info.description,
-    );
+    expect(earth.info.description).not.toBe(byId(resEn.body.bodies, "earth").info.description);
     expect(earth.orbitalAngleDeg).toBeCloseTo(
       byId(resEn.body.bodies, "earth").orbitalAngleDeg ?? Number.NaN,
       5,

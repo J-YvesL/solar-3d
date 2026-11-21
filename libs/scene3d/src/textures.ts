@@ -68,7 +68,5 @@ export async function preloadTextures({ baseUrl = "", only }: TextureOptions = {
     ...(wanted(CLOUD_TEXTURE) ? [load(CLOUD_TEXTURE, "jpg", THREE.NoColorSpace)] : []),
   ]);
 
-  return new Map(
-    entries.filter((e): e is readonly [string, THREE.Texture] => e !== null),
-  );
+  return new Map(entries.filter((e): e is readonly [string, THREE.Texture] => e !== null));
 }

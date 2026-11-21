@@ -175,17 +175,50 @@ describe("buildPanelContent", () => {
 });
 
 describe("panelContextFor", () => {
-  const sun = body({ id: "sun", name: "Soleil", type: "star", parentId: null, semiMajorAxisKm: null });
+  const sun = body({
+    id: "sun",
+    name: "Soleil",
+    type: "star",
+    parentId: null,
+    semiMajorAxisKm: null,
+  });
   const earth = body({ id: "earth", name: "Terre", parentId: "sun" });
-  const moon = body({ id: "moon", name: "Lune", type: "moon", parentId: "earth", semiMajorAxisKm: 384_400 });
-  const iss = body({ id: "iss", name: "ISS", type: "satellite", parentId: "earth", semiMajorAxisKm: 6_797 });
+  const moon = body({
+    id: "moon",
+    name: "Lune",
+    type: "moon",
+    parentId: "earth",
+    semiMajorAxisKm: 384_400,
+  });
+  const iss = body({
+    id: "iss",
+    name: "ISS",
+    type: "satellite",
+    parentId: "earth",
+    semiMajorAxisKm: 6_797,
+  });
   const saturn = body({ id: "saturn", name: "Saturne", parentId: "sun" });
-  const titan = body({ id: "titan", name: "Titan", type: "moon", parentId: "saturn", semiMajorAxisKm: 1_221_870 });
-  const mimas = body({ id: "mimas", name: "Mimas", type: "moon", parentId: "saturn", semiMajorAxisKm: 185_539 });
+  const titan = body({
+    id: "titan",
+    name: "Titan",
+    type: "moon",
+    parentId: "saturn",
+    semiMajorAxisKm: 1_221_870,
+  });
+  const mimas = body({
+    id: "mimas",
+    name: "Mimas",
+    type: "moon",
+    parentId: "saturn",
+    semiMajorAxisKm: 185_539,
+  });
   const all = [sun, earth, moon, iss, saturn, titan, mimas];
 
   it("lists a planet's moons nearest first, without satellites", () => {
-    expect(panelContextFor(saturn, all)).toEqual({ parentName: "Soleil", moonNames: ["Mimas", "Titan"] });
+    expect(panelContextFor(saturn, all)).toEqual({
+      parentName: "Soleil",
+      moonNames: ["Mimas", "Titan"],
+    });
     expect(panelContextFor(earth, all).moonNames).toEqual(["Lune"]);
   });
 

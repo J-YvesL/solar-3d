@@ -57,7 +57,11 @@ await MeshoptSimplifier.ready;
 // UV seams (the model has many), Prune drops the small disconnected parts that vanish anyway.
 const simplifier = Object.create(MeshoptSimplifier);
 simplifier.simplify = (indices, positions, stride, target, error, flags = []) =>
-  MeshoptSimplifier.simplify(indices, positions, stride, target, error, [...flags, "Permissive", "Prune"]);
+  MeshoptSimplifier.simplify(indices, positions, stride, target, error, [
+    ...flags,
+    "Permissive",
+    "Prune",
+  ]);
 
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -149,7 +153,8 @@ json.bufferViews.forEach((bv, index) => {
 for (const accessor of json.accessors ?? []) {
   if (accessor.bufferView === undefined) continue;
   const mapped = newIndex.get(accessor.bufferView);
-  if (mapped === undefined) throw new Error(`buffer view ${accessor.bufferView} dropped but still used`);
+  if (mapped === undefined)
+    throw new Error(`buffer view ${accessor.bufferView} dropped but still used`);
   accessor.bufferView = mapped;
 }
 

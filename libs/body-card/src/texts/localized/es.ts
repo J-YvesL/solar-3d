@@ -25,7 +25,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "El «gemelo» de la Tierra en tamaño, envuelta en una aplastante atmósfera de CO₂ con nubes de ácido sulfúrico — el planeta más caliente.",
-      composition: "Cuerpo rocoso; atmósfera de 96,5 % CO₂, presión superficial 92 veces la de la Tierra",
+      composition:
+        "Cuerpo rocoso; atmósfera de 96,5 % CO₂, presión superficial 92 veces la de la Tierra",
       funFact: "Venus gira al revés: su Sol sale por el oeste y se pone por el este.",
     },
   },
@@ -121,7 +122,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "El cuerpo más volcánicamente activo del sistema solar, comprimido por las mareas de Júpiter.",
       composition: "Roca silicatada; superficie de azufre y escarcha de dióxido de azufre",
-      funFact: "Ío tiene cientos de volcanes, algunos con erupciones que alcanzan 500 km de altura.",
+      funFact:
+        "Ío tiene cientos de volcanes, algunos con erupciones que alcanzan 500 km de altura.",
     },
   },
   europa: {
@@ -129,7 +131,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Una luna helada que oculta un océano de agua líquida global bajo su corteza congelada — un objetivo prioritario en la búsqueda de vida.",
-      composition: "Corteza de hielo de agua sobre un océano salado; manto silicatado, núcleo de hierro",
+      composition:
+        "Corteza de hielo de agua sobre un océano salado; manto silicatado, núcleo de hierro",
       funFact:
         "El océano oculto de Europa puede contener el doble de agua que todos los océanos de la Tierra.",
     },
@@ -138,15 +141,15 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     name: "Ganimedes",
     info: {
       description: "La luna más grande del sistema solar — más grande que el planeta Mercurio.",
-      composition: "Aproximadamente la mitad hielo de agua, la mitad roca silicatada; núcleo de hierro",
+      composition:
+        "Aproximadamente la mitad hielo de agua, la mitad roca silicatada; núcleo de hierro",
       funFact: "Ganimedes es la única luna que se sabe que tiene su propio campo magnético.",
     },
   },
   callisto: {
     name: "Calisto",
     info: {
-      description:
-        "Un mundo oscuro y antiguo con la superficie más craterizada del sistema solar.",
+      description: "Un mundo oscuro y antiguo con la superficie más craterizada del sistema solar.",
       composition: "Mezcla de roca y hielo de agua; posible océano subsuperficial",
       funFact:
         "La superficie de Calisto tiene unos 4 000 millones de años — casi sin cambios desde su formación.",
@@ -158,8 +161,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "Una pequeña luna helada cuyo enorme cráter Herschel la hace parecer la Estrella de la Muerte.",
       composition: "Hielo de agua casi puro",
-      funFact:
-        "El cráter Herschel tiene 139 km de ancho — un tercio del propio diámetro de Mimas.",
+      funFact: "El cráter Herschel tiene 139 km de ancho — un tercio del propio diámetro de Mimas.",
     },
   },
   enceladus: {
@@ -176,8 +178,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "Una luna helada de tamaño mediano de Saturno, marcada por el enorme cráter Odiseo y el cañón Ithaca Chasma.",
       composition: "Casi enteramente hielo de agua",
-      funFact:
-        "Ithaca Chasma es un cañón que se extiende tres cuartas partes alrededor de Tetis.",
+      funFact: "Ithaca Chasma es un cañón que se extiende tres cuartas partes alrededor de Tetis.",
     },
   },
   dione: {
@@ -193,7 +194,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   rhea: {
     name: "Rea",
     info: {
-      description: "La segunda luna más grande de Saturno, una fría bola craterizada de hielo y roca.",
+      description:
+        "La segunda luna más grande de Saturno, una fría bola craterizada de hielo y roca.",
       composition: "~75 % hielo de agua, ~25 % roca",
       funFact: "Rea podría haber tenido en algún momento su propio tenue sistema de anillos.",
     },
@@ -220,8 +222,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   miranda: {
     name: "Miranda",
     info: {
-      description:
-        "La luna más extraña de Urano, un confuso mosaico de acantilados y cañones.",
+      description: "La luna más extraña de Urano, un confuso mosaico de acantilados y cañones.",
       composition: "Hielo de agua y roca silicatada",
       funFact:
         "Verona Rupes en Miranda puede ser el acantilado más alto del sistema solar (~20 km).",
@@ -230,7 +231,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   ariel: {
     name: "Ariel",
     info: {
-      description: "La más brillante de las lunas de Urano, con valles y crestas relativamente jóvenes.",
+      description:
+        "La más brillante de las lunas de Urano, con valles y crestas relativamente jóvenes.",
       composition: "Hielo de agua y roca, con posible hielo de amoníaco",
       funFact: "La superficie de Ariel es la más joven de las principales lunas de Urano.",
     },
@@ -266,7 +268,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "La gran luna de Neptuno, orbitando en sentido contrario — casi con certeza un objeto capturado del cinturón de Kuiper.",
-      composition: "Superficie de hielo de nitrógeno sobre roca y metal; tenue atmósfera de nitrógeno",
+      composition:
+        "Superficie de hielo de nitrógeno sobre roca y metal; tenue atmósfera de nitrógeno",
       funFact:
         "La órbita retrógrada de Tritón significa que las mareas de Neptuno acabarán por desgarrarlo.",
     },

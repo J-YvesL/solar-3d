@@ -6,7 +6,7 @@ import { mod360, solveKepler, trueAnomaly, planetOrbitalAngle } from "./kepler";
 describe("kepler", () => {
   it("3: Earth @ J2000 → orbitalAngleDeg ≈ 100.380", () => {
     const angle = planetOrbitalAngle("earth", new Date("2000-01-01T12:00:00Z"));
-    expect(angle).toBeCloseTo(100.380, 2);
+    expect(angle).toBeCloseTo(100.38, 2);
   });
 
   it("4: Earth @ 2026-01-03T18:00:00Z (perihelion) → M ≈ 0, orbitalAngleDeg ≈ 103.012", () => {
@@ -41,7 +41,16 @@ describe("kepler", () => {
 
   it("8: output always in [0, 360) for a date far in the past", () => {
     const date = new Date("1900-01-01T00:00:00Z");
-    for (const id of ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune"] as const) {
+    for (const id of [
+      "mercury",
+      "venus",
+      "earth",
+      "mars",
+      "jupiter",
+      "saturn",
+      "uranus",
+      "neptune",
+    ] as const) {
       const angle = planetOrbitalAngle(id, date);
       expect(angle).toBeGreaterThanOrEqual(0);
       expect(angle).toBeLessThan(360);

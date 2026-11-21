@@ -25,7 +25,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Le « jumeau » de la Terre en taille, enveloppé dans une atmosphère de CO₂ écrasante avec des nuages d'acide sulfurique — la planète la plus chaude.",
-      composition: "Corps rocheux ; atmosphère de 96,5 % CO₂, pression de surface 92 fois celle de la Terre",
+      composition:
+        "Corps rocheux ; atmosphère de 96,5 % CO₂, pression de surface 92 fois celle de la Terre",
       funFact: "Vénus tourne à l'envers : son Soleil se lève à l'ouest et se couche à l'est.",
     },
   },
@@ -122,7 +123,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "Le corps le plus volcaniquement actif du système solaire, comprimé par les marées de Jupiter.",
       composition: "Roche silicatée ; surface de soufre et givre de dioxyde de soufre",
-      funFact: "Io possède des centaines de volcans, certains éjectant des panaches à 500 km de hauteur.",
+      funFact:
+        "Io possède des centaines de volcans, certains éjectant des panaches à 500 km de hauteur.",
     },
   },
   europa: {
@@ -177,14 +179,14 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "Une lune glacée de taille moyenne de Saturne, marquée par l'énorme cratère Odysseus et le canyon Ithaca Chasma.",
       composition: "Glace d'eau presque entièrement",
-      funFact:
-        "Ithaca Chasma est un canyon qui s'étend sur les trois quarts du tour de Téthys.",
+      funFact: "Ithaca Chasma est un canyon qui s'étend sur les trois quarts du tour de Téthys.",
     },
   },
   dione: {
     name: "Dioné",
     info: {
-      description: "Une lune glacée de Saturne striée de brillantes falaises de glace « vaporeuses ».",
+      description:
+        "Une lune glacée de Saturne striée de brillantes falaises de glace « vaporeuses ».",
       composition: "Principalement de la glace d'eau avec un noyau rocheux",
       funFact:
         "Les stries vaporeuses de Dioné sont des falaises de glace de plusieurs centaines de mètres de hauteur.",
@@ -193,7 +195,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   rhea: {
     name: "Rhéa",
     info: {
-      description: "La deuxième plus grande lune de Saturne, une boule froide et cratérisée de glace et de roche.",
+      description:
+        "La deuxième plus grande lune de Saturne, une boule froide et cratérisée de glace et de roche.",
       composition: "~75 % de glace d'eau, ~25 % de roche",
       funFact: "Rhéa aurait autrefois pu posséder son propre faible système d'anneaux.",
     },
@@ -213,23 +216,26 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "La lune à deux faces de Saturne : un hémisphère est aussi sombre que du charbon, l'autre aussi brillant que la neige.",
-      composition: "Principalement de la glace d'eau ; revêtement sombre riche en carbone d'un côté",
-      funFact: "Japet possède une mystérieuse chaîne de montagnes équatoriale atteignant 13 km de hauteur.",
+      composition:
+        "Principalement de la glace d'eau ; revêtement sombre riche en carbone d'un côté",
+      funFact:
+        "Japet possède une mystérieuse chaîne de montagnes équatoriale atteignant 13 km de hauteur.",
     },
   },
   miranda: {
     name: "Miranda",
     info: {
-      description: "La lune la plus étrange d'Uranus, un patchwork désordonné de falaises et de canyons.",
+      description:
+        "La lune la plus étrange d'Uranus, un patchwork désordonné de falaises et de canyons.",
       composition: "Glace d'eau et roche silicatée",
-      funFact:
-        "Verona Rupes sur Miranda serait la plus haute falaise du système solaire (~20 km).",
+      funFact: "Verona Rupes sur Miranda serait la plus haute falaise du système solaire (~20 km).",
     },
   },
   ariel: {
     name: "Ariel",
     info: {
-      description: "La plus brillante des lunes d'Uranus, avec des vallées et des crêtes relativement jeunes.",
+      description:
+        "La plus brillante des lunes d'Uranus, avec des vallées et des crêtes relativement jeunes.",
       composition: "Glace d'eau et roche, avec possible glace d'ammoniac",
       funFact: "La surface d'Ariel est la plus jeune parmi les principales lunes d'Uranus.",
     },

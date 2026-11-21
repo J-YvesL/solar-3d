@@ -3,10 +3,8 @@ import { parseTle, deriveCircularElements, issTleProblem, raanRateDegPerDay } fr
 import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "./data/issTle";
 
 // Reference TLE from doc 02 step E (used for expected-value tests)
-const REF_LINE1 =
-  "1 25544U 98067A   24001.50000000  .00016717  00000-0  30571-3 0  9991";
-const REF_LINE2 =
-  "2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.49512571429723";
+const REF_LINE1 = "1 25544U 98067A   24001.50000000  .00016717  00000-0  30571-3 0  9991";
+const REF_LINE2 = "2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.49512571429723";
 
 describe("parseTle — test 22", () => {
   it("parses all fields from the reference TLE", () => {
@@ -15,7 +13,7 @@ describe("parseTle — test 22", () => {
     expect(tle.inclination).toBeCloseTo(51.6416, 4);
     expect(tle.raan).toBeCloseTo(247.4627, 4);
     expect(tle.eccentricity).toBeCloseTo(0.0006703, 7);
-    expect(tle.argPerigee).toBeCloseTo(130.5360, 4);
+    expect(tle.argPerigee).toBeCloseTo(130.536, 4);
     expect(tle.meanAnomaly).toBeCloseTo(325.0288, 4);
     expect(tle.meanMotion).toBeCloseTo(15.49512571, 5);
   });
@@ -45,7 +43,6 @@ describe("raanRateDegPerDay — J2 nodal regression", () => {
     expect(raanRateDegPerDay(tle, semiMajorAxisKm)).toBeCloseTo(-4.96, 1);
   });
 });
-
 
 describe("issTleProblem — fetched TLE validation", () => {
   it("accepts the committed snapshot", () => {

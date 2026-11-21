@@ -3,12 +3,31 @@ import { t, type UiKey } from "./strings";
 import { SUPPORTED_LOCALES } from "./locale";
 
 const ALL_KEYS: UiKey[] = [
-  "loading", "errorTitle", "retry", "back", "hint",
-  "localTime", "composition", "radius", "orbitalPeriod", "dayLength",
-  "distanceFromSun", "distanceFromParent", "moons",
-  "hours", "days", "years",
-  "typeStar", "typePlanet", "typeDwarfPlanet", "typeMoon", "typeSatellite",
-  "madeBy", "widgetLoading", "widgetError", "openInSite",
+  "loading",
+  "errorTitle",
+  "retry",
+  "back",
+  "hint",
+  "localTime",
+  "composition",
+  "radius",
+  "orbitalPeriod",
+  "dayLength",
+  "distanceFromSun",
+  "distanceFromParent",
+  "moons",
+  "hours",
+  "days",
+  "years",
+  "typeStar",
+  "typePlanet",
+  "typeDwarfPlanet",
+  "typeMoon",
+  "typeSatellite",
+  "madeBy",
+  "widgetLoading",
+  "widgetError",
+  "openInSite",
 ];
 
 describe("t — completeness", () => {

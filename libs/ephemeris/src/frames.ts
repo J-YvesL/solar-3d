@@ -36,11 +36,7 @@ function dot(a: Vec3, b: Vec3): number {
 }
 
 function cross(a: Vec3, b: Vec3): Vec3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 function mod360(x: number): number {
@@ -79,8 +75,7 @@ export function equatorialToEcliptic(
   const nodeEcl = Math.atan2(normal[0], -normal[1]) * RAD;
 
   const nodeVec: Vec3 = [Math.cos(nodeEcl * DEG), Math.sin(nodeEcl * DEG), 0];
-  const delta =
-    Math.atan2(dot(normal, cross(nodeVec, uZero)), dot(nodeVec, uZero)) * RAD;
+  const delta = Math.atan2(dot(normal, cross(nodeVec, uZero)), dot(nodeVec, uZero)) * RAD;
 
   return {
     inclinationDeg: inclEcl,

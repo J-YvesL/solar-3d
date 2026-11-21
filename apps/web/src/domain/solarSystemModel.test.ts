@@ -31,8 +31,16 @@ describe("SolarSystemModel", () => {
   describe("childrenOf", () => {
     it("returns moons ordered by semiMajorAxisKm ascending", () => {
       const planet = makeBody("planet1");
-      const moonFar = makeBody("far", { type: "moon", parentId: "planet1", semiMajorAxisKm: 500_000 });
-      const moonNear = makeBody("near", { type: "moon", parentId: "planet1", semiMajorAxisKm: 100_000 });
+      const moonFar = makeBody("far", {
+        type: "moon",
+        parentId: "planet1",
+        semiMajorAxisKm: 500_000,
+      });
+      const moonNear = makeBody("near", {
+        type: "moon",
+        parentId: "planet1",
+        semiMajorAxisKm: 100_000,
+      });
       const model = new SolarSystemModel([planet, moonFar, moonNear], "2000-01-01T12:00:00Z");
       const children = model.childrenOf("planet1");
       expect(children.map((b) => b.id)).toEqual(["near", "far"]);

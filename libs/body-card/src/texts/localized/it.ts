@@ -74,8 +74,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Un gigante di ghiaccio che ruota di fianco, con un colore ciano pallido dovuto al metano nella sua atmosfera.",
-      composition:
-        "«Ghiacci» di acqua, metano e ammoniaca su un nucleo roccioso; atmosfera H₂/He",
+      composition: "«Ghiacci» di acqua, metano e ammoniaca su un nucleo roccioso; atmosfera H₂/He",
       funFact:
         "L'asse di Urano è inclinato di 98°: ogni polo riceve 42 anni di luce del giorno, poi 42 anni di notte.",
     },
@@ -131,7 +130,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Un satellite ghiacciato che nasconde un oceano globale di acqua liquida sotto il suo guscio congelato — un obiettivo prioritario nella ricerca della vita.",
-      composition: "Crosta di ghiaccio d'acqua su un oceano salato; mantello silicatico, nucleo di ferro",
+      composition:
+        "Crosta di ghiaccio d'acqua su un oceano salato; mantello silicatico, nucleo di ferro",
       funFact:
         "L'oceano nascosto di Europa potrebbe contenere il doppio dell'acqua di tutti gli oceani terrestri.",
     },
@@ -147,8 +147,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   callisto: {
     name: "Callisto",
     info: {
-      description:
-        "Un mondo scuro e antico con la superficie più craterizzata del sistema solare.",
+      description: "Un mondo scuro e antico con la superficie più craterizzata del sistema solare.",
       composition: "Miscela di roccia e ghiaccio d'acqua; possibile oceano sotterraneo",
       funFact:
         "La superficie di Callisto ha circa 4 miliardi di anni — quasi invariata dalla sua formazione.",
@@ -177,8 +176,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "Un satellite ghiacciato di media grandezza di Saturno, segnato dall'enorme cratere Odisseo e dal canyon Ithaca Chasma.",
       composition: "Quasi interamente ghiaccio d'acqua",
-      funFact:
-        "Ithaca Chasma è un canyon che si estende per tre quarti del perimetro di Teti.",
+      funFact: "Ithaca Chasma è un canyon che si estende per tre quarti del perimetro di Teti.",
     },
   },
   dione: {
@@ -187,8 +185,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "Un satellite ghiacciato di Saturno solcato da brillanti scogliere di ghiaccio «vaporose».",
       composition: "Principalmente ghiaccio d'acqua con un nucleo roccioso",
-      funFact:
-        "Le striature vaporose di Dione sono scogliere di ghiaccio alte centinaia di metri.",
+      funFact: "Le striature vaporose di Dione sono scogliere di ghiaccio alte centinaia di metri.",
     },
   },
   rhea: {
@@ -215,15 +212,15 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Il satellite bifronte di Saturno: un emisfero è nero come il carbone, l'altro luminoso come la neve.",
-      composition: "Principalmente ghiaccio d'acqua; rivestimento scuro ricco di carbonio su un lato",
+      composition:
+        "Principalmente ghiaccio d'acqua; rivestimento scuro ricco di carbonio su un lato",
       funFact: "Giapeto ha una misteriosa catena montuosa equatoriale alta fino a 13 km.",
     },
   },
   miranda: {
     name: "Miranda",
     info: {
-      description:
-        "Il satellite più strano di Urano, un caotico mosaico di scogliere e canyon.",
+      description: "Il satellite più strano di Urano, un caotico mosaico di scogliere e canyon.",
       composition: "Ghiaccio d'acqua e roccia silicatica",
       funFact:
         "Verona Rupes su Miranda potrebbe essere la scogliera più alta del sistema solare (~20 km).",
@@ -241,7 +238,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   umbriel: {
     name: "Umbriel",
     info: {
-      description: "Il più scuro dei grandi satelliti di Urano, antico e pesantemente craterizzato.",
+      description:
+        "Il più scuro dei grandi satelliti di Urano, antico e pesantemente craterizzato.",
       composition: "Ghiaccio d'acqua e roccia con materiale superficiale scuro",
       funFact:
         "Un brillante e misterioso anello chiamato il «cheerio fluorescente» si trova nel suo cratere Wunda.",

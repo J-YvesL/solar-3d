@@ -20,9 +20,7 @@ export async function preloadModels({ baseUrl = "" }: AssetOptions = {}): Promis
   const loader = new GLTFLoader();
 
   try {
-    const { MeshoptDecoder } = await import(
-      "three/examples/jsm/libs/meshopt_decoder.module.js"
-    );
+    const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
     await (MeshoptDecoder as { ready: Promise<void> }).ready;
     loader.setMeshoptDecoder(MeshoptDecoder);
   } catch {

@@ -45,7 +45,12 @@ export const showBodyOutput = z.object({
   epochIso: z.string().describe("Instant of the orbital state (UTC)."),
   lang: z.enum(LOCALES),
   body: z
-    .looseObject({ id: z.string(), name: z.string(), type: z.string(), parentId: z.string().nullable() })
+    .looseObject({
+      id: z.string(),
+      name: z.string(),
+      type: z.string(),
+      parentId: z.string().nullable(),
+    })
     .describe("The body as served by /api/bodies (BodyDto), texts in `lang`."),
   parent: namedBody.nullable(),
   moons: z.array(namedBody).describe("Moons of the body, nearest first (type moon only)."),

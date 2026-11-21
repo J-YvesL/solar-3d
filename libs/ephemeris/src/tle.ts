@@ -1,18 +1,18 @@
 import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "./data/issTle";
 export interface ParsedTle {
   epochDate: Date;
-  inclination: number;  // deg
-  raan: number;         // deg (right ascension of ascending node)
+  inclination: number; // deg
+  raan: number; // deg (right ascension of ascending node)
   eccentricity: number;
-  argPerigee: number;   // deg
-  meanAnomaly: number;  // deg
-  meanMotion: number;   // rev/day
+  argPerigee: number; // deg
+  meanAnomaly: number; // deg
+  meanMotion: number; // rev/day
 }
 
 export interface CircularElements {
   orbitalPeriodDays: number;
   semiMajorAxisKm: number;
-  u0: number;  // argument of latitude at TLE epoch (deg)
+  u0: number; // argument of latitude at TLE epoch (deg)
 }
 
 // Standard gravitational parameter for Earth (km³/s²)
@@ -45,17 +45,21 @@ function tleChecksum(line: string): number {
  */
 export function issTleProblem(line1: string, line2: string): string | null {
   if (!line1.startsWith("1 25544") || !line2.startsWith("2 25544")) return "not the ISS (25544)";
-  if (line1.length !== TLE_LINE_LENGTH || line2.length !== TLE_LINE_LENGTH) return "bad line length";
+  if (line1.length !== TLE_LINE_LENGTH || line2.length !== TLE_LINE_LENGTH)
+    return "bad line length";
   for (const line of [line1, line2]) {
     if (tleChecksum(line) !== Number(line.slice(TLE_LINE_LENGTH - 1))) return "bad checksum";
   }
   const tle = parseTle(line1, line2);
   const plausible =
     Number.isFinite(tle.epochDate.getTime()) &&
-    tle.inclination > 0 && tle.inclination < 180 &&
-    tle.eccentricity >= 0 && tle.eccentricity < 0.1 &&
+    tle.inclination > 0 &&
+    tle.inclination < 180 &&
+    tle.eccentricity >= 0 &&
+    tle.eccentricity < 0.1 &&
     [tle.raan, tle.argPerigee, tle.meanAnomaly].every((deg) => deg >= 0 && deg <= 360) &&
-    tle.meanMotion > 14 && tle.meanMotion < 17; // low Earth orbit, rev/day
+    tle.meanMotion > 14 &&
+    tle.meanMotion < 17; // low Earth orbit, rev/day
   return plausible ? null : "implausible orbital elements";
 }
 
@@ -69,9 +73,7 @@ export function parseTle(line1: string, line2: string): ParsedTle {
   const epochYY = parseInt(epochStr.slice(0, 2), 10);
   const epochYear = epochYY <= 56 ? 2000 + epochYY : 1900 + epochYY;
   const dayOfYear = parseFloat(epochStr.slice(2)); // 1-based fractional
-  const epochDate = new Date(
-    Date.UTC(epochYear, 0, 1) + (dayOfYear - 1) * 86_400_000,
-  );
+  const epochDate = new Date(Date.UTC(epochYear, 0, 1) + (dayOfYear - 1) * 86_400_000);
 
   // Line 2 fields
   const inclination = parseFloat(line2.slice(8, 16));
@@ -91,9 +93,9 @@ export function parseTle(line1: string, line2: string): ParsedTle {
 export function deriveCircularElements(tle: ParsedTle): CircularElements {
   const n = tle.meanMotion; // rev/day
   const orbitalPeriodDays = 1 / n;
-  const T_s = 86_400 / n;  // seconds per revolution
+  const T_s = 86_400 / n; // seconds per revolution
   const semiMajorAxisKm = Math.cbrt(MU_KM3_S2 * (T_s / (2 * Math.PI)) ** 2);
-  const u0 = ((tle.argPerigee + tle.meanAnomaly) % 360 + 360) % 360;
+  const u0 = (((tle.argPerigee + tle.meanAnomaly) % 360) + 360) % 360;
   return { orbitalPeriodDays, semiMajorAxisKm, u0 };
 }
 

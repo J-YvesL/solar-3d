@@ -24,7 +24,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     name: "Venus",
     info: {
       description:
-        "Erds \"Zwilling\" in der Größe, eingehüllt in eine erdrückende CO₂-Atmosphäre mit Schwefelsäurewolken — der heißeste Planet.",
+        'Erds "Zwilling" in der Größe, eingehüllt in eine erdrückende CO₂-Atmosphäre mit Schwefelsäurewolken — der heißeste Planet.',
       composition:
         "Gesteinskörper; Atmosphäre aus 96,5 % CO₂, Oberflächendruck 92-mal so hoch wie auf der Erde",
       funFact: "Venus dreht sich rückwärts: ihre Sonne geht im Westen auf und im Osten unter.",
@@ -44,8 +44,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Der rote Planet, eine kalte Wüstenwelt mit dem größten Vulkan und dem tiefsten Canyon im Sonnensystem.",
-      composition:
-        "Eisenreicher Basalt; dünne CO₂-Atmosphäre (weniger als 1 % des Erddrucks)",
+      composition: "Eisenreicher Basalt; dünne CO₂-Atmosphäre (weniger als 1 % des Erddrucks)",
       funFact: "Der Olympus Mons auf dem Mars ist etwa 2,5-mal so hoch wie der Mount Everest.",
     },
   },
@@ -55,8 +54,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description:
         "Der größte Planet — ein Gasriese, dessen Großer Roter Fleck ein Sturm größer als die Erde ist, der seit Jahrhunderten tobt.",
       composition: "~90 % Wasserstoff, ~10 % Helium; möglicher Gesteinskern",
-      funFact:
-        "Jupiter ist mehr als doppelt so massereich wie alle anderen Planeten zusammen.",
+      funFact: "Jupiter ist mehr als doppelt so massereich wie alle anderen Planeten zusammen.",
     },
   },
   saturn: {
@@ -64,8 +62,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Der Gasriese mit Ringen: seine spektakulären Ringe bestehen aus zahllosen Eis- und Gesteinsfragmenten.",
-      composition:
-        "~96 % Wasserstoff, ~3 % Helium; eisige Ringpartikel von Metern bis Zentimetern",
+      composition: "~96 % Wasserstoff, ~3 % Helium; eisige Ringpartikel von Metern bis Zentimetern",
       funFact:
         "Saturns mittlere Dichte ist geringer als die von Wasser — er würde in einer ausreichend großen Badewanne schwimmen.",
     },
@@ -75,8 +72,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Ein Eisriese, der auf der Seite rotiert, mit einer blassen Cyanfarbe durch Methan in seiner Atmosphäre.",
-      composition:
-        "Wasser-, Methan- und Ammoniak-\"Eise\" über einem Gesteinskern; H₂/He-Atmosphäre",
+      composition: 'Wasser-, Methan- und Ammoniak-"Eise" über einem Gesteinskern; H₂/He-Atmosphäre',
       funFact:
         "Uranus' Achse ist um 98° geneigt: jeder Pol erhält 42 Jahre Tageslicht, dann 42 Jahre Nacht.",
     },
@@ -105,7 +101,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description:
         "Der größere und nähere der beiden kleinen Monde des Mars, der schneller als der Mars rotiert.",
-      composition: "Kohlenstoffreiches Gestein und Regolith, möglicherweise ein eingefangener Asteroid",
+      composition:
+        "Kohlenstoffreiches Gestein und Regolith, möglicherweise ein eingefangener Asteroid",
       funFact:
         "Phobos spiraliert langsam nach innen und wird in ~50 Millionen Jahren auf dem Mars aufschlagen oder zerbrechen.",
     },
@@ -142,7 +139,8 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
     info: {
       description: "Der größte Mond im Sonnensystem — größer als der Planet Merkur.",
       composition: "Ungefähr zur Hälfte Wassereis, zur Hälfte Silikatgestein; Eisenkern",
-      funFact: "Ganymed ist der einzige Mond, von dem bekannt ist, dass er ein eigenes Magnetfeld besitzt.",
+      funFact:
+        "Ganymed ist der einzige Mond, von dem bekannt ist, dass er ein eigenes Magnetfeld besitzt.",
     },
   },
   callisto: {
@@ -185,7 +183,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   dione: {
     name: "Dione",
     info: {
-      description: "Ein eisiger Saturnmond, durchzogen von hellen \"hauchigen\" Eiskliffs.",
+      description: 'Ein eisiger Saturnmond, durchzogen von hellen "hauchigen" Eiskliffs.',
       composition: "Überwiegend Wassereis mit einem Gesteinskern",
       funFact: "Diones hauchige Streifen sind Eiskliffs von mehreren hundert Metern Höhe.",
     },
@@ -220,18 +218,15 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
   miranda: {
     name: "Miranda",
     info: {
-      description:
-        "Uranus' seltsamster Mond, ein chaotisches Patchwork aus Klippen und Canyons.",
+      description: "Uranus' seltsamster Mond, ein chaotisches Patchwork aus Klippen und Canyons.",
       composition: "Wassereis und Silikatgestein",
-      funFact:
-        "Verona Rupes auf Miranda könnte die höchste Klippe im Sonnensystem sein (~20 km).",
+      funFact: "Verona Rupes auf Miranda könnte die höchste Klippe im Sonnensystem sein (~20 km).",
     },
   },
   ariel: {
     name: "Ariel",
     info: {
-      description:
-        "Der hellste der Uranus-Monde, mit relativ jungen Tälern und Graten.",
+      description: "Der hellste der Uranus-Monde, mit relativ jungen Tälern und Graten.",
       composition: "Wassereis und Gestein, mit möglichem Ammoniakeis",
       funFact: "Ariels Oberfläche ist die jüngste unter den großen Monden des Uranus.",
     },
@@ -242,7 +237,7 @@ export const localizedBodies: Record<string, { name: string; info: BodyInfo }> =
       description: "Der dunkelste der großen Uranus-Monde, alt und stark verkratert.",
       composition: "Wassereis und Gestein mit dunklem Oberflächenmaterial",
       funFact:
-        "Ein heller, geheimnisvoller Ring namens \"fluoreszenter Cheerio\" befindet sich in seinem Krater Wunda.",
+        'Ein heller, geheimnisvoller Ring namens "fluoreszenter Cheerio" befindet sich in seinem Krater Wunda.',
     },
   },
   titania: {

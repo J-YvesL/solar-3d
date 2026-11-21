@@ -78,7 +78,8 @@ export class Picker {
       this.domElement.style.cursor = "default";
     }
     this.hovered = target;
-    this.hoveredBodyId = hit !== null ? ((hit.userData["bodyId"] as string | undefined) ?? null) : null;
+    this.hoveredBodyId =
+      hit !== null ? ((hit.userData["bodyId"] as string | undefined) ?? null) : null;
     if (this.hovered !== null) {
       if (this.hoveredBodyId !== this.focusedBodyId) setEmissive(this.hovered, 0x222222);
       this.domElement.style.cursor = "pointer";

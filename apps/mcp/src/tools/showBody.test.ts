@@ -31,7 +31,15 @@ describe("show_body — result", () => {
     expect(() => showBodyOutput.parse(out)).not.toThrow();
     expect(out.body.name).toBe("Saturne");
     expect(out.parent).toEqual({ id: "sun", name: "Soleil" });
-    expect(out.moons.map((m) => m.id)).toEqual(["mimas", "enceladus", "tethys", "dione", "rhea", "titan", "iapetus"]);
+    expect(out.moons.map((m) => m.id)).toEqual([
+      "mimas",
+      "enceladus",
+      "tethys",
+      "dione",
+      "rhea",
+      "titan",
+      "iapetus",
+    ]);
     expect(out.epochIso).toBe("2026-06-12T20:00:00.000Z");
   });
 

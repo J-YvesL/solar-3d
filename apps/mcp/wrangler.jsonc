@@ -16,7 +16,7 @@
   // `pnpm dev:worker` overrides it with --var ISS_TLE_OFFLINE:1.
   "vars": {
     "ISS_TLE_OFFLINE": "0",
-    "LOG_LEVEL": "info"
+    "LOG_LEVEL": "info",
   },
 
   // The API Worker's KV namespace: one ISS TLE cache for both Workers (doc 02 step E).
@@ -25,9 +25,13 @@
   // Per-client budget (doc 02), per client IP and counted per Cloudflare location: /mcp
   // 120 requests per 60 s. namespace_id is an arbitrary id unique within the account.
   "ratelimits": [
-    { "name": "MCP_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }
+    {
+      "name": "MCP_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 120, "period": 60 },
+    },
   ],
 
   // Logs and traces of 1 request in 10: enough to watch the Worker, bounded under abuse.
-  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
 }
