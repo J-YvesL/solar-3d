@@ -1,4 +1,7 @@
-// Builds public/models/iss-widget.glb from the committed iss.glb (doc 08), for the MCP widget.
+// Builds the two ISS models from the committed original assets-src/models/iss.glb (doc 08):
+// public/models/iss.glb for the site and public/models/iss-widget.glb for the MCP widget.
+// Both are simplified the same way (steps 1–3 below); the site's keeps the meshopt
+// compression (decoded by WebAssembly, allowed by the site's CSP), the widget's does not.
 //
 // The widget runs in a sandboxed iframe whose CSP forbids WebAssembly and fetching blob: or
 // data: URLs, so it cannot load iss.glb as the site does: its geometry is meshopt-compressed
@@ -12,20 +15,23 @@
 //     block simplification; GLTFLoader then renders the meshes with flat shading, which
 //     gives the same faceted look;
 //  3. weld and simplify (meshoptimizer, permissive across UV seams), then re-quantize;
-//  4. turn every embedded image into a data: URI, which the widget loads as <img>
+//  4. site: re-encode with EXT_meshopt_compression and write iss.glb;
+//  5. widget: turn every embedded image into a data: URI, which the widget loads as <img>
 //     (img-src data:), and write a plain GLB with no compression extension.
 //
-// Usage: node scripts/build-widget-model.mjs — run by `build:widget`; skipped while the
-// output is newer than iss.glb and this script. The output is gitignored.
+// Usage: node scripts/build-models.mjs — run by the site's `dev` and `build` and by
+// `build:widget`; skipped while both outputs are newer than the source and this script.
+// The outputs are gitignored.
 
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, prune, quantize, simplify, weld } from "@gltf-transform/functions";
-import { MeshoptDecoder, MeshoptSimplifier } from "meshoptimizer";
+import { dedup, meshopt, prune, quantize, simplify, weld } from "@gltf-transform/functions";
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 
-const SOURCE = fileURLToPath(new URL("../public/models/iss.glb", import.meta.url));
+const SOURCE = fileURLToPath(new URL("../assets-src/models/iss.glb", import.meta.url));
+const SITE_OUTPUT = fileURLToPath(new URL("../public/models/iss.glb", import.meta.url));
 const OUTPUT = fileURLToPath(new URL("../public/models/iss-widget.glb", import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
 
@@ -33,6 +39,8 @@ const SELF = fileURLToPath(import.meta.url);
 const SIMPLIFY_RATIO = 0.15;
 const SIMPLIFY_ERROR = 0.01;
 const MAX_BYTES = 1024 * 1024;
+/** Budget of the site's model (doc 08). */
+const SITE_MAX_BYTES = 600 * 1024;
 
 const JSON_CHUNK = 0x4e4f534a;
 const BIN_CHUNK = 0x004e4942;
@@ -45,12 +53,13 @@ const mtime = (path) => {
   }
 };
 
-if (mtime(OUTPUT) > Math.max(mtime(SOURCE), mtime(SELF))) {
-  console.log("build-widget-model: iss-widget.glb is up to date");
+if (Math.min(mtime(OUTPUT), mtime(SITE_OUTPUT)) > Math.max(mtime(SOURCE), mtime(SELF))) {
+  console.log("build-models: iss.glb and iss-widget.glb are up to date");
   process.exit(0);
 }
 
 await MeshoptDecoder.ready;
+await MeshoptEncoder.ready;
 await MeshoptSimplifier.ready;
 
 // gltf-transform calls simplify() without these flags: Permissive lets edges collapse across
@@ -65,7 +74,7 @@ simplifier.simplify = (indices, positions, stride, target, error, flags = []) =>
 
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
-  .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
+  .registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
 const doc = await io.read(SOURCE);
 for (const extension of doc.getRoot().listExtensionsUsed()) {
   if (extension.extensionName === "EXT_meshopt_compression") extension.dispose();
@@ -80,6 +89,16 @@ await doc.transform(
   prune(),
   quantize(),
 );
+
+// Widget bytes first (no compression extension), then the site's meshopt-compressed model.
+const widgetBytes = await io.writeBinary(doc);
+await doc.transform(meshopt({ encoder: MeshoptEncoder }));
+const siteGlb = await io.writeBinary(doc);
+if (siteGlb.length > SITE_MAX_BYTES) {
+  throw new Error(`iss.glb is ${siteGlb.length} bytes, over the ${SITE_MAX_BYTES}-byte budget`);
+}
+writeFileSync(SITE_OUTPUT, siteGlb);
+console.log(`build-models: iss.glb written (${(siteGlb.length / 1024).toFixed(0)} KiB)`);
 
 /** Splits a GLB into its JSON document and its binary chunk. */
 function readGlb(bytes) {
@@ -123,7 +142,7 @@ function writeGlb(json, bin) {
 }
 
 // Images become data: URIs; the remaining buffer views are packed into a new binary chunk.
-const { json, bin } = readGlb(await io.writeBinary(doc));
+const { json, bin } = readGlb(widgetBytes);
 const imageViews = new Set();
 for (const image of json.images ?? []) {
   if (image.bufferView === undefined) continue;
@@ -172,4 +191,4 @@ if (glb.length > MAX_BYTES) {
   throw new Error(`iss-widget.glb is ${glb.length} bytes, over the ${MAX_BYTES}-byte budget`);
 }
 writeFileSync(OUTPUT, glb);
-console.log(`build-widget-model: iss-widget.glb written (${(glb.length / 1024).toFixed(0)} KiB)`);
+console.log(`build-models: iss-widget.glb written (${(glb.length / 1024).toFixed(0)} KiB)`);

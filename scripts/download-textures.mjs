@@ -1,7 +1,19 @@
-import { existsSync, mkdirSync, statSync, writeFileSync } from "fs";
-import { join } from "path";
+// Textures (doc 08): downloads the original maps into apps/web/assets-src/textures/ (committed,
+// not deployed), then encodes what the site and the widget load into apps/web/public/textures/:
+// each map as WebP at its original 2k size and as a 1k variant `<name>-1k.webp` (fast first
+// frame, ISS map), Saturn's ring PNG copied as is. Re-encodes only what is older than its source.
+//
+// Usage: pnpm download-textures (offline once the originals are there).
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "fs";
+import { basename, extname, join } from "path";
+import sharp from "sharp";
 
+const SOURCE_DIR = "apps/web/assets-src/textures";
 const TEXTURES_DIR = "apps/web/public/textures";
+/** WebP quality of the encoded maps (doc 08): no visible loss at the scene's scale. */
+const WEBP_QUALITY = 82;
+/** Width of the light variant; the maps are 2:1 equirectangular. */
+const LIGHT_WIDTH = 1024;
 
 const MANIFEST = [
   { file: "sun.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_sun.jpg" },
@@ -38,12 +50,13 @@ const MANIFEST = [
   // are documented in doc 08 ("Pluto & Charon maps").
 ];
 
+mkdirSync(SOURCE_DIR, { recursive: true });
 mkdirSync(TEXTURES_DIR, { recursive: true });
 
 let failed = 0;
 
 for (const { file, url } of MANIFEST) {
-  const dest = join(TEXTURES_DIR, file);
+  const dest = join(SOURCE_DIR, file);
 
   if (existsSync(dest) && statSync(dest).size > 10_000) {
     console.log(`  skip  ${file}`);
@@ -67,4 +80,33 @@ if (failed > 0) {
   console.error(`\n${failed} file(s) failed.`);
   process.exit(1);
 }
-console.log(`\nAll ${MANIFEST.length} textures ready.`);
+
+const mtime = (path) => (existsSync(path) ? statSync(path).mtimeMs : -1);
+
+/** Writes `output` from `source` unless it is already newer. */
+async function encode(source, output, transform) {
+  if (mtime(output) > mtime(source)) return false;
+  writeFileSync(output, await transform(sharp(source)).toBuffer());
+  return true;
+}
+
+let encoded = 0;
+for (const file of readdirSync(SOURCE_DIR).sort()) {
+  const source = join(SOURCE_DIR, file);
+  if (extname(file) === ".png") {
+    // Saturn's ring: a tiny alpha strip, served as is.
+    const output = join(TEXTURES_DIR, file);
+    if (mtime(output) <= mtime(source)) {
+      copyFileSync(source, output);
+      encoded++;
+    }
+    continue;
+  }
+  if (extname(file) !== ".jpg") continue;
+  const name = basename(file, ".jpg");
+  const webp = (image) => image.webp({ quality: WEBP_QUALITY, effort: 6 });
+  if (await encode(source, join(TEXTURES_DIR, `${name}.webp`), webp)) encoded++;
+  const light = (image) => webp(image.resize({ width: LIGHT_WIDTH, height: LIGHT_WIDTH / 2 }));
+  if (await encode(source, join(TEXTURES_DIR, `${name}-1k.webp`), light)) encoded++;
+}
+console.log(`\nAll textures ready (${encoded} file(s) encoded).`);

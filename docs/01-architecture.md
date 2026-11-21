@@ -22,7 +22,8 @@ solar-3d/
 ├── apps/
 │   ├── web/                  # @solar/web — the site: Vite + React + Three.js (doc 04)
 │   │   ├── public/           # textures, models, _headers (CSP, cache, CORS for the MCP widget) — doc 08
-│   │   └── scripts/build-widget-model.mjs  # iss-widget.glb for the MCP widget (doc 08)
+│   │   ├── assets-src/       # original textures and ISS model, committed, not deployed — doc 08
+│   │   └── scripts/build-models.mjs  # ISS models for the site and the MCP widget (doc 08)
 │   ├── api/                  # @solar/api — API Worker: /api/* + the site's static assets (doc 02)
 │   │   └── wrangler.jsonc
 │   └── mcp/                  # @solar/mcp — MCP Worker: /mcp, tools and the embedded widget (doc 02)

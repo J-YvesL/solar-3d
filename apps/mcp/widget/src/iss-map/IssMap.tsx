@@ -108,7 +108,7 @@ export function IssMap({ state, openLink }: Props) {
       <div className="iss-map">
         <svg viewBox="0 0 360 180" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ISS">
           <image
-            href={`${result.assetBaseUrl}/textures/earth.jpg`}
+            href={`${result.assetBaseUrl}/textures/earth-1k.webp`}
             width="360"
             height="180"
             preserveAspectRatio="none"

@@ -136,8 +136,8 @@ moonsGroup
 Two nested groups (yaw first, then inclination) rather than one Euler, which keeps the same unambiguous convention as the tilt group. With the project's angle convention (`x = R·cos θ, z = −R·sin θ`, CCW from +X), the ascending node sits at the local +X axis and `orbitalAngleDeg` is the argument of latitude — exactly what the backend serves (doc 02 step E). The backend serves `inclinationDeg`/`nodeLonDeg`/`orbitalAngleDeg` already converted from the equatorial TLE frame into this ecliptic frame, so the scene renders the ISS over its true sub-satellite point.
 
 - **S23 mesh**: standard moon sphere (`SphereGeometry(0.45, 32, 32)`, flat `color` material — no texture).
-- **S24 mesh**: the committed `iss.glb` (doc 08) replaces the sphere (`prepareSatelliteGltf()` in `@solar/scene3d`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
-- **Fallback**: `iss.glb` missing from the preload map → the S23 sphere is used (doc 08 graceful-fallback policy), `console.warn`, no crash.
+- **S24 mesh**: `iss.glb` (doc 08) replaces the sphere once it has loaded (site: `SceneManager.setSatelliteModel`, after the first frame — see "Boot sequence") (`prepareSatelliteGltf()` in `@solar/scene3d`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
+- **Fallback**: `iss.glb` missing or not loaded yet → the S23 sphere is used (doc 08 graceful-fallback policy), `console.warn`, no crash.
 - Satellite orbit lines: same as moon orbit lines (`opacity 0.25`, focused view only).
 - CameraDirector: nothing changes — a satellite focuses like a moon (`dist = bodyDisplayRadius × 8`).
 
@@ -159,7 +159,7 @@ Every body (sun, planets, moons, ISS) gets an **invisible spherical hitbox** so 
 
 ### Earth night lights (city lights) — story S14
 
-Earth — and **only** Earth — shows the `earth-night.jpg` city lights (doc 08) on its dark hemisphere, masked in the shader so they appear on the night side only and fade out across the terminator. Implemented with `onBeforeCompile` on the existing `MeshStandardMaterial` — no extra mesh.
+Earth — and **only** Earth — shows the `earth-night` city lights (doc 08) on its dark hemisphere, masked in the shader so they appear on the night side only and fade out across the terminator. Implemented with `onBeforeCompile` on the existing `MeshStandardMaterial` — no extra mesh.
 
 **Why not `material.emissive` / `material.emissiveMap`.** The Picker (doc 06) drives `material.emissive` for hover/focus highlighting (`0x222222` on hover, `0x000000` when focused). If the night lights used `emissive` as their carrier, focusing Earth would set it to black and the lights would vanish. The night map is therefore its own `uNightMap` sampler, **added** to `totalEmissiveRadiance`, so it composes independently of whatever emissive highlight the Picker sets:
 
@@ -235,7 +235,7 @@ rings.rotation.x = Math.PI / 2;      // ring plane = equator plane, inside tiltG
 
 ### Earth cloud layer — story S29
 
-Earth — and **only** Earth — carries a translucent cloud layer above its surface: a second sphere, slightly larger than the body, textured with `earth-clouds.jpg` (doc 08). Plain material, no shader.
+Earth — and **only** Earth — carries a translucent cloud layer above its surface: a second sphere, slightly larger than the body, textured with `earth-clouds` (doc 08). Plain material, no shader.
 
 ```ts
 const geo = new THREE.SphereGeometry(earthDisplayRadius * CLOUD_RADIUS_FACTOR, 48, 48);
@@ -254,7 +254,7 @@ clouds.raycast = () => {};            // exclude from picking (see below)
 Constants: `CLOUD_RADIUS_FACTOR = 1.01`, `CLOUD_OPACITY = 0.8` (tunable in `[0.6, 0.9]`).
 
 - **`clouds` is a child of Earth's `bodyMesh`** (not the `tiltGroup`). The `bodyMesh` already carries the per-frame spin (`rotation.y`) and sits under the `tiltGroup`, so the cloud layer inherits **both the exact spin and the axial tilt** → it is geostationary relative to the surface. This matters because the clouds texture is shaped like the continents: any spin mismatch would slowly drift the clouds off the landmasses and look wrong. Inheritance from `bodyMesh` is what keeps them locked. The animation loop needs nothing extra.
-- **Why `alphaMap`, not `map` + low opacity.** `earth-clouds.jpg` is a JPG (no alpha channel): white clouds on a black background. As an `alphaMap` the texture's luminance drives the per-texel alpha (black → transparent clear sky, white → opaque cloud). Used as a plain `map` with a low `opacity` it would instead render as a uniform grey veil darkening the whole globe.
+- **Why `alphaMap`, not `map` + low opacity.** `earth-clouds` is an opaque image (no alpha channel): white clouds on a black background. As an `alphaMap` the texture's luminance drives the per-texel alpha (black → transparent clear sky, white → opaque cloud). Used as a plain `map` with a low `opacity` it would instead render as a uniform grey veil darkening the whole globe.
 - **colorSpace.** The clouds texture is loaded with `THREE.NoColorSpace` (doc 08), not `SRGBColorSpace` — it is data (alpha), so its values are read linearly; sRGB would skew the midtone alpha.
 - **Lit, so it follows the terminator.** `MeshStandardMaterial` is lit by the single `PointLight`, so night-side clouds darken automatically, consistent with the surface and the S14 city lights.
 - **Picking (doc 06, S26).** `updatePickables` traverses `bodyMesh` and collects every child mesh; the cloud sphere, being the outermost geometry (×1.01), would intercept the ray before the surface and break Earth selection. Setting `clouds.raycast = () => {}` keeps it out of raycasts — the spherical hitbox and the surface mesh still drive selection. (Hover's `setEmissive` does traverse onto the cloud mesh, but the additive `0x222222` on a white translucent layer is imperceptible.)
@@ -264,6 +264,16 @@ Constants: `CLOUD_RADIUS_FACTOR = 1.01`, `CLOUD_OPACITY = 0.8` (tunable in `[0.6
 ### Sun glow (bloom)
 
 `EffectComposer` + `RenderPass` + `UnrealBloomPass(resolution, strength 1.1, radius 0.5, threshold 0.85)` from `three/examples/jsm/postprocessing/...`. Render via `composer.render()` (not `renderer.render`). The emissive sun (MeshBasicMaterial, bright texture) exceeds the threshold and glows; textured planets stay mostly below it. If planets visibly glow, raise threshold to 0.9.
+
+## Boot sequence (site)
+
+The site draws its first frame as soon as `/api/bodies` answers; no asset is waited for (doc 04, "App boot"). `SceneManager` builds the scene on **texture slots** (`createTextureSlots()`, doc 08): one texture per name, a 1×1 pixel of the body's flat `color` until its image arrives (transparent black for Saturn's ring, the night lights and the clouds, which therefore show nothing yet). The ISS starts as its S23 sphere. Its `AssetStreamer` (`three/AssetStreamer.ts`) then:
+
+1. loads the **1k** maps of every textured body (`<name>-1k.webp`) and the ring, in parallel — `moon`, `charon`, `earth-night` and `earth-clouds` are deferred (only seen up close);
+2. in idle time (`requestIdleCallback`, `setTimeout` where it is missing): the ISS model (`GLTFLoader` and the meshopt decoder are separate chunks), swapped for the sphere (same tilt group, spin and hitbox), then every map at **2k**, two at a time;
+3. on `focusBody(id)`: the 2k maps of the body and of its moons right away, and the ISS model when the ISS or Earth is focused.
+
+Each image is swapped into its slot as it arrives (`setTextureImage`); a late 1k never replaces a 2k. Once everything has loaded the scene is identical to one built with every texture. Measured headless (local server, no compression, cache off): 1.2 MB received before the first frame (the 0.75 MB of HTML, JS, CSS and `/api/bodies` the frame needs, plus the 1k maps that arrive meanwhile), 4.5 MB in all, against 10.1 MB before the first frame previously.
 
 ## Orbit lines
 

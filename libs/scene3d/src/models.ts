@@ -1,13 +1,23 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { AssetOptions } from "./textures";
 
 const ISS_MODEL_PATH = "/models/iss.glb";
-/** iss.glb rebuilt without meshopt and with data: images (apps/web/scripts/build-widget-model.mjs). */
+/** The ISS model without meshopt and with data: images (apps/web/scripts/build-models.mjs). */
 const ISS_SANDBOX_MODEL_PATH = "/models/iss-widget.glb";
 
 /**
- * Preloads the ISS GLB at boot, alongside the textures (doc 05, S24).
+ * GLTFLoader, imported on first use: the site's first frame does not wait for it (doc 05,
+ * boot sequence).
+ */
+async function createGltfLoader(): Promise<GLTFLoader> {
+  const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+  return new GLTFLoader();
+}
+
+/**
+ * Loads the ISS GLB (doc 05, S24): the site asks for it in idle time or at the first focus
+ * on Earth.
  * A missing or corrupt GLB logs a warning and returns an empty map;
  * the ISS then falls back to the S23 flat-color sphere.
  *
@@ -17,7 +27,7 @@ const ISS_SANDBOX_MODEL_PATH = "/models/iss-widget.glb";
 export async function preloadModels({ baseUrl = "" }: AssetOptions = {}): Promise<
   Map<string, THREE.Group>
 > {
-  const loader = new GLTFLoader();
+  const loader = await createGltfLoader();
 
   try {
     const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
@@ -39,7 +49,7 @@ export async function preloadModels({ baseUrl = "" }: AssetOptions = {}): Promis
 export async function preloadSandboxedModels({ baseUrl = "" }: AssetOptions = {}): Promise<
   Map<string, THREE.Group>
 > {
-  const loader = new GLTFLoader();
+  const loader = await createGltfLoader();
   loader.register((parser) => {
     const textureLoader = new THREE.TextureLoader(parser.options.manager);
     textureLoader.setCrossOrigin(parser.options.crossOrigin);

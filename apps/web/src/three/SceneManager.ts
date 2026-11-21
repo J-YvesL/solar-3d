@@ -11,13 +11,16 @@ import { isPlanetLike } from "../domain/types";
 import {
   createBodyObject,
   createOrbitFrame,
+  createTextureSlots,
   createStarfield,
   createSun,
   createTiltGroup,
   decorateBody,
+  prepareSatelliteGltf,
   setOrbitPosition,
   spinRadians,
 } from "@solar/scene3d";
+import { AssetStreamer } from "./AssetStreamer";
 import { createHitbox, createOrbitLine } from "./buildScene";
 import { CameraDirector } from "./CameraDirector";
 import { visitorLongitudeDeg } from "../domain/visitorLongitude";
@@ -38,8 +41,9 @@ export class SceneManager {
   private readonly controls: OrbitControls;
   private readonly composer: EffectComposer;
   private readonly model: SolarSystemModel;
+  /** Texture slots: placeholders in flat colors until the streamer swaps the images in. */
   private readonly textures: Map<string, THREE.Texture>;
-  private readonly gltfs: Map<string, THREE.Group>;
+  private readonly assets: AssetStreamer;
   private readonly picker: Picker;
   private readonly cameraDirector: CameraDirector;
 
@@ -61,15 +65,14 @@ export class SceneManager {
   private readonly _earthFocusDir = new THREE.Vector3();
   private readonly _earthFocusRotM = new THREE.Matrix4();
 
-  constructor(
-    container: HTMLElement,
-    model: SolarSystemModel,
-    textures: Map<string, THREE.Texture>,
-    gltfs: Map<string, THREE.Group> = new Map(),
-  ) {
+  constructor(container: HTMLElement, model: SolarSystemModel) {
     this.model = model;
-    this.textures = textures;
-    this.gltfs = gltfs;
+    this.textures = createTextureSlots((name) => model.byId(name)?.color ?? null);
+    this.assets = new AssetStreamer(
+      this.textures,
+      (iss) => this.setSatelliteModel("iss", iss),
+      (bodyId) => model.childrenOf(bodyId).map((child) => child.id),
+    );
 
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -93,7 +96,7 @@ export class SceneManager {
     this.controls.maxDistance = 900;
 
     // Sun + starfield
-    const { sunMesh, sunLight, ambient } = createSun(textures);
+    const { sunMesh, sunLight, ambient } = createSun(this.textures);
     this.scene.add(createStarfield(), sunMesh, sunLight, ambient);
 
     const sunBody = model.bodies.find((b) => b.type === "star");
@@ -143,6 +146,30 @@ export class SceneManager {
       this.controls.update();
       this.composer.render();
     });
+
+    this.assets.start();
+  }
+
+  /**
+   * Replaces a satellite's placeholder sphere with its GLB (S24), once the model has
+   * loaded: same tilt group, spin and hitbox; the sphere is released.
+   */
+  private setSatelliteModel(bodyId: string, gltfScene: THREE.Group): void {
+    const entry = this.sceneBodyMap.get(bodyId);
+    const parent = entry?.mesh.parent;
+    if (entry === undefined || parent == null) return;
+    const old = entry.mesh;
+    const object = prepareSatelliteGltf(gltfScene.clone(), bodyId);
+    object.rotation.y = old.rotation.y;
+    parent.add(object);
+    parent.remove(old);
+    if (old instanceof THREE.Mesh) {
+      old.geometry.dispose();
+      (old.material as THREE.Material).dispose();
+    }
+    entry.mesh = object;
+    entry.hitbox.userData["pickTarget"] = object;
+    this.updatePickables(this.cameraDirector.focusedBodyId);
   }
 
   // ── Scene construction ────────────────────────────────────────────────────
@@ -168,7 +195,7 @@ export class SceneManager {
       const tiltGroup = createTiltGroup(planet);
       anchor.add(tiltGroup);
 
-      const mesh = createBodyObject(planet, this.textures, this.gltfs);
+      const mesh = createBodyObject(planet, this.textures, new Map());
       mesh.rotation.y = spinRadians(planet, planet.rotationAngleDeg);
       tiltGroup.add(mesh);
 
@@ -197,8 +224,8 @@ export class SceneManager {
         const moonTiltGroup = createTiltGroup(moon);
         moonAnchor.add(moonTiltGroup);
 
-        // S24: the committed GLB for satellites, a sphere on any failure.
-        const moonMesh = createBodyObject(moon, this.textures, this.gltfs);
+        // S24: a sphere for satellites until their GLB arrives (setSatelliteModel).
+        const moonMesh = createBodyObject(moon, this.textures, new Map());
         moonMesh.rotation.y = spinRadians(moon, moon.rotationAngleDeg);
         moonTiltGroup.add(moonMesh);
 
@@ -375,6 +402,7 @@ export class SceneManager {
       if (mg !== undefined) mg.visible = true;
     }
 
+    this.assets.prioritize(bodyId);
     this.updatePickables(bodyId);
     this.simClock.setRate(SIM_DAYS_PER_REAL_SECOND_FOCUSED);
     this.cameraDirector.focusBody(bodyId, layout, this.earthFocusDirection(bodyId));
@@ -412,6 +440,7 @@ export class SceneManager {
   }
 
   dispose(): void {
+    this.assets.dispose();
     this.renderer.setAnimationLoop(null);
     window.removeEventListener("resize", this.onWindowResize);
     this.picker.dispose();
@@ -422,6 +451,7 @@ export class SceneManager {
         for (const m of mats) m.dispose();
       }
     });
+    for (const texture of this.textures.values()) texture.dispose();
     this.composer.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

@@ -355,7 +355,7 @@ The current test suite and its reference values (produced by a reference impleme
 {
   "dev": "node scripts/embed-widget.mjs && tsx watch src/dev.ts",
   "dev:online": "node scripts/embed-widget.mjs && ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
-  "build:widget": "pnpm --filter @solar/web build:widget-model && vite build --config widget/vite.config.ts",
+  "build:widget": "pnpm --filter @solar/web build:models && vite build --config widget/vite.config.ts",
   "embed-widget": "node scripts/embed-widget.mjs",
   "test": "node scripts/embed-widget.mjs && vitest run --passWithNoTests",
   "lint": "eslint src scripts preview widget/src",

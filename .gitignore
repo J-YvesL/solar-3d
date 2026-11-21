@@ -11,5 +11,6 @@ todo.md
 # MCP widget HTML embedded into the MCP Worker (apps/mcp/scripts/embed-widget.mjs)
 apps/mcp/src/resource/*.generated.ts
 
-# ISS model rebuilt for the MCP widget (apps/web/scripts/build-widget-model.mjs)
+# ISS models built from apps/web/assets-src/models/iss.glb (apps/web/scripts/build-models.mjs)
+apps/web/public/models/iss.glb
 apps/web/public/models/iss-widget.glb

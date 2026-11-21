@@ -35,6 +35,7 @@ apps/web/src/
 │   └── routes.ts            # S21 — pathForBody(), bodyIdFromPath() (pure URL ↔ body mapping, doc 06)
 ├── three/                   # everything that touches WebGL
 │   ├── SceneManager.ts      # façade — the class React talks to
+│   ├── AssetStreamer.ts     # progressive textures + ISS model after the first frame (doc 05, boot sequence)
 │   ├── buildScene.ts        # site-only helpers: createHitbox(), createOrbitLine()
 │   ├── CameraDirector.ts    # OrbitControls wrapper + animated focus/reset transitions
 │   ├── Picker.ts            # raycasting: pointer → body id (or null)
@@ -48,8 +49,9 @@ apps/web/src/
     ├── useSolarSystemScene.ts # the React ↔ Three bridge hook (see below)
     ├── useLayout.ts         # "horizontal" | "vertical" from matchMedia (doc 06)
     └── styles.css           # plain CSS, no framework (doc 06 has the layout rules); info-panel placement + card sizing
+apps/web/assets-src/         # committed originals, not deployed: textures/ (JPG/PNG) and models/iss.glb (doc 08)
 apps/web/scripts/
-└── build-widget-model.mjs   # iss.glb → public/models/iss-widget.glb for the widget (doc 08), run by the widget build
+└── build-models.mjs         # assets-src iss.glb → public/models/iss.glb (site) + iss-widget.glb (widget), doc 08; run by dev, build and the widget build
 
 apps/mcp/widget/             # MCP App view of show_body — its own Vite build (vite.config.ts → dist/), tsconfig with the DOM lib
 └── src/
@@ -91,8 +93,8 @@ libs/scene3d/src/            # scene building blocks (no React)
 ├── bodyMeshes.ts        # createStarfield(), createSun(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
 ├── bodyFrame.ts             # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
 ├── earthNightLights.ts      # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
-├── textures.ts              # preloadTextures({ baseUrl?, only? }), textureNamesFor(bodyId) (doc 08)
-└── models.ts                # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder; preloadSandboxedModels() for the widget
+├── textures.ts              # preloadTextures({ baseUrl?, only?, size? }), textureNamesFor(bodyId), TEXTURE_NAMES; site: createTextureSlots(), loadTextureImage(), setTextureImage() (doc 08)
+└── models.ts                # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder (both imported on first use); preloadSandboxedModels() for the widget
 ```
 
 ## Domain layer contracts
@@ -153,7 +155,7 @@ Same layering, applied to these modules:
 ## The React ↔ Three bridge
 
 **How the bridge works today:**
-1. React state holds serializable UI state (`selectedBodyId: string | null`, `loadState`); Three.js scene objects stay inside the three layer. The preloaded textures/GLBs are handed to `CanvasHost` as opaque maps and passed straight to the `SceneManager` constructor.
+1. React state holds serializable UI state (`selectedBodyId: string | null`, `loadState`); Three.js scene objects stay inside the three layer. React hands only the model to `CanvasHost`; the `SceneManager` loads its own textures and the ISS model after the first frame (`AssetStreamer`, doc 05).
 2. Three → React goes through **callbacks registered on SceneManager**; React → Three through **method calls on SceneManager**.
 3. The render loop lives in `SceneManager`, driven by `renderer.setAnimationLoop`, independent of React renders.
 
@@ -163,8 +165,7 @@ This keeps re-renders from touching the scene and lets the scene be recreated (S
 
 ```ts
 class SceneManager {
-  constructor(container: HTMLElement, model: SolarSystemModel, textures: Map<string, Texture>,
-              gltfs: Map<string, Group> = new Map())   // gltfs: preloaded models (ISS, doc 08)
+  constructor(container: HTMLElement, model: SolarSystemModel)   // starts its AssetStreamer (doc 05)
   /** callbacks (each returns an unsubscribe function) */
   onBodySelected(cb: (bodyId: string) => void): () => void
   onSelectionCleared(cb: () => void): () => void
@@ -180,23 +181,23 @@ class SceneManager {
 ### `CanvasHost.tsx`
 
 ```tsx
-function CanvasHost({ sceneRef, model, textures, gltfs, onSelect, onClear, onSceneReady }: Props) {
+function CanvasHost({ sceneRef, model, onSelect, onClear, onSceneReady }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const scene = new SceneManager(containerRef.current!, model, textures, gltfs);
+    const scene = new SceneManager(containerRef.current!, model);
     sceneRef.current = scene;
     const off1 = scene.onBodySelected(onSelect);
     const off2 = scene.onSelectionCleared(onClear);
     onSceneReady();
     return () => { off1(); off2(); scene.dispose(); sceneRef.current = null; };
-  }, [model, textures, gltfs]);
+  }, [model]);
   return <div ref={containerRef} className="canvas-host" />;
 }
 ```
 
 `useSolarSystemScene.ts` owns `sceneRef` and the selection: it returns `{ sceneRef, selectedBodyId, focus(id), reset(), goBack(), onSelect, onClear, onSceneReady }` to `App.tsx` and internally calls `sceneRef.current?.focusBody(...)` / `resetView()`. It also installs the Escape-key listener (active only when focused) and calls `setFocusLayout` when the layout flips. `App.tsx` stays free of Three.js knowledge.
 
-**Scene recreation re-applies the selection (S25).** A `SceneManager` can be created *while React already holds a non-null `selectedBodyId`*: StrictMode's dev-only mount/unmount/mount cycle recreates the scene right after the deep link focused the first instance, and a `model`/`textures` change remounts it too. A fresh scene always starts un-focused, so `CanvasHost` calls `onSceneReady()` immediately after constructing it, and `useSolarSystemScene` re-applies the current selection there (`focusBody(selectedId, layout)`). The hook mirrors the selection in a ref updated **synchronously inside `focus`/`reset`** (not at render time) — the StrictMode remount fires before the next render, so a render-time mirror would still be stale.
+**Scene recreation re-applies the selection (S25).** A `SceneManager` can be created *while React already holds a non-null `selectedBodyId`*: StrictMode's dev-only mount/unmount/mount cycle recreates the scene right after the deep link focused the first instance, and a `model` change remounts it too. A fresh scene always starts un-focused, so `CanvasHost` calls `onSceneReady()` immediately after constructing it, and `useSolarSystemScene` re-applies the current selection there (`focusBody(selectedId, layout)`). The hook mirrors the selection in a ref updated **synchronously inside `focus`/`reset`** (not at render time) — the StrictMode remount fires before the next render, so a render-time mirror would still be stale.
 
 ## Sequence diagrams
 
@@ -207,21 +208,19 @@ sequenceDiagram
     participant App as App.tsx (react)
     participant api as api/client
     participant B as API Worker
-    participant tex as scene3d textures + models
     participant SM as SceneManager (three)
+    participant AS as AssetStreamer (three)
 
     Note over App: main.tsx renders App<br/>locale = resolveLocale(navigator.language) — S20, doc 09<br/>loadState = "loading"
-    par HTTP fetch
-        App->>api: fetchBodies(locale)
-        api->>B: GET /api/bodies?lang=
-        B-->>api: BodiesResponse
-    and parallel with fetch
-        App->>tex: preloadTextures() + preloadModels()
-    end
-    alt all resolved
+    App->>api: fetchBodies(locale)
+    api->>B: GET /api/bodies?lang=
+    B-->>api: BodiesResponse
+    alt resolved
         Note over App,api: api mapper: BodyDto[] → Body[]<br/>(adds displayRadius, orbitDisplayRadius via domain/scaling)<br/>new SolarSystemModel(bodies, epochIso)
         App->>SM: loadState = "ready" → render CanvasHost → new SceneManager(...)
-        Note over SM: builds scene (doc 05) and starts setAnimationLoop
+        Note over SM: builds scene on flat-color texture slots (doc 05) and starts setAnimationLoop
+        SM->>AS: start(): 1k maps, then in idle time the ISS model and the 2k maps
+        Note over AS: each image is swapped into its slot as it arrives; a focus loads the body's 2k maps first
         Note over App: useRoute: initial path → known body id? focus it (deep link) : replaceState("/") — S21, doc 06
     else fetch rejected
         Note over App: loadState = "error" → ErrorScreen with Retry
@@ -272,9 +271,9 @@ sequenceDiagram
 ```jsonc
 {
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:widget-model": "node scripts/build-widget-model.mjs",
+    "dev": "node scripts/build-models.mjs && vite",
+    "build": "node scripts/build-models.mjs && vite build",
+    "build:models": "node scripts/build-models.mjs",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit"
@@ -284,7 +283,7 @@ sequenceDiagram
 
 ## MCP widget
 
-Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer described here, `where_is_iss` the ISS map (see **ISS map widget** below). Their HTML is built from `apps/mcp/widget/src/`, one Vite build per widget (`--mode body-viewer`, `--mode iss-map`): vite-plugin-singlefile inlines a single entry per build. `pnpm --filter @solar/mcp build:widget` first rebuilds the widget's ISS model (`apps/web/scripts/build-widget-model.mjs`, doc 08 — the model is a site asset, served from the same origin), then runs the widget's Vite build (`apps/mcp/widget/vite.config.ts`, root `src/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `apps/mcp/widget/dist/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The MCP Worker embeds that file into its source (doc 02); the site build does not include it. The widget's own tests (`showBodyResult.test.ts`) run with the MCP app's tests.
+Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer described here, `where_is_iss` the ISS map (see **ISS map widget** below). Their HTML is built from `apps/mcp/widget/src/`, one Vite build per widget (`--mode body-viewer`, `--mode iss-map`): vite-plugin-singlefile inlines a single entry per build. `pnpm --filter @solar/mcp build:widget` first rebuilds the ISS models (`apps/web/scripts/build-models.mjs`, doc 08 — the model is a site asset, served from the same origin), then runs the widget's Vite build (`apps/mcp/widget/vite.config.ts`, root `src/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `apps/mcp/widget/dist/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The MCP Worker embeds that file into its source (doc 02); the site build does not include it. The widget's own tests (`showBodyResult.test.ts`) run with the MCP app's tests.
 
 - **Host protocol**: `main.tsx` creates the ext-apps `App` and connects to the host over `postMessage`; it keeps the widget state (`WidgetState`: result, loading, error, locale, fullscreen) and re-renders `Widget.tsx` on each change. A `toolinput` notification shows the loading state (a "Loading…" line before the first result, a badge over the 3D view after); each `toolresult` whose `structuredContent` parses as a `ShowBodyResult` replaces the view, so successive results of the same widget reuse it; an error result shows the localized `widgetError` line followed by the tool's message (above the last body, if any). The page `lang` follows the result.
 - **Moons**: the panel's moon names are buttons (`InfoPanel`'s optional `onMoonSelect`; the site does not pass it). A click calls `show_body` through the host (`app.callServerTool`, same `lang` and `date` as the model's call), shows the moon in the same widget, then tells the model what the user now sees (`app.updateModelContext`, the moon's card text; hosts pass it on with the next user message). The way back is the same call: on a body with a parent (a moon, the ISS), a `← <parent>` button over the top left of the 3D view shows the parent (the loading badge sits top right). These two are the widget's only navigation: a body asked in the conversation is a new tool call, hence a new widget.
@@ -304,7 +303,7 @@ Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer descr
 
 The view of `where_is_iss` (`apps/mcp/widget/src/iss-map/`, about 410 KB, 118 KB gzip: React and ext-apps, no three.js).
 
-- **Map**: an SVG in a 360 × 180 frame (x = longitude + 180, y = 90 − latitude) over Earth's day texture (`earth.jpg`, equirectangular, loaded from `assetBaseUrl` as an SVG `<image>`), kept at 2:1. The ground track covers one orbit before (solid) and after (dashed) the shown instant, one point every 30 s, cut at the antimeridian (`trackSegments`); the ISS is a white dot ringed in red, with a pulse while live (none under `prefers-reduced-motion`).
+- **Map**: an SVG in a 360 × 180 frame (x = longitude + 180, y = 90 − latitude) over Earth's day texture (`earth-1k.webp`, equirectangular, loaded from `assetBaseUrl` as an SVG `<image>`), kept at 2:1. The ground track covers one orbit before (solid) and after (dashed) the shown instant, one point every 30 s, cut at the antimeridian (`trackSegments`); the ISS is a white dot ringed in red, with a pulse while live (none under `prefers-reduced-motion`).
 - **Live**: when the call had no `date` (`live: true`), the widget propagates the ISS itself every second from the result's TLE elements (`issGroundPoint`, `issGroundTrack` from `@solar/ephemeris`): no call to the server, so the per-IP rate limit (shared by every Claude user behind the same egress IP) is not spent; the clock stops while the page is hidden. With a `date`, the map shows that instant and the facts line its local date and time.
 - **Model context**: while live, once a minute, `app.updateModelContext` with the current latitude and longitude; the host keeps only the latest context and sends it with the next user message, so nothing is added to the conversation by itself.
 - **Texts**: facts line "ISS · latitude · longitude · altitude · speed · Live" in the host locale (`where_is_iss` has no `lang`), numbers with `Intl.NumberFormat`, cardinal letters from `@solar/body-card` (`compassN`… — W is O in French, Spanish and Italian, E is O in German; doc 09); footer as in the body viewer ("Open in solar-3d" → `/iss`, texture credit).

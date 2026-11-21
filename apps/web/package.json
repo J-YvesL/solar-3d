@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:widget-model": "node scripts/build-widget-model.mjs",
+    "dev": "node scripts/build-models.mjs && vite",
+    "build": "node scripts/build-models.mjs && vite build",
+    "build:models": "node scripts/build-models.mjs",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit"

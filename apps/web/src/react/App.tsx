@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Group, Texture } from "three";
 import { fetchBodies, mapBodies } from "../api/client";
 import type { Locale } from "@solar/contracts";
 import { resolveLocale, t, panelContextFor } from "@solar/body-card";
 import { SolarSystemModel } from "../domain/solarSystemModel";
-import { preloadTextures, preloadModels } from "@solar/scene3d";
 import { InfoPanel } from "@solar/body-card/react";
 import { CanvasHost } from "./CanvasHost";
 import { Hud } from "./Hud";
@@ -17,12 +15,7 @@ import "./styles.css";
 type AppState =
   | { phase: "loading" }
   | { phase: "error"; message: string }
-  | {
-      phase: "ready";
-      model: SolarSystemModel;
-      textures: Map<string, Texture>;
-      gltfs: Map<string, Group>;
-    };
+  | { phase: "ready"; model: SolarSystemModel };
 
 export function App() {
   const locale: Locale = useMemo(() => resolveLocale(navigator.language), []);
@@ -50,12 +43,14 @@ export function App() {
     setState({ phase: "loading" });
     let cancelled = false;
 
-    Promise.all([fetchBodies(locale), preloadTextures(), preloadModels()])
-      .then(([response, textures, gltfs]) => {
+    // The scene starts as soon as the API answers; textures and the ISS model stream in
+    // afterwards (SceneManager's AssetStreamer, doc 05).
+    fetchBodies(locale)
+      .then((response) => {
         if (cancelled) return;
         const bodies = mapBodies(response);
         const model = new SolarSystemModel(bodies, response.epochIso);
-        setState({ phase: "ready", model, textures, gltfs });
+        setState({ phase: "ready", model });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -100,8 +95,6 @@ export function App() {
       <CanvasHost
         sceneRef={sceneRef}
         model={state.model}
-        textures={state.textures}
-        gltfs={state.gltfs}
         onSelect={onSelect}
         onClear={onClear}
         onSceneReady={onSceneReady}

@@ -24,6 +24,7 @@ const targets = [
   "apps/web/dist",
   "apps/mcp/widget/dist",
   // Generated files (rebuilt by build:widget, embed-widget, dev, test and typecheck).
+  "apps/web/public/models/iss.glb",
   "apps/web/public/models/iss-widget.glb",
   "apps/mcp/src/resource/widgets.generated.ts",
   // Local caches: wrangler's state and the dev ISS TLE cache.
