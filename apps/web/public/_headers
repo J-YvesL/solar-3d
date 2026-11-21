@@ -1,6 +1,23 @@
-# Cloudflare Workers static assets (doc 08): the MCP widget runs in a sandboxed iframe
-# (opaque origin) and loads the textures and the ISS model cross-origin — WebGL needs CORS.
+# Cloudflare Workers static assets (doc 08): headers of the files served from web/dist.
+# /api/* and /mcp* are Worker responses and set their own headers.
+
+# Every page and file. The CSP allows WebAssembly (meshopt decoder of the ISS model) and
+# blob:/data: images and fetches (images embedded in a GLB); the site is never framed.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Vite build output: fingerprinted file names, never change once published.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The MCP widget runs in a sandboxed iframe (opaque origin) and loads the textures and the
+# ISS model cross-origin — WebGL needs CORS. Stable names (the widget asks for them by
+# name): one day of cache, then revalidated in the background for a week.
 /textures/*
   Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /models/*
   Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

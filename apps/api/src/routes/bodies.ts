@@ -33,5 +33,7 @@ bodiesRoute.get("/", async (c) => {
     epochIso: date.toISOString(),
     bodies: localizeBodies(bodies, lang),
   };
+  // Positions move slowly at the site's scale: a reload within 30 s may reuse the response.
+  c.header("Cache-Control", "max-age=30");
   return c.json(response);
 });

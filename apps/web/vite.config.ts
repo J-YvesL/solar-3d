@@ -10,7 +10,8 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
-  server: { proxy: { "/api": "http://localhost:3001" } },
+  // Loopback only, like the API dev server it proxies to.
+  server: { host: "127.0.0.1", proxy: { "/api": "http://127.0.0.1:3001" } },
   test: {
     environment: "node",
   },

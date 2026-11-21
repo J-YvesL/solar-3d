@@ -21,7 +21,7 @@ solar-3d/
 │   └── clean.mjs             # pnpm clean: removes node_modules, builds, generated files, caches
 ├── apps/
 │   ├── web/                  # @solar/web — the site: Vite + React + Three.js (doc 04)
-│   │   ├── public/           # textures, models, _headers (CORS for the MCP widget) — doc 08
+│   │   ├── public/           # textures, models, _headers (CSP, cache, CORS for the MCP widget) — doc 08
 │   │   └── scripts/build-widget-model.mjs  # iss-widget.glb for the MCP widget (doc 08)
 │   ├── api/                  # @solar/api — API Worker: /api/* + the site's static assets (doc 02)
 │   │   └── wrangler.jsonc
@@ -64,7 +64,7 @@ contracts ← scene3d
 | `@solar/body-card` | `.` | languages (`SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`), UI dictionaries + `t()` (doc 09), `isPlanetLike`, fact formatters, `buildPanelContent()` and `panelContextFor()` (doc 06), the bodies' English texts (`bodyInfo`) and translations (`localizeBodies()`, `localizedTexts()`) | contracts | no `three`, no `react` |
 | | `./react` | `InfoPanel` and `infoPanel.css` (the card look; placement and card sizing stay with the host page) | peer `react` (optional) | `react`, no `three` |
 | `@solar/scene3d` | `.` | `createStarfield`, `createSun`, `createBodyMesh`, `prepareSatelliteGltf`, `createSaturnRings`, `createEarthClouds`, `applyEarthNightLights`; body frame (`createOrbitFrame`, `setOrbitPosition`, `createTiltGroup`, `spinRadians`, `createBodyObject`, `decorateBody`); loaders `preloadTextures` (optional `only`, `textureNamesFor`), `preloadModels`, `preloadSandboxedModels` (optional `baseUrl`) | contracts, peer `three` | `three`, no `react` |
-| `@solar/ephemeris` | `.` | `BODIES` (static table), `computeBodyStates(date, issTle)`, Kepler and circular motion, rotation, TLE parsing and J2 propagation (`parseTle`, `snapshotTle`, `propagateIss`), `issGroundPoint` — pure functions (doc 02) | contracts, body-card (English texts of the DTOs) | no `three`, no `react`, no runtime API |
+| `@solar/ephemeris` | `.` | `BODIES` (static table), `computeBodyStates(date, issTle)`, Kepler and circular motion, rotation, TLE parsing, validation and J2 propagation (`parseTle`, `issTleProblem`, `snapshotTle`, `propagateIss`), `issGroundPoint` — pure functions (doc 02) | contracts, body-card (English texts of the DTOs) | no `three`, no `react`, no runtime API |
 | `@solar/worker-kit` | `.` | `createLogger`, `requestLogger` (Hono middleware), `withinRateLimit`, `SharedBindings` + `isTleOffline` + `tleSourceFor`, the ISS TLE source `getIssTle` / `getIssTleWithMeta` (fetch chain, in-memory + KV cache, snapshot fallback — doc 02 step E) | ephemeris, `hono` | no `three`, no `react` |
 
 The separate `./react` entry keeps the Workers free of `react`: they import `@solar/body-card` only. `three` and `react` are peer dependencies resolved from the consuming app, so each bundle keeps a single copy. Each lib's `eslint.config.mjs` encodes the "May import" column with `no-restricted-imports`.
@@ -118,16 +118,17 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
 
 ## Ports & proxy
 
-- API dev server on **3001** (`http://localhost:3001/api/…`).
-- MCP dev server on **3002** (`http://localhost:3002/mcp`), plus the widget preview `/mcp/preview` and, for the widget, `/textures` and `/models` served from `apps/web/public` (doc 02).
-- Site dev server on **5173** (Vite default). Vite proxies `/api` → `http://localhost:3001`, so the site always calls relative `/api/bodies`:
+- Dev servers listen on the loopback only (`127.0.0.1`), never on the network.
+- API dev server on **3001** (`http://127.0.0.1:3001/api/…`).
+- MCP dev server on **3002** (`http://127.0.0.1:3002/mcp`), plus the widget preview `/mcp/preview` and, for the widget, `/textures` and `/models` served from `apps/web/public` (doc 02).
+- Site dev server on **5173** (Vite default). Vite proxies `/api` → `http://127.0.0.1:3001`, so the site always calls relative `/api/bodies`:
 
 ```ts
 // apps/web/vite.config.ts (abridged)
 export default defineConfig({
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify(version) }, // from package.json, shown in the footer
-  server: { proxy: { "/api": "http://localhost:3001" } },
+  server: { host: "127.0.0.1", proxy: { "/api": "http://127.0.0.1:3001" } },
   test: { environment: "node" },
 });
 ```
@@ -140,7 +141,7 @@ Two Workers share the hostname `solar.jynfra.com`, each described by its app's `
 
 - **API Worker** `solar-3d` (`apps/api/wrangler.jsonc`): `routes: [{ pattern: "solar.jynfra.com", custom_domain: true }]` — the public URL (the `jynfra.com` zone is on Cloudflare, which manages the DNS record and certificate); `main: "src/worker.ts"`; `assets.directory: "../web/dist"` with `not_found_handling: "single-page-application"` so path routes (`/earth`, doc 06) return `index.html`, and `run_worker_first: ["/api/*"]`; `API_RATE_LIMITER` (60 requests per 60 s per client IP on `/api/*`).
 - **MCP Worker** `solar-3d-mcp` (`apps/mcp/wrangler.jsonc`): `routes: [{ pattern: "solar.jynfra.com/mcp*", zone_name: "jynfra.com" }]`; `main: "src/worker.ts"`, no assets; `MCP_RATE_LIMITER` (120 per 60 s on `/mcp`). A route takes precedence over a custom domain on the same hostname, so `/mcp` reaches this Worker and every other path stays with the API Worker — including the widget's textures and models, which therefore keep the same origin as `/mcp` (the widget's CSP declares that one origin).
-- Both: `workers_dev: false` and `preview_urls: false` (no `*.workers.dev` URL); `vars` `ISS_TLE_OFFLINE: "0"` (production fetches the TLE) and `LOG_LEVEL: "info"`; the same `TLE_CACHE` KV namespace (one ISS TLE cache, doc 02 step E); `observability.enabled: true` (Workers Logs). Rate limits are bindings, no dashboard rule needed (doc 02).
+- Both: `workers_dev: false` and `preview_urls: false` (no `*.workers.dev` URL); `vars` `ISS_TLE_OFFLINE: "0"` (production fetches the TLE) and `LOG_LEVEL: "info"`; the same `TLE_CACHE` KV namespace (one ISS TLE cache, doc 02 step E); `observability` enabled (Workers Logs) with `head_sampling_rate: 0.1` (1 request in 10 logged, so an abuse burst cannot inflate the log volume). Rate limits are bindings (doc 02); on top of them, two dashboard settings outside the repo: a WAF rate limiting rule on `/api/*` and `/mcp` (blocks before the Worker runs, so before billing) and a Workers usage/billing alert.
 
 `pnpm run deploy` builds the site and the MCP widget, embeds the widget HTML into the MCP Worker source (`embed-widget --require` fails if the widget is missing, doc 02 — MCP server), then deploys the MCP Worker first (its route is in place before the API Worker stops serving `/mcp` on an older version) and the API Worker. Bundle sizes: the API Worker about 41 KiB gzip; the MCP Worker about 632 KiB gzip, most of it the two embedded widgets (body viewer about 265 KiB, ISS map about 118 KiB; within the Workers size limits). The static assets include the widget's ISS model `iss-widget.glb` (about 0.9 MB, simplified and generated by `build:widget`, doc 08).
 

@@ -80,7 +80,11 @@ export async function preloadTextures({ baseUrl = "", only }: TextureOptions = {
 - A missing texture is non-fatal: the body falls back to flat color (`map` absent ⇒ use `color` — doc 05). A missing `earth-night` entry is also non-fatal: Earth simply renders without city lights (doc 05, "Earth night lights"). A missing `earth-clouds` entry is non-fatal too: Earth renders without the cloud layer (doc 05, "Earth cloud layer").
 - `public/textures/` and `public/models/` are committed (not in `.gitignore`), except the generated `iss-widget.glb` (see "ISS model"); `public/textures/.gitkeep` keeps the folder in git.
 - **ISS map widget**: `where_is_iss`'s map (doc 04) draws `earth.jpg` as an SVG `<image>` from the same origin, under the same CSP (`img-src`), and shows the same credit.
-- **CORS** (for the MCP widget, whose sandboxed iframe has an opaque origin and needs CORS to use an image as a WebGL texture): `public/_headers` gives `/textures/*` and `/models/*` the header `Access-Control-Allow-Origin: *` on Workers static assets (the file is copied to `dist/` and read by Cloudflare, not served). The Node dev server (`pnpm dev`, doc 02) serves the same two folders from `public/` with the same header.
+- **`public/_headers`** (copied to `dist/` and read by Cloudflare for the Workers static assets, not served):
+  - every file: the site's CSP (`script-src 'self' 'wasm-unsafe-eval'` for the meshopt decoder, `img-src`/`connect-src` with `data:` and `blob:` for the images embedded in a GLB, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`;
+  - `/assets/*` (fingerprinted Vite output): `Cache-Control: public, max-age=31536000, immutable`;
+  - `/textures/*` and `/models/*`: one day of cache plus a week of `stale-while-revalidate` (stable names, so not immutable), and **CORS** `Access-Control-Allow-Origin: *` for the MCP widget, whose sandboxed iframe has an opaque origin and needs CORS to use an image as a WebGL texture.
+  `/api/*` and `/mcp*` are Worker responses: `/api/bodies` sets its own `Cache-Control: max-age=30`. The Node dev server (`pnpm dev`, doc 02) serves the same two folders from `public/` with the same header.
 
 ## ISS model — `public/models/iss.glb` (S24)
 

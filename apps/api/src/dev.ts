@@ -29,6 +29,7 @@ const env: Bindings = {
 };
 
 const app = createApp();
-serve({ fetch: (request) => app.fetch(request, env), port: 3001 }, () => {
-  logger.info("API listening on http://localhost:3001");
+// Loopback only: the dev server is never reachable from the network.
+serve({ fetch: (request) => app.fetch(request, env), hostname: "127.0.0.1", port: 3001 }, () => {
+  logger.info("API listening on http://127.0.0.1:3001");
 });

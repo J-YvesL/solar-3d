@@ -87,5 +87,6 @@ In the frontend, `console.warn` reports missing assets (textures, GLB) on the gr
 1. `pnpm lint` — zero errors/warnings.
 2. `pnpm typecheck` — clean.
 3. `pnpm test` — all green.
-4. The change is verified in a real browser when it affects the UI or the scene.
-5. No leftover TODO/FIXME, dead code, or stray `console.*` (backend logs go through the logger).
+4. `pnpm audit --prod` — no advisory (a dependency bump fixes it, or the advisory is noted as not applicable).
+5. The change is verified in a real browser when it affects the UI or the scene.
+6. No leftover TODO/FIXME, dead code, or stray `console.*` (backend logs go through the logger).

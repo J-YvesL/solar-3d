@@ -25,9 +25,43 @@ export const EARTH_EQUATORIAL_RADIUS_KM = 6378.137;
 const RE_KM = EARTH_EQUATORIAL_RADIUS_KM;
 const DEG = Math.PI / 180;
 
+/** Length of a TLE line, checksum digit included. */
+const TLE_LINE_LENGTH = 69;
+
+/** TLE line checksum: digits summed, each minus sign counts 1, modulo 10 (column 69). */
+function tleChecksum(line: string): number {
+  let sum = 0;
+  for (const ch of line.slice(0, TLE_LINE_LENGTH - 1)) {
+    if (ch >= "0" && ch <= "9") sum += Number(ch);
+    else if (ch === "-") sum += 1;
+  }
+  return sum % 10;
+}
+
 /**
- * Parse a 2-line TLE using fixed-column extraction (doc 02 step E).
- * No checksum validation — out of scope.
+ * Why a fetched ISS TLE must be rejected, or null when it is usable (doc 02 step E):
+ * ISS line prefixes (`1 25544`, `2 25544`), 69 columns, valid checksums, and parsed
+ * values that are finite and plausible for a low Earth orbit.
+ */
+export function issTleProblem(line1: string, line2: string): string | null {
+  if (!line1.startsWith("1 25544") || !line2.startsWith("2 25544")) return "not the ISS (25544)";
+  if (line1.length !== TLE_LINE_LENGTH || line2.length !== TLE_LINE_LENGTH) return "bad line length";
+  for (const line of [line1, line2]) {
+    if (tleChecksum(line) !== Number(line.slice(TLE_LINE_LENGTH - 1))) return "bad checksum";
+  }
+  const tle = parseTle(line1, line2);
+  const plausible =
+    Number.isFinite(tle.epochDate.getTime()) &&
+    tle.inclination > 0 && tle.inclination < 180 &&
+    tle.eccentricity >= 0 && tle.eccentricity < 0.1 &&
+    [tle.raan, tle.argPerigee, tle.meanAnomaly].every((deg) => deg >= 0 && deg <= 360) &&
+    tle.meanMotion > 14 && tle.meanMotion < 17; // low Earth orbit, rev/day
+  return plausible ? null : "implausible orbital elements";
+}
+
+/**
+ * Parse a 2-line TLE using fixed-column extraction (doc 02 step E). No validation:
+ * a fetched TLE goes through `issTleProblem()` first.
  */
 export function parseTle(line1: string, line2: string): ParsedTle {
   // Line 1: epoch at columns 19–32 (1-indexed) → slice(18, 32)

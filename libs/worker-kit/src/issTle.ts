@@ -1,7 +1,7 @@
 // The ISS TLE source of both Workers (doc 02 step E): CelesTrak, then wheretheiss.at, cached
 // 24 h in memory and in a persistent store (Workers KV, a file in Node dev), with the
 // committed snapshot as the last resort. The TLE math itself is in @solar/ephemeris.
-import { parseTle, snapshotTle, type ParsedTle } from "@solar/ephemeris";
+import { issTleProblem, parseTle, snapshotTle, type ParsedTle } from "@solar/ephemeris";
 import { createLogger } from "./logger";
 
 const logger = createLogger("iss-tle");
@@ -12,6 +12,10 @@ const CELESTRAK_URL =
 const WHERETHEISS_URL = "https://api.wheretheiss.at/v1/satellites/25544/tles";
 const TTL_MS = 24 * 60 * 60 * 1000;       // 24 h
 const RETRY_COOLDOWN_MS = 30 * 60 * 1000; // 30 min after a failure
+/** A source that does not answer within this delay counts as failed. */
+const FETCH_TIMEOUT_MS = 5_000;
+/** At most one store read per isolate per minute while the memory cache is stale. */
+const STORE_REREAD_MS = 60 * 1000;
 
 // Persistent TLE store (a Workers KV namespace in production) so the "at most one
 // fetch per 24 h" guarantee survives isolate restarts and is shared by every
@@ -35,6 +39,8 @@ export interface TleSource {
   store?: TleStore;
   /** Injectable fetch for the fallback-chain tests. */
   fetchFn?: typeof globalThis.fetch;
+  /** Per-source network timeout in ms (default 5 s); tests shorten it. */
+  timeoutMs?: number;
 }
 
 const STORE_KEY = "iss-tle";
@@ -60,20 +66,27 @@ interface StoredTle {
 
 let tleCache: { tle: ParsedTle; fetchedAt: number; origin: TleOrigin } | null = null;
 let lastFailTime = 0;
-let storeLoaded = false;
+let lastStoreRead: number | null = null;
+/** The network refresh in flight, shared by the requests that arrive meanwhile. */
+let refresh: Promise<TleWithMeta> | null = null;
 
 export function resetTleCache(): void {
   tleCache = null;
   lastFailTime = 0;
-  storeLoaded = false;
+  lastStoreRead = null;
+  refresh = null;
 }
 
-async function loadStore(store: TleStore): Promise<void> {
-  storeLoaded = true;
+/** Reads the persisted TLE; keeps it when it is newer than the memory cache. */
+async function loadStore(store: TleStore, now: number): Promise<void> {
+  lastStoreRead = now;
   try {
     const raw = await store.get(STORE_KEY);
     if (raw === null) return;
     const data = JSON.parse(raw) as StoredTle;
+    const problem = issTleProblem(data.line1, data.line2);
+    if (problem !== null) throw new Error(problem);
+    if (tleCache !== null && tleCache.fetchedAt >= data.fetchedAt) return;
     tleCache = {
       tle: parseTle(data.line1, data.line2),
       fetchedAt: data.fetchedAt,
@@ -124,42 +137,61 @@ function cachedWithMeta(entry: { tle: ParsedTle; fetchedAt: number; origin: TleO
   return { tle: entry.tle, origin: entry.origin, fetchedAt: new Date(entry.fetchedAt) };
 }
 
-/** `getIssTle()` plus where the TLE came from and when it was fetched — same caching rules. */
-export async function getIssTleWithMeta({
-  offline = true,
-  store,
-  fetchFn = globalThis.fetch,
-}: TleSource = {}): Promise<TleWithMeta> {
-  if (!storeLoaded && store !== undefined) await loadStore(store);
-  const now = Date.now();
+/** The memory cache when it is younger than the TTL, else null. */
+function freshCache(now: number): TleWithMeta | null {
+  if (tleCache === null || now - tleCache.fetchedAt >= TTL_MS) return null;
+  const ageH = ((now - tleCache.fetchedAt) / 3_600_000).toFixed(1);
+  logger.debug(`serving cached TLE (age ${ageH}h, epoch ${tleCache.tle.epochDate.toISOString()})`);
+  return cachedWithMeta(tleCache);
+}
 
-  if (tleCache !== null && now - tleCache.fetchedAt < TTL_MS) {
-    const ageH = ((now - tleCache.fetchedAt) / 3_600_000).toFixed(1);
-    logger.info(`serving cached TLE (age ${ageH}h, epoch ${tleCache.tle.epochDate.toISOString()})`);
-    return cachedWithMeta(tleCache);
-  }
+/** `getIssTle()` plus where the TLE came from and when it was fetched — same caching rules. */
+export async function getIssTleWithMeta(source: TleSource = {}): Promise<TleWithMeta> {
+  const { offline = true, store } = source;
+  const now = Date.now();
+  if (store !== undefined && lastStoreRead === null) await loadStore(store, now);
+
+  const cached = freshCache(now);
+  if (cached !== null) return cached;
 
   // Local/offline: skip the network entirely; the stored cache (even stale) or the
   // committed snapshot is good enough, and the J2 propagation keeps the position
   // accurate for weeks (doc 02 step E).
   if (offline) {
     const src = tleCache !== null ? "stored cache" : "committed snapshot";
-    logger.info(`OFFLINE mode → serving ${src} (no network)`);
+    logger.debug(`OFFLINE mode → serving ${src} (no network)`);
     return tleCache !== null ? cachedWithMeta(tleCache) : snapshotWithMeta();
+  }
+
+  // Another isolate may already have refreshed the shared store: read it before the network.
+  if (store !== undefined && lastStoreRead !== null && now - lastStoreRead >= STORE_REREAD_MS) {
+    await loadStore(store, now);
+    const stored = freshCache(now);
+    if (stored !== null) return stored;
   }
 
   if (now - lastFailTime < RETRY_COOLDOWN_MS) {
     const src = tleCache !== null ? "cached TLE" : "committed snapshot";
-    logger.warn(`in retry cooldown (last failure < 30 min ago) → serving ${src}`);
+    logger.debug(`in retry cooldown (last failure < 30 min ago) → serving ${src}`);
     return tleCache !== null ? cachedWithMeta(tleCache) : snapshotWithMeta();
   }
 
-  // Primary CelesTrak, then the wheretheiss.at fallback; first success wins.
+  refresh ??= refreshFromNetwork(source, now).finally(() => {
+    refresh = null;
+  });
+  return refresh;
+}
+
+/** CelesTrak, then the wheretheiss.at fallback; first valid TLE wins, else the best fallback. */
+async function refreshFromNetwork(
+  { store, fetchFn = globalThis.fetch, timeoutMs = FETCH_TIMEOUT_MS }: TleSource,
+  now: number,
+): Promise<TleWithMeta> {
   logger.info("cache stale/empty → fetching fresh TLE from the network");
-  let lines = await fetchCelesTrak(fetchFn);
+  let lines = await fetchCelesTrak(fetchFn, timeoutMs);
   let origin: TleOrigin = "celestrak";
   if (lines === null) {
-    lines = await fetchWhereTheIss(fetchFn);
+    lines = await fetchWhereTheIss(fetchFn, timeoutMs);
     origin = "wheretheiss";
   }
   if (lines !== null) {
@@ -181,12 +213,20 @@ export async function getIssTleWithMeta({
   return snapshotWithMeta();
 }
 
+/** Throws when fetched lines are not a usable ISS TLE (treated as a failed fetch). */
+function checkedLines(line1: string, line2: string): [string, string] {
+  const problem = issTleProblem(line1, line2);
+  if (problem !== null) throw new Error(`invalid TLE: ${problem}`);
+  return [line1, line2];
+}
+
 /** Fetch the 2 TLE lines from CelesTrak (plain text), or null on any failure. */
 async function fetchCelesTrak(
   fetchFn: typeof globalThis.fetch,
+  timeoutMs: number,
 ): Promise<[string, string] | null> {
   try {
-    const res = await fetchFn(CELESTRAK_URL);
+    const res = await fetchFn(CELESTRAK_URL, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const lines = (await res.text())
       .trim()
@@ -196,8 +236,7 @@ async function fetchCelesTrak(
     // CelesTrak format: optional name line, then line1, line2
     const line1 = (lines.length >= 3 ? lines[1] : lines[0]) ?? "";
     const line2 = (lines.length >= 3 ? lines[2] : lines[1]) ?? "";
-    if (line1 === "" || line2 === "") throw new Error("malformed TLE");
-    return [line1, line2];
+    return checkedLines(line1, line2);
   } catch (err) {
     logger.warn(`CelesTrak fetch failed: ${String(err)}`);
     return null;
@@ -207,15 +246,16 @@ async function fetchCelesTrak(
 /** Fetch the 2 TLE lines from wheretheiss.at (JSON {line1, line2}), or null on failure. */
 async function fetchWhereTheIss(
   fetchFn: typeof globalThis.fetch,
+  timeoutMs: number,
 ): Promise<[string, string] | null> {
   try {
-    const res = await fetchFn(WHERETHEISS_URL);
+    const res = await fetchFn(WHERETHEISS_URL, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as { line1?: unknown; line2?: unknown };
     if (typeof body.line1 !== "string" || typeof body.line2 !== "string") {
       throw new Error("malformed JSON TLE");
     }
-    return [body.line1.trim(), body.line2.trim()];
+    return checkedLines(body.line1.trim(), body.line2.trim());
   } catch (err) {
     logger.warn(`wheretheiss.at fetch failed: ${String(err)}`);
     return null;

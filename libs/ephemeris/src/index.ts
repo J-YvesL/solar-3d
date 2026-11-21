@@ -8,6 +8,7 @@ export { computeBodyStates } from "./state";
 export type { ParsedTle, CircularElements } from "./tle";
 export {
   parseTle,
+  issTleProblem,
   snapshotTle,
   deriveCircularElements,
   raanRateDegPerDay,

@@ -14,7 +14,7 @@
     "@solar/contracts": "workspace:*",
     "@solar/ephemeris": "workspace:*",
     "@solar/worker-kit": "workspace:*",
-    "hono": "^4.13.13"
+    "hono": "^4.13.19"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

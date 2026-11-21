@@ -43,6 +43,11 @@ describe("GET /api/bodies", () => {
     }
   });
 
+  it("a successful response may be reused for 30 s; an error is not cached", async () => {
+    expect((await app.request("/api/bodies")).headers.get("cache-control")).toBe("max-age=30");
+    expect((await app.request("/api/bodies?date=nope")).headers.get("cache-control")).toBeNull();
+  });
+
   it("16: ?date=2000-01-01T12:00:00Z → Earth orbitalAngleDeg ≈ 100.380", async () => {
     const res = await get("/api/bodies?date=2000-01-01T12:00:00Z");
     expect(res.status).toBe(200);

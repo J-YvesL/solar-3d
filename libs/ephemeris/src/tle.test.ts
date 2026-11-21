@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTle, deriveCircularElements, raanRateDegPerDay } from "./tle";
+import { parseTle, deriveCircularElements, issTleProblem, raanRateDegPerDay } from "./tle";
 import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "./data/issTle";
 
 // Reference TLE from doc 02 step E (used for expected-value tests)
@@ -46,3 +46,28 @@ describe("raanRateDegPerDay — J2 nodal regression", () => {
   });
 });
 
+
+describe("issTleProblem — fetched TLE validation", () => {
+  it("accepts the committed snapshot", () => {
+    expect(issTleProblem(SNAPSHOT_LINE1, SNAPSHOT_LINE2)).toBeNull();
+  });
+
+  it("rejects another satellite, a truncated line, a bad checksum and nonsense values", () => {
+    expect(issTleProblem(SNAPSHOT_LINE1.replace("25544", "20580"), SNAPSHOT_LINE2)).toBe(
+      "not the ISS (25544)",
+    );
+    expect(issTleProblem(SNAPSHOT_LINE1.slice(0, 60), SNAPSHOT_LINE2)).toBe("bad line length");
+    expect(issTleProblem(SNAPSHOT_LINE1.slice(0, 68) + "0", SNAPSHOT_LINE2)).toBe("bad checksum");
+    // Mean motion 99.x rev/day with a matching checksum: well formed but impossible.
+    const line2 = SNAPSHOT_LINE2.slice(0, 52) + "99" + SNAPSHOT_LINE2.slice(54, 68);
+    const fixed = line2 + String(checksum(line2));
+    expect(issTleProblem(SNAPSHOT_LINE1, fixed)).toBe("implausible orbital elements");
+  });
+});
+
+/** Column-69 checksum of a 68-column TLE line (test helper). */
+function checksum(line: string): number {
+  let sum = 0;
+  for (const ch of line) sum += ch === "-" ? 1 : /\d/.test(ch) ? Number(ch) : 0;
+  return sum % 10;
+}

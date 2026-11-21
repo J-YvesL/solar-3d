@@ -45,6 +45,7 @@ for (const path of ["/textures/*", "/models/*"]) {
   app.use(path, serveStatic({ root: "../web/public" }));
 }
 watchWidget();
-serve({ fetch: (request) => app.fetch(request, env), port: 3002 }, () => {
-  logger.info("MCP listening on http://localhost:3002/mcp (widget preview: /mcp/preview)");
+// Loopback only: the dev server is never reachable from the network.
+serve({ fetch: (request) => app.fetch(request, env), hostname: "127.0.0.1", port: 3002 }, () => {
+  logger.info("MCP listening on http://127.0.0.1:3002/mcp (widget preview: /mcp/preview)");
 });

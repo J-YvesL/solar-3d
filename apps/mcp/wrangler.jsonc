@@ -28,5 +28,6 @@
     { "name": "MCP_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }
   ],
 
-  "observability": { "enabled": true }
+  // Logs and traces of 1 request in 10: enough to watch the Worker, bounded under abuse.
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
 }

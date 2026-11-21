@@ -44,6 +44,47 @@ const RATE_LIMITED_BODY = JSON.stringify({
   error: { code: -32000, message: "Rate limit exceeded, retry in a minute" },
 });
 
+/** A JSON-RPC error response without request id (the body is refused before the SDK). */
+function rpcError(status: number, code: number, message: string): Response {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code, message } }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/**
+ * Reads a POST body up to the size limit, then refuses JSON-RPC batches: one batch of
+ * `resources/read` would multiply the response size per request while counting once in
+ * the rate limit (doc 02). Returns the request to hand to the SDK, or the rejection.
+ */
+async function refuseBatch(request: Request): Promise<Request | Response> {
+  if (request.method !== "POST" || request.body === null) return request;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_REQUEST_BODY_BYTES) {
+      await reader.cancel();
+      return rpcError(413, -32600, "Request body too large");
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const text = new TextDecoder().decode(body);
+  if (text.trimStart().startsWith("[")) {
+    return rpcError(400, -32600, "JSON-RPC batch requests are not supported");
+  }
+  return new Request(request, { body });
+}
+
 /** 429 once the client's /mcp budget is spent (`MCP_RATE_LIMITER`, doc 02). */
 async function rateLimitResponse(
   request: Request,
@@ -60,7 +101,8 @@ async function rateLimitResponse(
  * Serves `/mcp` (Streamable HTTP, stateless): protocol 2026-07-28 plus the 2025-era
  * fallback. Host and Origin are checked first (DNS rebinding / CSRF protection);
  * requests without an Origin header — every non-browser MCP client — pass. Then the
- * per-client rate limit (429 + Retry-After when exceeded).
+ * per-client rate limit (429 + Retry-After when exceeded), then JSON-RPC batches are
+ * refused (400).
  */
 export async function serveMcp(request: Request, env: Bindings | undefined): Promise<Response> {
   const rejected =
@@ -68,5 +110,7 @@ export async function serveMcp(request: Request, env: Bindings | undefined): Pro
     originValidationResponse(request, ALLOWED_ORIGINS) ??
     (await rateLimitResponse(request, env));
   if (rejected !== undefined) return rejected;
-  return handlerFor(env).fetch(request);
+  const single = await refuseBatch(request);
+  if (single instanceof Response) return single;
+  return handlerFor(env).fetch(single);
 }
