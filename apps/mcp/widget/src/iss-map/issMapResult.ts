@@ -5,7 +5,7 @@ import {
   type GroundTrackPoint,
   type ParsedTle,
 } from "@solar/ephemeris";
-import { hasFields, isRecord } from "../guards";
+import { hasFields, isRecord } from "../shared/guards";
 
 const ELEMENT_KEYS = [
   "inclinationDeg",

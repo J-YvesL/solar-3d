@@ -135,9 +135,13 @@ function cachedWithMeta(entry: {
   fetchedAt: number;
   origin: TleOrigin;
 }): TleWithMeta {
-  // fetchedAt 0 marks the snapshot stored after a double failure.
-  if (entry.fetchedAt === 0) return snapshotWithMeta();
   return { tle: entry.tle, origin: entry.origin, fetchedAt: new Date(entry.fetchedAt) };
+}
+
+/** Without a usable fresh TLE: the cached one even if stale, else the committed snapshot. */
+function bestFallback(reason: string): TleWithMeta {
+  logger.debug(`${reason} → serving ${tleCache !== null ? "cached TLE" : "committed snapshot"}`);
+  return tleCache !== null ? cachedWithMeta(tleCache) : snapshotWithMeta();
 }
 
 /** The memory cache when it is younger than the TTL, else null. */
@@ -160,11 +164,7 @@ export async function getIssTleWithMeta(source: TleSource = {}): Promise<TleWith
   // Local/offline: skip the network entirely; the stored cache (even stale) or the
   // committed snapshot is good enough, and the J2 propagation keeps the position
   // accurate for weeks (doc 02 step E).
-  if (offline) {
-    const src = tleCache !== null ? "stored cache" : "committed snapshot";
-    logger.debug(`OFFLINE mode → serving ${src} (no network)`);
-    return tleCache !== null ? cachedWithMeta(tleCache) : snapshotWithMeta();
-  }
+  if (offline) return bestFallback("OFFLINE mode (no network)");
 
   // Another isolate may already have refreshed the shared store: read it before the network.
   if (store !== undefined && lastStoreRead !== null && now - lastStoreRead >= STORE_REREAD_MS) {
@@ -174,9 +174,7 @@ export async function getIssTleWithMeta(source: TleSource = {}): Promise<TleWith
   }
 
   if (now - lastFailTime < RETRY_COOLDOWN_MS) {
-    const src = tleCache !== null ? "cached TLE" : "committed snapshot";
-    logger.debug(`in retry cooldown (last failure < 30 min ago) → serving ${src}`);
-    return tleCache !== null ? cachedWithMeta(tleCache) : snapshotWithMeta();
+    return bestFallback("in retry cooldown (last failure < 30 min ago)");
   }
 
   refresh ??= refreshFromNetwork(source, now).finally(() => {
@@ -205,15 +203,10 @@ async function refreshFromNetwork(
     return { tle, origin, fetchedAt: new Date(now) };
   }
 
+  // The cooldown spaces the next attempt; the snapshot is never cached, so it is retried then.
   lastFailTime = now;
-  if (tleCache !== null) {
-    logger.warn("both sources failed → serving previously cached TLE");
-    return cachedWithMeta(tleCache);
-  }
-  logger.warn("both sources failed and no cache → serving committed snapshot");
-  const snapshot = snapshotTle();
-  tleCache = { tle: snapshot, fetchedAt: 0, origin: "snapshot" }; // fetchedAt 0 → will retry after TTL
-  return snapshotWithMeta();
+  logger.warn("both sources failed");
+  return bestFallback("both sources failed");
 }
 
 /** Throws when fetched lines are not a usable ISS TLE (treated as a failed fetch). */

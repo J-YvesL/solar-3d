@@ -29,7 +29,8 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-type BodySceneRef = { mesh: THREE.Object3D; orbitRadius: number };
+/** What the director reads of a body in the scene: the object it frames. */
+type BodySceneRef = { object: THREE.Object3D };
 
 type State =
   | { phase: "idle" }
@@ -172,7 +173,7 @@ export class CameraDirector {
     if (entry === undefined) return;
 
     // Recompute endCamPos every frame — the target body is moving
-    entry.mesh.getWorldPosition(this.tmpBodyPos);
+    entry.object.getWorldPosition(this.tmpBodyPos);
 
     if (this.state.focusDirection !== null) {
       // Explicit direction (e.g. Earth S15 visitor meridian): use as-is so the camera
@@ -209,7 +210,7 @@ export class CameraDirector {
       this.controls.maxDistance = dist * FOCUS_MAX_ZOOM;
       this.controls.enabled = true;
 
-      entry.mesh.getWorldPosition(this.tmpBodyPos);
+      entry.object.getWorldPosition(this.tmpBodyPos);
       this.state = {
         phase: "focused",
         bodyId,
@@ -224,7 +225,7 @@ export class CameraDirector {
     const entry = this.sceneBodyMap.get(this.state.bodyId);
     if (entry === undefined) return;
 
-    entry.mesh.getWorldPosition(this.tmpBodyPos);
+    entry.object.getWorldPosition(this.tmpBodyPos);
 
     // Translate camera by the body's frame-to-frame displacement
     this.tmpDelta.copy(this.tmpBodyPos).sub(this.state.lastBodyWorldPos);

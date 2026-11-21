@@ -1,0 +1,4 @@
+[
+  { "name": "body-viewer", "constant": "BODY_VIEWER" },
+  { "name": "iss-map", "constant": "ISS_MAP" }
+]

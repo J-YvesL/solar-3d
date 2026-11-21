@@ -3,7 +3,13 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { SimulationClock, SIM_DAYS_PER_REAL_SECOND } from "../domain/simulationClock";
 import type { SolarSystemModel } from "../domain/solarSystemModel";
-import { isPlanetLike, orbitsPlanet, planetSystemId, type Layout } from "../domain/types";
+import {
+  isPlanetLike,
+  orbitsPlanet,
+  planetSystemId,
+  type Body,
+  type Layout,
+} from "../domain/types";
 import {
   createBodyObject,
   createOrbitFrame,
@@ -19,7 +25,12 @@ import {
   spinRadians,
 } from "@solar/scene3d";
 import { AssetStreamer } from "./AssetStreamer";
-import { createHitbox, createOrbitLine } from "./buildScene";
+import {
+  MOON_ORBIT_OPACITY,
+  PLANET_ORBIT_OPACITY,
+  createHitbox,
+  createOrbitLine,
+} from "./buildScene";
 import {
   CameraDirector,
   SYSTEM_CAMERA_POSITION,
@@ -28,6 +39,7 @@ import {
 } from "./CameraDirector";
 import { visitorLongitudeDeg } from "../domain/visitorLongitude";
 import { createComposer } from "./postprocessing";
+import { setPickTarget } from "./pickData";
 import { Picker } from "./Picker";
 
 /** Device pixel ratio cap: 1.5 keeps the scene sharp at 44 % of the fill rate of a 2× ratio. */
@@ -38,13 +50,15 @@ const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 5000;
 /** OrbitControls inertia (doc 05). */
 const CONTROLS_DAMPING = 0.08;
-/** Moon and satellite orbit lines are fainter than the planets' (doc 05). */
-const MOON_ORBIT_OPACITY = 0.25;
 
-export interface SceneBodyEntry {
+/** One body in the scene (doc 05, scene graph). */
+interface SceneBodyEntry {
+  /** Moves along the orbit; holds the tilt group and the hitbox. */
   anchor: THREE.Object3D;
-  mesh: THREE.Object3D; // THREE.Mesh for spheres, THREE.Group for GLTF models (S24)
-  hitbox: THREE.Mesh; // S26 — invisible pick sphere, follows the anchor
+  /** What is drawn and spun: a sphere, or the GLB group of a satellite (S24). */
+  object: THREE.Object3D;
+  /** S26 — invisible pick sphere on the anchor: GLB scaling and spin never affect it. */
+  hitbox: THREE.Mesh;
   orbitRadius: number;
 }
 
@@ -64,8 +78,9 @@ export class SceneManager {
   private readonly threeClock = new THREE.Clock();
   private readonly simClock = new SimulationClock(SIM_DAYS_PER_REAL_SECOND);
 
-  readonly sceneBodyMap = new Map<string, SceneBodyEntry>();
-  readonly moonsGroupMap = new Map<string, THREE.Group>();
+  private readonly bodies = new Map<string, SceneBodyEntry>();
+  /** Per planet, the group of its moons and satellites, shown only around a focus on it. */
+  private readonly moonGroups = new Map<string, THREE.Group>();
 
   private readonly _bodySelectedCbs = new Set<(id: string) => void>();
   private readonly _selectionClearedCbs = new Set<() => void>();
@@ -112,29 +127,15 @@ export class SceneManager {
     this.controls.minDistance = SYSTEM_MIN_DISTANCE;
     this.controls.maxDistance = SYSTEM_MAX_DISTANCE;
 
-    // Sun + starfield
-    const sunMesh = createSunMesh(this.textures);
     const { sunLight, ambient } = createSunLights();
-    this.scene.add(createStarfield(), sunMesh, sunLight, ambient);
-
-    const sunBody = model.bodies.find((b) => b.type === "star");
-    if (sunBody !== undefined) {
-      const sunHitbox = createHitbox(sunBody.id, sunBody.displayRadius);
-      sunHitbox.userData["pickTarget"] = sunMesh;
-      this.scene.add(sunHitbox);
-      this.sceneBodyMap.set(sunBody.id, {
-        anchor: sunMesh,
-        mesh: sunMesh,
-        hitbox: sunHitbox,
-        orbitRadius: 0,
-      });
+    this.scene.add(createStarfield(), sunLight, ambient);
+    this.addSun();
+    for (const planet of model.bodies.filter((b) => isPlanetLike(b.type))) {
+      this.scene.add(this.buildPlanetSystem(planet));
     }
-
-    this.buildSolarSystem();
 
     this.composer = createComposer(this.renderer, this.scene, this.camera);
 
-    // Picker
     this.picker = new Picker(
       this.camera,
       this.renderer.domElement,
@@ -143,12 +144,11 @@ export class SceneManager {
     );
     this.updatePickables(null);
 
-    // CameraDirector
     this.cameraDirector = new CameraDirector(
       this.camera,
       this.controls,
       this.model,
-      this.sceneBodyMap,
+      this.bodies,
       this.renderer,
     );
 
@@ -173,105 +173,105 @@ export class SceneManager {
    * loaded: same tilt group, spin and hitbox; the sphere is released.
    */
   private setSatelliteModel(bodyId: string, gltfScene: THREE.Group): void {
-    const entry = this.sceneBodyMap.get(bodyId);
-    const parent = entry?.mesh.parent;
+    const entry = this.bodies.get(bodyId);
+    const parent = entry?.object.parent;
     if (entry === undefined || parent == null) return;
-    const old = entry.mesh;
+    const old = entry.object;
     const object = prepareSatelliteGltf(gltfScene.clone(), bodyId);
     object.rotation.y = old.rotation.y;
     parent.add(object);
     parent.remove(old);
     disposeObject(old);
-    entry.mesh = object;
-    entry.hitbox.userData["pickTarget"] = object;
+    entry.object = object;
+    setPickTarget(entry.hitbox, object);
     this.updatePickables(this.cameraDirector.focusedBodyId);
   }
 
-  private buildSolarSystem(): void {
-    // Planets + Pluto (dwarf planet, S28) are built as planet systems with their moons.
-    const planets = this.model.bodies.filter((b) => isPlanetLike(b.type));
+  /** The Sun at the world origin: unlit sphere and hitbox, no orbit. */
+  private addSun(): void {
+    const sun = this.model.bodies.find((b) => b.type === "star");
+    const object = createSunMesh(this.textures);
+    this.scene.add(object);
+    if (sun === undefined) return;
+    const hitbox = createHitbox(sun.id, sun.displayRadius);
+    setPickTarget(hitbox, object);
+    this.scene.add(hitbox);
+    this.bodies.set(sun.id, { anchor: object, object, hitbox, orbitRadius: 0 });
+  }
 
-    for (const planet of planets) {
-      const orbitRadius = planet.orbitDisplayRadius ?? 0;
-      const moons = this.model.childrenOf(planet.id);
+  /**
+   * A planet (or Pluto, S28) on its orbit around the Sun, with its layers (Earth's night
+   * lights and clouds, Saturn's rings) and the hidden group of its moons and satellites.
+   */
+  private buildPlanetSystem(planet: Body): THREE.Group {
+    const system = new THREE.Group();
+    const { anchor, tiltGroup, object } = this.addBodyNode(planet, system, PLANET_ORBIT_OPACITY);
+    const nightUpdate = decorateBody(planet, object, tiltGroup, this.textures);
+    if (nightUpdate !== null) this.earthNightUpdate = nightUpdate;
 
-      const planetSystem = new THREE.Group();
-
-      const { outer: orbitGroup, plane } = createOrbitFrame(planet);
-      planetSystem.add(orbitGroup);
-      plane.add(createOrbitLine(orbitRadius));
-
-      const anchor = new THREE.Object3D();
-      setOrbitPosition(anchor.position, orbitRadius, planet.orbitalAngleDeg ?? 0);
-      plane.add(anchor);
-
-      const tiltGroup = createTiltGroup(planet);
-      anchor.add(tiltGroup);
-
-      const mesh = createBodyObject(planet, this.textures, new Map());
-      mesh.rotation.y = spinRadians(planet, planet.rotationAngleDeg);
-      tiltGroup.add(mesh);
-
-      // S14 / S29 / rings — Earth night lights and clouds, Saturn's rings (doc 05)
-      const nightUpdate = decorateBody(planet, mesh, tiltGroup, this.textures);
-      if (nightUpdate !== null) this.earthNightUpdate = nightUpdate;
-
-      const moonsGroup = new THREE.Group();
-      moonsGroup.visible = false;
-      anchor.add(moonsGroup);
-      this.moonsGroupMap.set(planet.id, moonsGroup);
-
-      for (const moon of moons) {
-        const moonOrbitRadius = moon.orbitDisplayRadius ?? 0;
-
-        // S23: satellites get an ascending-node yaw around their orbit plane; moons
-        // ignore the node longitude — documented simplification (doc 05).
-        const { outer: moonOrbitGroup, plane: moonPlane } = createOrbitFrame(moon);
-        moonsGroup.add(moonOrbitGroup);
-        moonPlane.add(createOrbitLine(moonOrbitRadius, MOON_ORBIT_OPACITY));
-
-        const moonAnchor = new THREE.Object3D();
-        setOrbitPosition(moonAnchor.position, moonOrbitRadius, moon.orbitalAngleDeg ?? 0);
-        moonPlane.add(moonAnchor);
-
-        const moonTiltGroup = createTiltGroup(moon);
-        moonAnchor.add(moonTiltGroup);
-
-        // S24: a sphere for satellites until their GLB arrives (setSatelliteModel).
-        const moonMesh = createBodyObject(moon, this.textures, new Map());
-        moonMesh.rotation.y = spinRadians(moon, moon.rotationAngleDeg);
-        moonTiltGroup.add(moonMesh);
-
-        // S26 — hitbox on the anchor (not the tilt group): GLB scaling/spin never affects it
-        const moonHitbox = createHitbox(moon.id, moon.displayRadius);
-        moonHitbox.userData["pickTarget"] = moonMesh;
-        moonAnchor.add(moonHitbox);
-
-        this.sceneBodyMap.set(moon.id, {
-          anchor: moonAnchor,
-          mesh: moonMesh,
-          hitbox: moonHitbox,
-          orbitRadius: moonOrbitRadius,
-        });
-      }
-
-      // S26 — hitbox on the anchor (not the tilt group), see moon hitbox note above
-      const hitbox = createHitbox(planet.id, planet.displayRadius);
-      hitbox.userData["pickTarget"] = mesh;
-      anchor.add(hitbox);
-
-      this.sceneBodyMap.set(planet.id, { anchor, mesh, hitbox, orbitRadius });
-      this.scene.add(planetSystem);
+    const moons = new THREE.Group();
+    moons.visible = false;
+    anchor.add(moons);
+    this.moonGroups.set(planet.id, moons);
+    // S23: a satellite's orbit plane also turns by its ascending node; moons ignore the node
+    // longitude — documented simplification (doc 05).
+    for (const moon of this.model.childrenOf(planet.id)) {
+      this.addBodyNode(moon, moons, MOON_ORBIT_OPACITY);
     }
+    return system;
+  }
+
+  /**
+   * One body under `parent`: orbit plane and line, anchor at its orbit position, tilt group,
+   * its object (a satellite starts as a sphere until its GLB arrives, `setSatelliteModel`)
+   * spun to its rotation angle, and its hitbox on the anchor.
+   */
+  private addBodyNode(
+    body: Body,
+    parent: THREE.Object3D,
+    orbitOpacity: number,
+  ): { anchor: THREE.Object3D; tiltGroup: THREE.Group; object: THREE.Object3D } {
+    const orbitRadius = body.orbitDisplayRadius ?? 0;
+    const { outer, plane } = createOrbitFrame(body);
+    parent.add(outer);
+    plane.add(createOrbitLine(orbitRadius, orbitOpacity));
+
+    const anchor = new THREE.Object3D();
+    setOrbitPosition(anchor.position, orbitRadius, body.orbitalAngleDeg ?? 0);
+    plane.add(anchor);
+
+    const tiltGroup = createTiltGroup(body);
+    anchor.add(tiltGroup);
+    const object = createBodyObject(body, this.textures, new Map());
+    object.rotation.y = spinRadians(body, body.rotationAngleDeg);
+    tiltGroup.add(object);
+
+    const hitbox = createHitbox(body.id, body.displayRadius);
+    setPickTarget(hitbox, object);
+    anchor.add(hitbox);
+
+    this.bodies.set(body.id, { anchor, object, hitbox, orbitRadius });
+    return { anchor, tiltGroup, object };
+  }
+
+  /** Shows the moons of `planetId` only (none for null). */
+  private showMoonsOf(planetId: string | null): void {
+    for (const [id, group] of this.moonGroups) group.visible = id === planetId;
+  }
+
+  /** The planet system a body belongs to (doc 05): the planet itself, or a moon's parent. */
+  private planetSystemOf(bodyId: string): string | null {
+    const body = this.model.byId(bodyId);
+    return body !== undefined ? planetSystemId(body) : null;
   }
 
   /** Returns the visitor-meridian world direction for Earth, null for all other bodies. */
   private earthFocusDirection(bodyId: string): THREE.Vector3 | null {
     if (bodyId !== "earth") return null;
-    const entry = this.sceneBodyMap.get("earth");
+    const entry = this.bodies.get("earth");
     if (entry === undefined) return null;
 
-    entry.mesh.getWorldPosition(this._earthFocusWorldPos);
+    entry.object.getWorldPosition(this._earthFocusWorldPos);
 
     const { orbitalAngleDeg, rotationAngleDeg } = this.model.stateAt(
       "earth",
@@ -293,13 +293,12 @@ export class SceneManager {
   private animateBodies(): void {
     const simDays = this.simClock.simDaysSinceEpoch;
 
-    for (const [id, entry] of this.sceneBodyMap) {
+    for (const [id, entry] of this.bodies) {
       const body = this.model.byId(id);
       if (body === undefined) continue;
-
-      if (orbitsPlanet(body.type) && body.parentId !== null) {
-        const mg = this.moonsGroupMap.get(body.parentId);
-        if (mg !== undefined && !mg.visible) continue;
+      // Moons and satellites move only while their planet's group is shown.
+      if (orbitsPlanet(body.type) && this.moonGroups.get(body.parentId ?? "")?.visible === false) {
+        continue;
       }
 
       const { orbitalAngleDeg, rotationAngleDeg } = this.model.stateAt(id, simDays);
@@ -309,7 +308,7 @@ export class SceneManager {
       }
 
       // The sun has no tilt group, so no yaw to compensate (doc 05).
-      entry.mesh.rotation.y = spinRadians(body, rotationAngleDeg);
+      entry.object.rotation.y = spinRadians(body, rotationAngleDeg);
     }
   }
 
@@ -324,38 +323,21 @@ export class SceneManager {
   }
 
   private updatePickables(focusedId: string | null): void {
+    // Every planet and the Sun; moons and satellites only around their focused planet.
+    const shownSystem = focusedId !== null ? this.planetSystemOf(focusedId) : null;
     const meshes: THREE.Mesh[] = [];
-    // Resolve which planet's moons/satellites are pickable (handles moon/satellite-is-focused case)
-    const focused = focusedId !== null ? this.model.byId(focusedId) : undefined;
-    const moonParentId = focused !== undefined ? planetSystemId(focused) : null;
-
-    // Collect Mesh instances from an Object3D (handles both plain Mesh and GLTF Group).
-    const collectMeshes = (obj: THREE.Object3D): void => {
-      if (obj instanceof THREE.Mesh) {
-        meshes.push(obj);
-      } else {
-        obj.traverse((child) => {
-          if (child instanceof THREE.Mesh) meshes.push(child);
-        });
-      }
-    };
-
-    for (const [id, entry] of this.sceneBodyMap) {
+    for (const [id, entry] of this.bodies) {
       const body = this.model.byId(id);
       if (body === undefined) continue;
-      if (orbitsPlanet(body.type)) {
-        if (body.parentId === moonParentId) {
-          collectMeshes(entry.mesh);
-          meshes.push(entry.hitbox);
-        }
-      } else {
-        collectMeshes(entry.mesh);
-        meshes.push(entry.hitbox);
-      }
+      if (orbitsPlanet(body.type) && body.parentId !== shownSystem) continue;
+      // Every mesh of the object (a sphere, or the parts of a GLB), then the hitbox.
+      entry.object.traverse((child) => {
+        if (child instanceof THREE.Mesh) meshes.push(child);
+      });
+      meshes.push(entry.hitbox);
     }
     this.picker.setPickables(meshes);
-    this.picker.setFocused(focusedId !== null);
-    this.picker.setFocusedBodyId(focusedId);
+    this.picker.setFocus(focusedId);
   }
 
   onBodySelected(cb: (bodyId: string) => void): () => void {
@@ -369,46 +351,15 @@ export class SceneManager {
   }
 
   focusBody(bodyId: string, layout: Layout): void {
-    if (this.cameraDirector.isTransitioning) return;
-    if (this.cameraDirector.focusedBodyId === bodyId) return;
-
-    const prevId = this.cameraDirector.focusedBodyId;
-
-    // The planet whose moons group is shown: the planet itself, or a moon's parent.
-    const ownerPlanetId = (id: string | null): string | null => {
-      const b = id !== null ? this.model.byId(id) : undefined;
-      return b !== undefined ? planetSystemId(b) : null;
-    };
-
-    const prevPlanetId = ownerPlanetId(prevId);
-    const newPlanetId = ownerPlanetId(bodyId);
-
-    // Hide the previous planet's moonsGroup when moving to a different planet context
-    if (prevPlanetId !== null && prevPlanetId !== newPlanetId) {
-      const prev = this.moonsGroupMap.get(prevPlanetId);
-      if (prev !== undefined) prev.visible = false;
-    }
-
-    // Show the new planet's moonsGroup (planet focus, or moon/satellite focus)
-    if (newPlanetId !== null) {
-      const mg = this.moonsGroupMap.get(newPlanetId);
-      if (mg !== undefined) mg.visible = true;
-    }
-
+    if (this.cameraDirector.isTransitioning || this.cameraDirector.focusedBodyId === bodyId) return;
+    this.showMoonsOf(this.planetSystemOf(bodyId));
     this.assets.prioritize(bodyId);
     this.updatePickables(bodyId);
     this.cameraDirector.focusBody(bodyId, layout, this.earthFocusDirection(bodyId));
   }
 
   resetView(): void {
-    const prevId = this.cameraDirector.focusedBodyId;
-    if (prevId !== null) {
-      // For moons/satellites, hide the parent planet's moonsGroup
-      const prevBody = this.model.byId(prevId);
-      const planetId = (prevBody !== undefined ? planetSystemId(prevBody) : null) ?? prevId;
-      const mg = this.moonsGroupMap.get(planetId);
-      if (mg !== undefined) mg.visible = false;
-    }
+    this.showMoonsOf(null);
     this.updatePickables(null);
     this.cameraDirector.resetView();
   }

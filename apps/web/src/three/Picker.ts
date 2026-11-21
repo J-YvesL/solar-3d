@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bodyIdOf, highlightTargetOf, isHitbox } from "./pickData";
 
 /** Emissive tint of a hovered body (doc 06), and none. */
 const HOVER_EMISSIVE = 0x222222;
@@ -29,9 +30,8 @@ export class Picker {
   private hovered: THREE.Object3D | null = null;
   private hoveredBodyId: string | null = null;
   private pickables: THREE.Mesh[] = [];
-  private focused = false;
-  // The currently focused body id — meshes with this bodyId never get the hover highlight.
-  // Using bodyId instead of a mesh reference supports GLTF models with multiple child meshes.
+  // The focused body — its meshes never get the hover highlight. An id rather than a mesh
+  // covers GLB models made of several meshes.
   private focusedBodyId: string | null = null;
   // Hover only on devices that support it
   private readonly hoverEnabled = !window.matchMedia("(hover: none)").matches;
@@ -53,12 +53,11 @@ export class Picker {
     this.pickables = meshes;
   }
 
-  setFocused(focused: boolean): void {
-    this.focused = focused;
-  }
-
-  /** The focused body is excluded from the hover highlight (doc 06). */
-  setFocusedBodyId(bodyId: string | null): void {
+  /**
+   * The focused body, or null in the system view: it is excluded from the hover highlight,
+   * and a click on empty space clears the selection only while a body is focused (doc 06).
+   */
+  setFocus(bodyId: string | null): void {
     if (bodyId !== this.focusedBodyId) {
       // Clear any hover highlight that belonged to the previously focused body.
       if (this.hovered !== null && this.hoveredBodyId === this.focusedBodyId) {
@@ -75,7 +74,7 @@ export class Picker {
 
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = this.resolveHit(this.raycaster.intersectObjects(this.pickables));
-    const target = hit !== null ? this.highlightTarget(hit) : null;
+    const target = hit !== null ? highlightTargetOf(hit) : null;
 
     if (target === this.hovered) return;
 
@@ -84,8 +83,7 @@ export class Picker {
       this.domElement.style.cursor = "default";
     }
     this.hovered = target;
-    this.hoveredBodyId =
-      hit !== null ? ((hit.userData["bodyId"] as string | undefined) ?? null) : null;
+    this.hoveredBodyId = hit !== null ? bodyIdOf(hit) : null;
     if (this.hovered !== null) {
       if (this.hoveredBodyId !== this.focusedBodyId) setEmissive(this.hovered, HOVER_EMISSIVE);
       this.domElement.style.cursor = "pointer";
@@ -107,14 +105,8 @@ export class Picker {
    * does the nearest hitbox win. Hitboxes never occlude real bodies.
    */
   private resolveHit(hits: THREE.Intersection[]): THREE.Object3D | null {
-    const visual = hits.find((h) => h.object.userData["isHitbox"] !== true);
+    const visual = hits.find((h) => !isHitbox(h.object));
     return (visual ?? hits[0])?.object ?? null;
-  }
-
-  /** A hitbox highlights its body's visual Object3D (S26); real geometry highlights itself. */
-  private highlightTarget(hit: THREE.Object3D): THREE.Object3D {
-    const target: unknown = hit.userData["pickTarget"];
-    return target instanceof THREE.Object3D ? target : hit;
   }
 
   private readonly handleDown = (e: PointerEvent) => {
@@ -136,10 +128,10 @@ export class Picker {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = this.resolveHit(this.raycaster.intersectObjects(this.pickables));
 
-    if (hit !== null) {
-      const bodyId = hit.userData["bodyId"] as string | undefined;
-      if (bodyId !== undefined) this.onBodySelected(bodyId);
-    } else if (this.focused) {
+    const bodyId = hit !== null ? bodyIdOf(hit) : null;
+    if (bodyId !== null) {
+      this.onBodySelected(bodyId);
+    } else if (hit === null && this.focusedBodyId !== null) {
       this.onSelectionCleared();
     }
   };

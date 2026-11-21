@@ -54,25 +54,31 @@ apps/web/assets-src/         # committed originals, not deployed: textures/ (JPG
 apps/web/scripts/
 └── build-models.mjs         # assets-src iss.glb → public/models/iss.glb (site) + iss-widget.glb (widget), doc 08; run by dev, build and the widget build
 
-apps/mcp/widget/             # MCP App view of show_body — its own Vite build (vite.config.ts → dist/), tsconfig with the DOM lib
+apps/mcp/widget/             # the MCP App views — one Vite build per widget (vite.config.ts → dist/), tsconfig with the DOM lib
+├── widgets.json             # the widget list (name, constant): read by vite.config.ts, scripts/build-widgets.mjs, scripts/embed-widget.mjs
 └── src/
-    ├── body-viewer.html     # entry page of the widget build
-    ├── main.tsx             # ext-apps App: host context, tool input/result, moon and parent clicks; widget state
-    ├── zodJitless.ts        # imported first: zod without JIT (no `new Function` under the host CSP)
-    ├── Widget.tsx           # 3D view + InfoPanel (@solar/body-card/react, clickable moons) + footer links, loading/error states
-    ├── BodyCanvas.tsx       # React host of the 3D view: one BodyView, fed each new result
-    ├── scene/
-    │   └── BodyView.ts      # single-body Three.js view: shared building blocks, own camera and render loop
-    ├── showBodyResult.ts    # parseShowBodyResult(): structuredContent → ShowBodyResult | null, every field checked
-    ├── guards.ts            # isRecord(), hasFields(): runtime checks of the host's JSON (no casts)
-    ├── widget.css           # transparent page, view and card placement, theme, fullscreen (the card look is shared)
-    ├── HostLink.tsx         # footer links opened by the host (both widgets; credit text from @solar/body-card)
+    ├── body-viewer.html     # entry page of the body viewer build
     ├── iss-map.html         # entry page of the ISS map build
+    ├── shared/              # both widgets
+    │   ├── startWidget.tsx  # host bridge: React root, ext-apps App, host context, tool input/result/cancel, connect
+    │   ├── WidgetChrome.tsx # StatusLine (loading / error line), WidgetFooter (site link + texture credit)
+    │   ├── HostLink.tsx     # a link opened by the host (the sandboxed page cannot open windows)
+    │   ├── guards.ts        # isRecord(), hasFields(): runtime checks of the host's JSON (no casts)
+    │   ├── zodJitless.ts    # imported first (by startWidget): zod without JIT (no `new Function` under the host CSP)
+    │   └── widget.css       # transparent page, status line, footer
+    ├── body-viewer/         # MCP App view of show_body
+    │   ├── main.tsx         # startWidget + the moon and parent clicks (callServerTool, updateModelContext)
+    │   ├── BodyViewer.tsx   # 3D view + InfoPanel (@solar/body-card/react, clickable moons) + footer, loading/error states
+    │   ├── BodyCanvas.tsx   # React host of the 3D view: one BodyView, fed each new result
+    │   ├── scene/
+    │   │   └── BodyView.ts  # single-body Three.js view: shared building blocks, own camera and render loop (no react, lint)
+    │   ├── showBodyResult.ts # parseShowBodyResult(): structuredContent → ShowBodyResult | null, every field checked
+    │   └── bodyViewer.css   # view and card placement, theme, fullscreen (the card look is shared)
     └── iss-map/             # MCP App view of where_is_iss
-        ├── main.tsx         # ext-apps App: host context, tool result, model context once a minute while live
+        ├── main.tsx         # startWidget + model context once a minute while live
         ├── IssMap.tsx       # SVG world map: Earth texture, ground track, ISS marker, facts line, footer
         ├── issMapResult.ts  # parseWhereIsIssResult(), tleOf(), issMapState() (position + track), mapPoint(), trackSegments()
-        └── issMap.css       # transparent page, 2:1 map, track and marker styles, fullscreen
+        └── issMap.css       # 2:1 map, track and marker styles, fullscreen
 ```
 
 From the libs (doc 01), shared with the MCP side:
@@ -285,15 +291,15 @@ sequenceDiagram
 
 ## MCP widget
 
-Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer described here, `where_is_iss` the ISS map (see **ISS map widget** below). Their HTML is built from `apps/mcp/widget/src/`, one Vite build per widget (`--mode body-viewer`, `--mode iss-map`): vite-plugin-singlefile inlines a single entry per build. `pnpm --filter @solar/mcp build:widget` first rebuilds the ISS models (`apps/web/scripts/build-models.mjs`, doc 08 — the model is a site asset, served from the same origin), then runs the widget's Vite build (`apps/mcp/widget/vite.config.ts`, root `src/`) with `vite-plugin-singlefile`, so the output is one self-contained file, `apps/mcp/widget/dist/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The MCP Worker embeds that file into its source (doc 02); the site build does not include it. The widget's own tests (`showBodyResult.test.ts`) run with the MCP app's tests.
+Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer described here, `where_is_iss` the ISS map (see **ISS map widget** below). Their HTML is built from `apps/mcp/widget/src/`, one Vite build per widget (`--mode body-viewer`, `--mode iss-map`): vite-plugin-singlefile inlines a single entry per build. `pnpm --filter @solar/mcp build:widget` first rebuilds the ISS models (`apps/web/scripts/build-models.mjs`, doc 08 — the model is a site asset, served from the same origin), then `scripts/build-widgets.mjs` runs the Vite build (`apps/mcp/widget/vite.config.ts`, root `src/`) once per widget of `widget/widgets.json`, with `vite-plugin-singlefile`, so the output is one self-contained file, `apps/mcp/widget/dist/body-viewer.html` (JS and CSS inline, three.js included: about 976 KB, 265 KB gzip). The MCP Worker embeds that file into its source (doc 02); the site build does not include it. The widget's own tests (`showBodyResult.test.ts`) run with the MCP app's tests.
 
-- **Host protocol**: `main.tsx` creates the ext-apps `App` and connects to the host over `postMessage`; it keeps the widget state (`WidgetState`: result, loading, error, locale, fullscreen) and re-renders `Widget.tsx` on each change. A `toolinput` notification shows the loading state (a "Loading…" line before the first result, a badge over the 3D view after); each `toolresult` whose `structuredContent` parses as a `ShowBodyResult` replaces the view, so successive results of the same widget reuse it; an error result shows the localized `widgetError` line followed by the tool's message (above the last body, if any). The page `lang` follows the result.
+- **Host protocol**: `shared/startWidget.tsx` creates the ext-apps `App` and connects to the host over `postMessage`; it keeps the widget state (`BaseWidgetState`: loading, error, locale, fullscreen, plus each widget's `result`) and re-renders the widget on each change. `body-viewer/main.tsx` passes it the result parser, the render function (`BodyViewer.tsx`) and the call arguments it keeps (`lang`, `date`). A `toolinput` notification shows the loading state (a "Loading…" line before the first result, a badge over the 3D view after); each `toolresult` whose `structuredContent` parses as a `ShowBodyResult` replaces the view, so successive results of the same widget reuse it; an error result shows the localized `widgetError` line followed by the tool's message (above the last body, if any). The page `lang` follows the result.
 - **Moons**: the panel's moon names are buttons (`InfoPanel`'s optional `onMoonSelect`; the site does not pass it). A click calls `show_body` through the host (`app.callServerTool`, same `lang` and `date` as the model's call), shows the moon in the same widget, then tells the model what the user now sees (`app.updateModelContext`, the moon's card text; hosts pass it on with the next user message). The way back is the same call: on a body with a parent (a moon, the ISS), a `← <parent>` button over the top left of the 3D view shows the parent (the loading badge sits top right). These two are the widget's only navigation: a body asked in the conversation is a new tool call, hence a new widget.
 - **Host context**: `theme` → `applyDocumentTheme` (`data-theme`, `color-scheme`), `styles.variables` → `applyHostStyleVariables` (CSS custom properties); `displayMode` → fullscreen layout; `locale` → language of the loading line before any result.
-- **Layout**: `Widget.tsx` puts the 3D view and the card side by side (view column flexible, card 280–380 px, view as tall as the card, at least 340 px); below 640 px the view (260 px high) sits above the full-width card. The page itself is transparent, so the host's background (light or dark) shows around the black 3D view and the card; the card gets the opaque color it has over black (`rgb(8, 11, 20)`), and the footer and status lines take the host's `--color-text-secondary` (fallback by `data-theme`). The size the host gives the frame follows the content (ext-apps auto-resize).
+- **Layout**: `BodyViewer.tsx` puts the 3D view and the card side by side (view column flexible, card 280–380 px, view as tall as the card, at least 340 px); below 640 px the view (260 px high) sits above the full-width card. The page itself is transparent, so the host's background (light or dark) shows around the black 3D view and the card; the card gets the opaque color it has over black (`rgb(8, 11, 20)`), and the footer and status lines take the host's `--color-text-secondary` (fallback by `data-theme`). The size the host gives the frame follows the content (ext-apps auto-resize).
 - **Fullscreen**: no button of our own — hosts that offer fullscreen (Claude does) draw their own control and switch `displayMode`; the widget then fills the viewport (`100vh`), view and card side by side (stacked below 640 px).
 - **Same panel as the site**: `InfoPanel` from `@solar/body-card/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06).
-- **Same body as the site**: `scene/BodyView.ts` builds the body only from `@solar/scene3d` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, starfield, the Sun's point light and ambient light — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
+- **Same body as the site**: `body-viewer/scene/BodyView.ts` builds the body only from `@solar/scene3d` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, starfield, the Sun's point light and ambient light — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
 - **Assets**: textures and the ISS model load from `result.assetBaseUrl` (the MCP server's origin), only those of the shown body (`textureNamesFor`, plus `iss-widget.glb` for the ISS through `preloadSandboxedModels`). A load that finishes after a newer result is dropped; the previous body's meshes, materials and textures are disposed when the next one replaces it.
 - **Performance**: pixel ratio capped at 1.5, no post-processing (no bloom, unlike the site), and the render loop stops while the view is off screen (`IntersectionObserver`) or the page is hidden (`visibilitychange`).
 - **Interaction**: drag turns the camera around the body (`OrbitControls`, damping); zoom and pan are off so the mouse wheel keeps scrolling the conversation. On touch screens, inline, the canvas keeps `touch-action: pan-y` (`BodyView.setInline`): a vertical swipe scrolls the conversation and a horizontal one turns the body; fullscreen hands every gesture to the controls (`touch-action: none`).

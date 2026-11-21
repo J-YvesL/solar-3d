@@ -11,16 +11,14 @@
 import { existsSync, readFileSync, watchFile, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import LIST from "../widget/widgets.json" with { type: "json" };
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(APP, "widget/dist");
 const OUTPUT = join(APP, "src/resource/widgets.generated.ts");
 
-/** Built file → exported constant prefix. */
-export const WIDGETS = [
-  { file: "body-viewer.html", name: "BODY_VIEWER" },
-  { file: "iss-map.html", name: "ISS_MAP" },
-];
+/** Built file → exported constant prefix (the list is widget/widgets.json). */
+export const WIDGETS = LIST.map(({ name, constant }) => ({ file: `${name}.html`, name: constant }));
 
 const placeholder = (file) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>solar-3d widget</title></head>` +

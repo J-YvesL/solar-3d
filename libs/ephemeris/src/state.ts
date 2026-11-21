@@ -1,6 +1,6 @@
-import type { BodyDto } from "@solar/contracts";
+import type { BodyDto, BodyInfo } from "@solar/contracts";
 import { bodyInfo } from "@solar/body-card";
-import { BODIES } from "./data/bodies";
+import { BODIES, type StaticBody } from "./data/bodies";
 import { type PlanetId } from "./data/keplerianElements";
 import { daysSinceJ2000 } from "./julian";
 import { equatorialToEcliptic } from "./frames";
@@ -25,92 +25,91 @@ function earthAxialTiltDeg(): number {
  */
 export function computeBodyStates(date: Date, issTle: ParsedTle = snapshotTle()): BodyDto[] {
   const deltaDays = daysSinceJ2000(date);
+  const regularBodies = BODIES.filter((b) => b.type !== "satellite").map((body) =>
+    regularBodyState(body, date, deltaDays),
+  );
+  return [...regularBodies, issState(date, issTle)];
+}
 
-  // 31 non-satellite bodies from the static BODIES table
-  const regularBodies: BodyDto[] = BODIES.filter((b) => b.type !== "satellite").map(
-    (body): BodyDto => {
-      let orbitalAngleDeg: number | null = null;
+/** The English texts of a body; every body has them (doc 03). */
+function infoOf(id: string): BodyInfo {
+  const info = bodyInfo[id];
+  if (info === undefined) throw new Error(`Missing info for body: ${id}`);
+  return info;
+}
 
-      if (body.type === "planet") {
-        orbitalAngleDeg = planetOrbitalAngle(body.id as PlanetId, date);
-      } else if (body.type === "moon" || body.type === "dwarfPlanet") {
-        // Formula C: circular uniform motion from doc 02. Pluto (dwarfPlanet, S28)
-        // uses it too — its eccentricity (0.244) exceeds the Kepler solver's validity.
-        const L0 = body.meanLongitudeAtJ2000Deg ?? 0;
-        const period = body.orbitalPeriodDays ?? 1;
-        orbitalAngleDeg = mod360(L0 + (360 * deltaDays) / period);
-      }
+/** A body of the static table (all but the ISS) at `date`, `deltaDays` after J2000. */
+function regularBodyState(body: StaticBody, date: Date, deltaDays: number): BodyDto {
+  let orbitalAngleDeg: number | null = null;
+  if (body.type === "planet") {
+    orbitalAngleDeg = planetOrbitalAngle(body.id as PlanetId, date);
+  } else if (body.type === "moon" || body.type === "dwarfPlanet") {
+    // Formula C: circular uniform motion from doc 02. Pluto (dwarfPlanet, S28)
+    // uses it too — its eccentricity (0.244) exceeds the Kepler solver's validity.
+    const L0 = body.meanLongitudeAtJ2000Deg ?? 0;
+    const period = body.orbitalPeriodDays ?? 1;
+    orbitalAngleDeg = mod360(L0 + (360 * deltaDays) / period);
+  }
 
-      // Formula D: rotation angle — anchored to the real J2000 orientation (doc 03 Table 5)
-      const rotationAngleDeg = mod360(
-        body.rotationAtJ2000Deg + (360 * deltaDays * 24) / body.rotationPeriodHours,
-      );
-
-      const info = bodyInfo[body.id];
-      if (info === undefined) throw new Error(`Missing info for body: ${body.id}`);
-
-      return {
-        id: body.id,
-        name: body.name,
-        type: body.type,
-        parentId: body.parentId,
-        radiusKm: body.radiusKm,
-        rotationPeriodHours: body.rotationPeriodHours,
-        axialTiltDeg: body.axialTiltDeg,
-        poleEclipticLonDeg: body.poleEclipticLonDeg,
-        color: body.color,
-        semiMajorAxisKm: body.semiMajorAxisKm,
-        eccentricity: body.eccentricity,
-        inclinationDeg: body.inclinationDeg,
-        nodeLonDeg: null,
-        orbitalPeriodDays: body.orbitalPeriodDays,
-        orbitalAngleDeg,
-        rotationAngleDeg,
-        info,
-      };
-    },
+  // Formula D: rotation angle — anchored to the real J2000 orientation (doc 03 Table 5)
+  const rotationAngleDeg = mod360(
+    body.rotationAtJ2000Deg + (360 * deltaDays * 24) / body.rotationPeriodHours,
   );
 
-  // ISS: orbit from the given TLE (doc 02 step E).
-  // Propagate the argument of latitude and the J2-precessing node from the TLE epoch,
-  // then convert the equatorial elements to the scene's ecliptic frame (doc 02 step E).
-  const orbit = propagateIss(issTle, date);
-  const { orbitalPeriodDays, semiMajorAxisKm } = orbit;
+  return {
+    id: body.id,
+    name: body.name,
+    type: body.type,
+    parentId: body.parentId,
+    radiusKm: body.radiusKm,
+    rotationPeriodHours: body.rotationPeriodHours,
+    axialTiltDeg: body.axialTiltDeg,
+    poleEclipticLonDeg: body.poleEclipticLonDeg,
+    color: body.color,
+    semiMajorAxisKm: body.semiMajorAxisKm,
+    eccentricity: body.eccentricity,
+    inclinationDeg: body.inclinationDeg,
+    nodeLonDeg: null,
+    orbitalPeriodDays: body.orbitalPeriodDays,
+    orbitalAngleDeg,
+    rotationAngleDeg,
+    info: infoOf(body.id),
+  };
+}
+
+/**
+ * The ISS at `date` from a TLE (doc 02 step E): argument of latitude and J2-precessing node
+ * propagated from the TLE epoch, then the equatorial elements turned into the scene's
+ * ecliptic frame. It keeps the same face toward Earth (LVLH): it turns once per orbit.
+ */
+function issState(date: Date, tle: ParsedTle): BodyDto {
+  const orbit = propagateIss(tle, date);
   const ecliptic = equatorialToEcliptic(
     orbit.inclinationDeg,
     orbit.raanDeg,
     orbit.argLatDeg,
     EARTH_OBLIQUITY_DEG,
   );
-
-  const orbitalAngleDeg = ecliptic.argLatDeg;
-  const rotationAngleDeg = orbitalAngleDeg; // LVLH: same face toward Earth
-  const rotationPeriodHours = orbitalPeriodDays * 24;
-
   const issStatic = BODIES.find((b) => b.id === "iss");
   if (issStatic === undefined) throw new Error("ISS static body missing from BODIES");
-  const issInfo = bodyInfo["iss"];
-  if (issInfo === undefined) throw new Error("Missing info for body: iss");
 
-  const issDto: BodyDto = {
+  return {
     id: "iss",
     name: issStatic.name,
     type: "satellite",
     parentId: issStatic.parentId,
     radiusKm: issStatic.radiusKm,
-    rotationPeriodHours,
+    rotationPeriodHours: orbit.orbitalPeriodDays * 24,
     axialTiltDeg: 0,
     poleEclipticLonDeg: 0,
     color: issStatic.color,
-    semiMajorAxisKm,
+    semiMajorAxisKm: orbit.semiMajorAxisKm,
     eccentricity: 0,
     inclinationDeg: ecliptic.inclinationDeg,
     nodeLonDeg: ecliptic.nodeLonDeg,
-    orbitalPeriodDays,
-    orbitalAngleDeg,
-    rotationAngleDeg,
-    info: issInfo,
+    orbitalPeriodDays: orbit.orbitalPeriodDays,
+    orbitalAngleDeg: ecliptic.argLatDeg,
+    rotationAngleDeg: ecliptic.argLatDeg,
+    info: infoOf("iss"),
   };
-
-  return [...regularBodies, issDto];
 }

@@ -8,7 +8,7 @@ import type {
   SunOrbit,
 } from "@solar/contracts";
 import { isLocale } from "@solar/body-card";
-import { hasFields, isRecord } from "./guards";
+import { hasFields, isRecord } from "../shared/guards";
 
 const BODY_TYPES: readonly string[] = [
   "star",

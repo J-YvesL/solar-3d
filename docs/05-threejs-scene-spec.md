@@ -151,7 +151,7 @@ Two nested groups (yaw first, then inclination) rather than one Euler, which kee
 Every body (sun, planets, moons, ISS) gets an **invisible spherical hitbox** so a near-miss still selects it — the ISS GLB is mostly thin trusses and small planets are hard to tap on mobile.
 
 - `createHitbox(bodyId, displayRadius)` in `three/buildScene.ts`: `SphereGeometry(hitboxRadius(displayRadius), 12, 12)` + `MeshBasicMaterial({ visible: false })` — an invisible material is **not rendered but still raycastable** (the Three.js raycaster ignores visibility), so there is zero render cost.
-- `userData`: `bodyId` (selection), `isHitbox = true` (hit-priority rule, doc 06), `pickTarget` = the body's visual `Object3D` (hover highlight, doc 06).
+- `userData`, read and written only through `three/pickData.ts`: `bodyId` (selection), `isHitbox = true` (hit-priority rule, doc 06), `pickTarget` = the body's visual `Object3D` (hover highlight, doc 06).
 - Scene-graph placement: child of the body's **anchor** (planets/moons/ISS) or the scene root for the sun — outside the tilt group and the mesh, so GLB normalization scaling and spin don't distort it.
 - Pickability follows the body: `updatePickables()` adds the hitbox exactly when the body's own meshes are pickable (moon/satellite hitboxes only in their parent's focused view).
 
@@ -386,7 +386,7 @@ On `window.resize`: update `camera.aspect` + `updateProjectionMatrix()`, `render
 
 ## MCP widget: single-body view
 
-The `show_body` widget (doc 04) renders one body with the building blocks above, in `apps/mcp/widget/src/scene/BodyView.ts`:
+The `show_body` widget (doc 04) renders one body with the building blocks above, in `apps/mcp/widget/src/body-viewer/scene/BodyView.ts`:
 
 - **Same lighting as the site**: the Sun's `PointLight` (no falloff) and the 0.07 ambient light (`createSunLights()`), at the world origin. The body sits in its orbit plane at its `orbitalAngleDeg`, at an arbitrary distance (100 units) — only the direction to the Sun matters. A moon or the ISS sits on its planet's spot, inside its own orbit frame (`createOrbitFrame(moon)`): its offset from the planet does not change the Sun's direction noticeably. The result carries the angles as `sunOrbit` (doc 02). So at the result's epoch the terminator and Earth's night lights fall where the site has them.
 - **Size**: spheres at radius 1 (`createBodyMesh` with `displayRadius: 1`), the ISS model normalized as on the site; the Sun is its own mesh at the origin.

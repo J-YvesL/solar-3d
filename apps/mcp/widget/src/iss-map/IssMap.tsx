@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Locale, WhereIsIssResult } from "@solar/contracts";
-import { TEXTURES_CREDIT, t } from "@solar/body-card";
-import { HostLink } from "../HostLink";
+import { t } from "@solar/body-card";
+import type { BaseWidgetState } from "../shared/startWidget";
+import { StatusLine, WidgetFooter } from "../shared/WidgetChrome";
 import { MAP_HEIGHT, MAP_WIDTH, issMapState, mapPoint, tleOf, trackSegments } from "./issMapResult";
 
-/** What the ISS map shows; driven by main.tsx from the host's notifications. */
-export interface IssMapState {
+/**
+ * What the ISS map shows; driven by main.tsx from the host's notifications. Its language is
+ * always the host locale (`where_is_iss` has no `lang`).
+ */
+export interface IssMapState extends BaseWidgetState {
   /** The latest `where_is_iss` result; null until one arrives. */
   result: WhereIsIssResult | null;
-  loading: boolean;
-  /** Message of the last failed call, null when the last call succeeded. */
-  error: string | null;
-  /** Language of the widget's texts: the host locale (`where_is_iss` has no `lang`). */
-  locale: Locale;
-  fullscreen: boolean;
 }
 
 interface Props {
@@ -82,9 +80,12 @@ export function IssMap({ state, openLink }: Props) {
   if (result === null || view === null) {
     return (
       <main className="iss">
-        <div className={error === null ? "iss-status" : "iss-status iss-status-error"}>
-          {error === null ? t(locale, "widgetLoading") : `${t(locale, "issMapError")} ${error}`}
-        </div>
+        <StatusLine
+          error={error !== null}
+          message={
+            error === null ? t(locale, "widgetLoading") : `${t(locale, "issMapError")} ${error}`
+          }
+        />
       </main>
     );
   }
@@ -102,11 +103,7 @@ export function IssMap({ state, openLink }: Props) {
 
   return (
     <main className={fullscreen ? "iss iss-fullscreen" : "iss"} aria-busy={loading}>
-      {error !== null && (
-        <div className="iss-status iss-status-error" role="alert">
-          {t(locale, "issMapError")} {error}
-        </div>
-      )}
+      {error !== null && <StatusLine error message={`${t(locale, "issMapError")} ${error}`} />}
       <div className="iss-map">
         <svg
           viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
@@ -147,14 +144,7 @@ export function IssMap({ state, openLink }: Props) {
           <span>{when.format(new Date(fixedMs))}</span>
         )}
       </div>
-      <footer className="iss-footer">
-        <HostLink
-          url={`${result.assetBaseUrl}/iss`}
-          label={`${t(locale, "openInSite")} ↗`}
-          openLink={openLink}
-        />
-        <HostLink url={TEXTURES_CREDIT.url} label={TEXTURES_CREDIT.label} openLink={openLink} />
-      </footer>
+      <WidgetFooter siteUrl={`${result.assetBaseUrl}/iss`} locale={locale} openLink={openLink} />
     </main>
   );
 }

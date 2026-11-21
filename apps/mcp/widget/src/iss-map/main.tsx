@@ -1,81 +1,33 @@
-import "../zodJitless";
-import React from "react";
-import ReactDOM from "react-dom/client";
-import {
-  App,
-  applyDocumentTheme,
-  applyHostStyleVariables,
-  type McpUiHostContext,
-} from "@modelcontextprotocol/ext-apps";
-import { DEFAULT_LOCALE, resolveLocale } from "@solar/body-card";
+import { DEFAULT_LOCALE } from "@solar/body-card";
+import { startWidget } from "../shared/startWidget";
 import { IssMap, type IssMapState } from "./IssMap";
 import { issMapState, parseWhereIsIssResult, tleOf } from "./issMapResult";
+import "../shared/widget.css";
 import "./issMap.css";
 
-const container = document.getElementById("root");
-if (!container) throw new Error("missing #root");
-const root = ReactDOM.createRoot(container);
+/** How often the model is told where the ISS is while the map follows it live. */
+const CONTEXT_EVERY_MS = 60_000;
 
-const app = new App({ name: "solar-3d ISS map", version: __APP_VERSION__ });
-
-let state: IssMapState = {
-  result: null,
-  loading: true,
-  error: null,
-  locale: DEFAULT_LOCALE,
-  fullscreen: false,
-};
-
-function update(patch: Partial<IssMapState>): void {
-  state = { ...state, ...patch };
-  document.documentElement.lang = state.locale;
-  root.render(
-    <React.StrictMode>
-      <IssMap state={state} openLink={openLink} />
-    </React.StrictMode>,
-  );
-}
-
-function openLink(url: string): void {
-  void app.openLink({ url });
-}
-
-interface ToolResultLike {
-  isError?: boolean;
-  structuredContent?: unknown;
-  content?: unknown;
-}
-
-/** First text block of a tool result (the error message of a failed call). */
-function firstText(result: ToolResultLike): string {
-  if (!Array.isArray(result.content)) return "";
-  for (const block of result.content as unknown[]) {
-    if (typeof block === "object" && block !== null && "text" in block) {
-      const text = (block as { text: unknown }).text;
-      if (typeof text === "string") return text;
-    }
-  }
-  return "";
-}
-
-function applyResult(result: ToolResultLike): void {
-  const parsed = result.isError === true ? null : parseWhereIsIssResult(result.structuredContent);
-  if (parsed === null) {
-    update({ loading: false, error: firstText(result) });
-    return;
-  }
-  update({ result: parsed, loading: false, error: null });
-}
+const host = startWidget<IssMapState>({
+  name: "solar-3d ISS map",
+  initial: { result: null, loading: true, error: null, locale: DEFAULT_LOCALE, fullscreen: false },
+  parseResult(structuredContent) {
+    const result = parseWhereIsIssResult(structuredContent);
+    return result === null ? null : { result };
+  },
+  render: (state, widget) => <IssMap state={state} openLink={widget.openLink} />,
+  lang: (state) => state.locale,
+  followsHostLocale: () => true,
+});
 
 // While the map follows the ISS live, tell the model where it is now once a minute. The
 // host keeps only the latest context and sends it with the next user message, so this
 // never adds anything to the conversation by itself.
-const CONTEXT_EVERY_MS = 60_000;
 window.setInterval(() => {
-  const result = state.result;
+  const { result } = host.state();
   if (result === null || !result.live || document.hidden) return;
   const { point } = issMapState(tleOf(result), Date.now());
-  void app.updateModelContext({
+  void host.app.updateModelContext({
     content: [
       {
         type: "text",
@@ -87,23 +39,3 @@ window.setInterval(() => {
     ],
   });
 }, CONTEXT_EVERY_MS);
-
-function applyHostContext(ctx: McpUiHostContext): void {
-  if (ctx.theme !== undefined) applyDocumentTheme(ctx.theme);
-  if (ctx.styles?.variables !== undefined) applyHostStyleVariables(ctx.styles.variables);
-  const patch: Partial<IssMapState> = {};
-  if (ctx.displayMode !== undefined) patch.fullscreen = ctx.displayMode === "fullscreen";
-  if (ctx.locale !== undefined) patch.locale = resolveLocale(ctx.locale);
-  if (Object.keys(patch).length > 0) update(patch);
-}
-
-app.addEventListener("hostcontextchanged", applyHostContext);
-app.addEventListener("toolinput", () => update({ loading: true, error: null }));
-app.addEventListener("toolresult", (params) => applyResult(params));
-app.addEventListener("toolcancelled", () => update({ loading: false }));
-
-update({});
-void app.connect().then(() => {
-  const ctx = app.getHostContext();
-  if (ctx !== undefined) applyHostContext(ctx);
-});
