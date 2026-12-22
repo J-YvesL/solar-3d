@@ -23,7 +23,7 @@
 // `build:widget`; skipped while both outputs are newer than the source and this script.
 // The outputs are gitignored.
 
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -97,6 +97,8 @@ const siteGlb = await io.writeBinary(doc);
 if (siteGlb.length > SITE_MAX_BYTES) {
   throw new Error(`iss.glb is ${siteGlb.length} bytes, over the ${SITE_MAX_BYTES}-byte budget`);
 }
+// The folder holds only gitignored files, so a fresh clone does not have it.
+mkdirSync(new URL("../public/models/", import.meta.url), { recursive: true });
 writeFileSync(SITE_OUTPUT, siteGlb);
 console.log(`build-models: iss.glb written (${(siteGlb.length / 1024).toFixed(0)} KiB)`);
 

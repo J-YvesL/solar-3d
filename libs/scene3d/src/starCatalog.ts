@@ -4,20 +4,20 @@ import { galacticToSceneMatrix } from "./skyOrientation";
 // The procedural stars (doc 05, "Sky"): the same ones at every visit, from a fixed seed.
 
 /** Number of stars over the whole sphere (a 55° view shows about a ninth of them). */
-export const STAR_COUNT = 7500;
+export const STAR_COUNT = 11000;
 /** Share of the stars gathered along the galactic plane; the others are uniform. */
-const BAND_SHARE = 0.4;
+const BAND_SHARE = 0.6;
 /** Spread of the gathered stars about the galactic plane (standard deviation, deg). */
-const BAND_SPREAD_DEG = 11;
+const BAND_SPREAD_DEG = 8;
 const SEED = 0x5ca1ab1e;
-/** Linear brightness of the faintest and brightest stars; above 0.85 they would bloom. */
+/** Linear brightness of the faintest and brightest stars: low, so none passes for a planet. */
 const MIN_BRIGHTNESS = 0.035;
-const MAX_BRIGHTNESS = 0.75;
+const MAX_BRIGHTNESS = 0.4;
 /** Exponent of the brightness draw: the higher, the rarer the bright stars. */
 const BRIGHTNESS_SKEW = 9;
 /** Diameter (CSS px) of the faintest star and what the brightest adds to it. */
 const MIN_SIZE = 1.6;
-const SIZE_RANGE = 2.4;
+const SIZE_RANGE = 1.2;
 /** Tints from blue to orange, with their relative frequency. */
 const TINTS: ReadonlyArray<readonly [color: number, weight: number]> = [
   [0xaac4ff, 1],

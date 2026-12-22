@@ -9,6 +9,8 @@ import { SunRaysPass } from "./SunRaysPass";
 const BLOOM_STRENGTH = 0.7;
 const BLOOM_RADIUS = 0.45;
 const BLOOM_THRESHOLD = 0.85;
+/** Multisampling of the composer's render targets (doc 05, "Renderer & global setup"). */
+const MSAA_SAMPLES = 4;
 
 /** EffectComposer: the scene, the Sun's light shafts, then bloom (doc 05). */
 export function createComposer(
@@ -19,6 +21,9 @@ export function createComposer(
   animationTime: AnimationTime,
 ): EffectComposer {
   const composer = new EffectComposer(renderer);
+  // Before the first render, and on both: the passes draw into renderTarget2.
+  composer.renderTarget1.samples = MSAA_SAMPLES;
+  composer.renderTarget2.samples = MSAA_SAMPLES;
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new SunRaysPass(scene, camera, sun, animationTime));
   const size = renderer.getSize(new THREE.Vector2());

@@ -12,7 +12,7 @@ const ORBIT_SEGMENTS = 128;
 /** Orbit line color (doc 05). */
 const ORBIT_COLOR = 0x445566;
 /** Orbit line opacity of the planets, and of the fainter moons and satellites (doc 05). */
-export const PLANET_ORBIT_OPACITY = 0.35;
+export const PLANET_ORBIT_OPACITY = 0.45;
 export const MOON_ORBIT_OPACITY = 0.25;
 
 /**

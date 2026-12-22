@@ -111,8 +111,8 @@ export class SceneManager {
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    // No canvas MSAA: the scene is drawn into the composer's render targets, never into the
-    // multisampled canvas, which only received the final full-screen pass (doc 05).
+    // No canvas MSAA: the canvas only receives the final full-screen pass. The multisampling is
+    // on the composer's render targets, where the scene is drawn (doc 05).
     this.renderer = new THREE.WebGLRenderer({ antialias: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;

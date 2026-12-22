@@ -92,7 +92,7 @@ const layout = isVertical ? "vertical" : "horizontal";
               display: flex; align-items: center; justify-content: center;
               pointer-events: none; }
 .info-card  { pointer-events: auto; max-width: 480px; width: 85%;
-              max-height: 85vh; overflow-y: auto; }
+              max-height: min(85vh, calc(100vh - 92px)); overflow-y: auto; }
 ```
 
 ### Focused view, vertical (mobile)
@@ -100,7 +100,7 @@ const layout = isVertical ? "vertical" : "horizontal";
 ```css
 .info-panel { position: fixed; left: 0; right: 0; bottom: 0; height: 50vh;
               display: flex; align-items: flex-start; justify-content: center; }
-.info-card  { width: 92%; max-height: 46vh; overflow-y: auto; margin-top: 8px; }
+.info-card  { width: 92%; max-height: min(46vh, calc(50vh - 48px)); overflow-y: auto; margin-top: 8px; }
 ```
 
 Panel mount/unmount animation: fade + 12 px slide (CSS transition, 200 ms).
@@ -130,7 +130,7 @@ Number formatting helper (domain or react util): integer grouping with narrow no
 ## HUD (`react/Hud.tsx`)
 
 - **Back button**: visible only when focused. Fixed top-left **below the nav bar** (top offset = bar height + 8 px, S21), `← Back`, same glassy style as the card, `z-index` above canvas. Click → clear selection.
-- **Hint line**: in system view only, fixed bottom-center, small faded text: `Click a planet to explore — drag to rotate, scroll to zoom`.
+- **Hint line**: in system view only, fixed bottom-center, 32 px from the bottom (above the footer, which it would otherwise cross in windows under about 1265 px), small faded text: `Click a planet to explore — drag to rotate, scroll to zoom`.
 - **Footer** (S22): fixed bottom-right, 11 px, opacity 0.45, one line with `·` separators:
 
   `v2.3 · Made by Jynfra with ❤️ · Textures: Solar System Scope (CC BY 4.0)`
@@ -138,6 +138,7 @@ Number formatting helper (domain or react util): integer grouping with narrow no
   - **Version chip**: `v` + major.minor of the frontend package version (`2.3.0` → `v2.3` today), injected at build time via Vite `define` (`__APP_VERSION__`, doc 01) — bumping `package.json` updates it.
   - **Credit**: the doc 09 `madeBy` string (localized), with `{author}` = `Jynfra` rendered as a link to `https://jynfra.com` (`target="_blank" rel="noopener noreferrer"` — a user-initiated navigation, not an app request).
   - **Attribution**: `Textures: Solar System Scope (CC BY 4.0)` linking to `https://www.solarsystemscope.com/textures/`, untranslated. Always visible (license requirement, doc 08).
+- **Phones** (`max-width: 768px`, or `max-height: 500px` for one held sideways): the footer spans the width and wraps (balanced lines) instead of being cut on the left, and the hint line takes up to the screen width minus 32 px, 44 px from the bottom, above a two-line footer. In a focused view, the card stops above that footer: its height is capped in the vertical layout, and on a short landscape screen using the side-by-side layout (`max-height: 500px`, `min-width: 769px`) the panel ends 28 px from the bottom and the card at `100vh − 88px`.
 
 ## Loading & error screens
 

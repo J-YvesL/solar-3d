@@ -8,6 +8,8 @@ export const MASK_OVERSCAN = 1.3;
  * 82 % then 4 % of the way to the Sun, so no light gets past 1 / (0.18 × 0.96) = 5.8 radii.
  */
 export const REACH_RADII = 6;
+/** Widest angle off the camera's axis the reach is projected at, just short of 90° (rad). */
+const MAX_REACH_ANGLE = 1.55;
 
 /** Distance outside the screen over which the shafts of a small Sun fade out: the overscan. */
 const EDGE_FADE = (MASK_OVERSCAN - 1) / 2;
@@ -54,6 +56,18 @@ export function shaftStrength(
   );
 }
 
+/**
+ * How far from the Sun's center on screen the shafts get, in viewport heights. Perspective
+ * stretches what is away from the camera's axis, so an off-axis Sun reaches further than its
+ * `discRadius` (the on-axis one) says. `offAxisTan` is the tangent of the Sun's angle off the
+ * axis, `focalY` the projection matrix's vertical scale.
+ */
+export function shaftReach(discRadius: number, offAxisTan: number, focalY: number): number {
+  const scale = 2 / focalY; // viewport heights to tangent
+  const angle = Math.atan(offAxisTan) + Math.atan(REACH_RADII * discRadius * scale);
+  return (Math.tan(Math.min(angle, MAX_REACH_ANGLE)) - offAxisTan) / scale;
+}
+
 /** A pixel rectangle from the bottom left, as WebGL scissors it. */
 export interface PixelRect {
   x: number;
@@ -73,23 +87,33 @@ function toPixel(
 }
 
 /**
- * The part of a `width` × `height` buffer that the shafts can reach, written into `target`.
- * The buffer covers `coverage` times the screen, centered (1 for the screen itself).
+ * The part of a `width` × `height` buffer that the shafts can reach (`reach`, from
+ * `shaftReach()`), written into `target`. The buffer covers `coverage` times the screen,
+ * centered (1 for the screen itself). `inset` pixels are taken off the sides that lie inside
+ * the buffer, not off those on its edges.
  */
 export function shaftRect(
   target: PixelRect,
   u: number,
   v: number,
-  discRadius: number,
+  reach: number,
   width: number,
   height: number,
   coverage: number,
+  inset = 0,
 ): PixelRect {
-  const reachY = discRadius * REACH_RADII;
-  const reachX = (reachY * height) / width;
-  target.x = toPixel(u - reachX, width, coverage, Math.floor);
-  target.y = toPixel(v - reachY, height, coverage, Math.floor);
-  target.width = toPixel(u + reachX, width, coverage, Math.ceil) - target.x;
-  target.height = toPixel(v + reachY, height, coverage, Math.ceil) - target.y;
+  const reachX = (reach * height) / width;
+  let left = toPixel(u - reachX, width, coverage, Math.floor);
+  let bottom = toPixel(v - reach, height, coverage, Math.floor);
+  let right = toPixel(u + reachX, width, coverage, Math.ceil);
+  let top = toPixel(v + reach, height, coverage, Math.ceil);
+  if (left > 0) left += inset;
+  if (bottom > 0) bottom += inset;
+  if (right < width) right -= inset;
+  if (top < height) top -= inset;
+  target.x = left;
+  target.y = bottom;
+  target.width = Math.max(right - left, 0);
+  target.height = Math.max(top - bottom, 0);
   return target;
 }

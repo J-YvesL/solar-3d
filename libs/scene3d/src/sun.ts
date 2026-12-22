@@ -119,7 +119,8 @@ void main() {
   float above = max(d - 1.0, 0.0);
   float edge = 1.0 - smoothstep(1.1, ${SUN_HALO_EXTENT.toFixed(2)}, d);
   float light = (0.55 * exp(-above * 9.0) + rays * 1.1 * exp(-above * 3.2)) * edge;
-  vec3 color = mix(vec3(1.0, 0.48, 0.09), vec3(1.0, 0.85, 0.52), clamp(light, 0.0, 1.0));
+  // The orange to gold of the site's light shafts.
+  vec3 color = mix(vec3(0.95, 0.24, 0.02), vec3(1.0, 0.62, 0.18), clamp(light, 0.0, 1.0));
   gl_FragColor = vec4(dither(color * light), 1.0);
   #include <colorspace_fragment>
 }

@@ -11,6 +11,7 @@ import {
 import {
   MASK_OVERSCAN,
   apparentRadius,
+  shaftReach,
   shaftRect,
   shaftStrength,
   type PixelRect,
@@ -18,6 +19,14 @@ import {
 
 /** Brightness of the shafts (doc 05, "Light shafts"). */
 const SHAFT_INTENSITY = 2;
+/** Distances above the limb, in apparent radii, where the shafts start to fade and are gone. */
+const FADE_START = 1.5;
+const FADE_END = 4.4;
+/**
+ * Drawing buffer pixels the composite keeps inside the rectangle: the half resolution targets
+ * hold old pixels outside it, which linear filtering would pick up along its border.
+ */
+const COMPOSITE_INSET = 2;
 /** Share of the shafts' light kept on the Sun's rim, inside its disc. */
 const RIM_LIGHT = 0.45;
 /** The occlusion render and the blurs are this fraction of the drawing buffer. */
@@ -123,9 +132,6 @@ ${DITHER_GLSL}
 uniform sampler2D tRays;
 uniform sampler2D tMask;
 uniform float uStrength;
-uniform vec2 uCenter;
-uniform float uDiscRadius;
-uniform float uAspect;
 uniform vec3 uSunView;
 uniform vec4 uUnproject;
 varying vec2 vUv;
@@ -134,17 +140,19 @@ void main() {
   float hidden = texture2D(tMask, maskUv).g;
   float light = texture2D(tRays, maskUv).r;
   vec3 color = mix(vec3(0.95, 0.24, 0.02), vec3(1.15, 0.62, 0.18), smoothstep(0.05, 0.4, light));
-  // Distance above the Sun's limb, in apparent radii.
-  float above = max(length((maskUv - uCenter) * ${MASK_OVERSCAN.toFixed(2)} * vec2(uAspect, 1.0)) / uDiscRadius - 1.0, 0.0);
-  float shafts = light * ${SHAFT_INTENSITY.toFixed(2)} * exp(-above * 0.28);
-  // A thin halo that bodies do not shadow, so a transit never cuts a pitch black wedge.
-  float halo = 0.16 * exp(-above * 2.2);
-  // How close the view ray passes to the Sun's center: exactly 1 at the limb, at full
-  // resolution (the mask, at half resolution, would outline the disc). The threshold is a hair
-  // under 1 because the sphere's facets lie just inside it.
+  // The view ray of the pixel, and how close it passes to the Sun's center, in Sun radii.
   vec3 ray = normalize(vec3((vUv * 2.0 - 1.0) * uUnproject.xy + uUnproject.zw, -1.0));
   float limb = length(cross(uSunView, ray));
-  // Over the disc, little light (the granulation stays), rising to a soft golden rim.
+  // Distance above the Sun's limb, in apparent radii: from the angle between the view ray and
+  // the Sun's center, so that perspective stretches the shafts of an off-axis Sun as its disc.
+  float above = max(limb / max(dot(uSunView, ray), 1e-3) * sqrt(dot(uSunView, uSunView) - 1.0) - 1.0, 0.0);
+  float shafts = light * ${SHAFT_INTENSITY.toFixed(2)} * exp(-above * 0.28)
+    * (1.0 - smoothstep(${FADE_START.toFixed(2)}, ${FADE_END.toFixed(2)}, above));
+  // A thin halo that bodies do not shadow, so a transit never cuts a pitch black wedge.
+  float halo = 0.16 * exp(-above * 2.2);
+  // Over the disc, little light (the granulation stays), rising to a soft golden rim. The disc
+  // is where limb is under 1, known at full resolution (the mask, at half resolution, would
+  // outline it). The threshold is a hair under 1 because the sphere's facets lie just inside it.
   float overDisc = mix(0.1, ${RIM_LIGHT.toFixed(2)}, smoothstep(0.85, 1.0, limb));
   float keep = (1.0 - hidden) * mix(overDisc, 1.0, step(0.9997, limb));
   gl_FragColor = vec4(dither(color * (shafts + halo) * keep * uStrength), 1.0);
@@ -217,9 +225,6 @@ export class SunRaysPass extends Pass {
       tRays: { value: this.blurB.texture },
       tMask: { value: this.mask.texture },
       uStrength: { value: 0 },
-      uCenter: { value: this.maskCenter },
-      uDiscRadius: { value: 1 },
-      uAspect: { value: 1 },
       uSunView: { value: this.sunView },
       uUnproject: { value: this.unproject },
     });
@@ -247,6 +252,8 @@ export class SunRaysPass extends Pass {
     const inFront = position.z < 0;
     this.sunDepth.value = -position.z;
     this.sunView.copy(position).divideScalar(SUN_DISPLAY_RADIUS);
+    // Tangent of the Sun's angle off the camera's axis (a view offset does not move the axis).
+    const offAxisTan = Math.hypot(position.x, position.y) / Math.max(-position.z, 1e-3);
     position.applyMatrix4(this.camera.projectionMatrix);
     const u = position.x * 0.5 + 0.5;
     const v = position.y * 0.5 + 0.5;
@@ -259,20 +266,19 @@ export class SunRaysPass extends Pass {
     if (strength <= 0) return;
 
     this.maskCenter.set((u - 0.5) / MASK_OVERSCAN + 0.5, (v - 0.5) / MASK_OVERSCAN + 0.5);
-    this.composite.uniforms["uDiscRadius"]!.value = discRadius;
-    this.composite.uniforms["uAspect"]!.value = this.camera.aspect;
     this.composite.uniforms["uStrength"]!.value = strength;
 
-    this.limit(this.mask, u, v, discRadius, MASK_OVERSCAN);
+    const reach = shaftReach(discRadius, offAxisTan, focalY);
+    this.limit(this.mask, u, v, reach, MASK_OVERSCAN);
     this.renderMask(renderer);
-    this.limit(this.blurA, u, v, discRadius, MASK_OVERSCAN);
+    this.limit(this.blurA, u, v, reach, MASK_OVERSCAN);
     this.drawBlur(renderer, this.mask, this.blurA, BLUR_LENGTH, BLUR_DECAY);
-    this.limit(this.blurB, u, v, discRadius, MASK_OVERSCAN);
+    this.limit(this.blurB, u, v, reach, MASK_OVERSCAN);
     this.drawBlur(renderer, this.blurA, this.blurB, GAP_LENGTH, 1);
 
     const autoClear = renderer.autoClear;
     renderer.autoClear = false; // the scene is underneath
-    this.limit(readBuffer, u, v, discRadius, 1);
+    this.limit(readBuffer, u, v, reach, 1, COMPOSITE_INSET);
     this.draw(renderer, this.composite, readBuffer);
     readBuffer.scissorTest = false;
     renderer.autoClear = autoClear;
@@ -296,17 +302,19 @@ export class SunRaysPass extends Pass {
     target: THREE.WebGLRenderTarget,
     u: number,
     v: number,
-    discRadius: number,
+    reach: number,
     coverage: number,
+    inset = 0,
   ): void {
     const { x, y, width, height } = shaftRect(
       this.rect,
       u,
       v,
-      discRadius,
+      reach,
       target.width,
       target.height,
       coverage,
+      inset,
     );
     target.scissor.set(x, y, width, height);
     target.scissorTest = true;

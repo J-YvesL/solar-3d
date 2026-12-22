@@ -91,7 +91,7 @@ body {
 .info-card {
   max-width: 480px;
   width: 85%;
-  max-height: 85vh;
+  max-height: min(85vh, calc(100vh - 92px)); /* above the footer, even in a short window */
 }
 
 /* Vertical (mobile / portrait). */
@@ -109,8 +109,20 @@ body {
   .info-card {
     width: 92%;
     max-width: none;
-    max-height: 46vh;
+    max-height: min(46vh, calc(50vh - 48px)); /* leaves room for the two-line footer */
     margin-top: 8px;
+  }
+}
+
+/* A phone held sideways, wide enough for the side-by-side layout: card above the footer.
+   Narrower ones use the vertical layout above, which already clears it. */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 769px) {
+  .info-panel {
+    bottom: 28px;
+  }
+
+  .info-card {
+    max-height: calc(100vh - 88px);
   }
 }
 
@@ -203,7 +215,7 @@ body {
 
 .hint-line {
   position: fixed;
-  bottom: 16px;
+  bottom: 32px; /* above the footer, which a narrow window would otherwise run into */
   left: 50%;
   transform: translateX(-50%);
   font-size: 0.8rem;
@@ -232,4 +244,19 @@ body {
 
 .footer a:hover {
   text-decoration: underline;
+}
+
+/* Phones, upright or sideways: the footer may wrap on the full width, and the hint sits above it. */
+@media (max-width: 768px), (max-height: 500px) {
+  .hint-line {
+    bottom: 44px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+  }
+
+  .footer {
+    left: 10px;
+    white-space: normal;
+    text-wrap: balance;
+  }
 }
