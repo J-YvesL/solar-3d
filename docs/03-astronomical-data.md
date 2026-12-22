@@ -205,6 +205,17 @@ Notes:
 - The committed fallback TLE lives in `data/issTle.ts` with its retrieval date in a comment; refresh it occasionally when touching the ephemeris (only the phase goes stale with age, the orbit shape stays right).
 - The name `ISS` is identical in all five languages (doc 09).
 
+## Table 8 — Orientation of the galaxy (sky)
+
+J2000 ecliptic coordinates of the two directions that place the Milky Way in the scene (doc 05, "Sky").
+
+| Direction | ecliptic longitude | ecliptic latitude | J2000 equatorial definition (RA, Dec) |
+|---|---|---|---|
+| North galactic pole | 180.023° | +29.811° | 192.85948°, +27.12825° |
+| Galactic center | 266.840° | −5.536° | 266.40510°, −28.93617° |
+
+Source of the equatorial values: the IAU galactic system (1958) in its J2000 form, as in Astropy's [`Galactic` frame](https://docs.astropy.org/en/stable/_modules/astropy/coordinates/builtin_frames/galactic.html) (pole) and the IAU center direction (17h45m37.224s, −28°56′10.23″). Converted to the ecliptic with the obliquity ε = 23.4392911° (IAU 1976). The galactic plane is therefore inclined 60.2° to the ecliptic, and the center lies toward Sagittarius.
+
 ## How this maps to code files
 
 Numbers in `libs/ephemeris/src/data/`, texts in `libs/body-card/src/texts/` (see doc 02 for the TypeScript shapes):
@@ -214,5 +225,7 @@ Numbers in `libs/ephemeris/src/data/`, texts in `libs/body-card/src/texts/` (see
 - `texts/bodyInfo.ts` — Table 4 (`Record<string, { description; composition; funFact }>` with all 32 ids).
 - `issTle.ts` — committed TLE snapshot (Table 7 note; doc 02 step E).
 - `texts/localized/fr.ts`, `localized/es.ts`, `localized/it.ts`, `localized/de.ts` — localized `name` + `info` for all 32 ids (doc 09; names verbatim from the doc 09 table, texts translated from Table 4).
+
+Table 8 lives in `libs/scene3d/src/skyOrientation.ts`, tested there.
 
 `data/bodies.test.ts` (`@solar/ephemeris`) asserts: 32 bodies, ids unique, every `parentId` exists, every body has an info entry (doc 02, tests 12–14c).

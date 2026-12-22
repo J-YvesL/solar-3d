@@ -3,7 +3,7 @@ import { hitboxRadius } from "../domain/scaling";
 import { markHitbox } from "./pickData";
 
 // Site-only scene helpers (picking hitboxes, orbit lines). The body meshes, rings,
-// clouds, starfield and loaders shared with the MCP widget live in @solar/scene3d.
+// clouds, sky and loaders shared with the MCP widget live in @solar/scene3d.
 
 /** Sphere segments of a hitbox: it is never drawn, a coarse sphere is enough to pick. */
 const HITBOX_SEGMENTS = 12;

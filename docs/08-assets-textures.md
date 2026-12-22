@@ -4,6 +4,8 @@
 
 The app is **standalone**: every texture and model is downloaded once at development time and committed to git as an **original** in `apps/web/assets-src/` (`textures/`, `models/`, not deployed); scripts turn the originals into the files served from `apps/web/public/` (`textures/`, `models/`): WebP textures in two sizes (committed) and two simplified ISS models (generated at build). At runtime the frontend requests nothing from third-party hosts, so the app works offline and has no CDN dependency. New assets follow the same path (download, normalize, commit, record source and license here).
 
+The sky (stars and Milky Way) has no asset: it is procedural (doc 05, "Sky").
+
 ## Source & license
 
 [Solar System Scope textures](https://www.solarsystemscope.com/textures/) — **CC BY 4.0**, 2k resolution. The license requires attribution: the HUD footer (doc 06), the footer of the MCP widget (doc 04) and the README carry `Textures: Solar System Scope (CC BY 4.0) — https://www.solarsystemscope.com/textures/`.

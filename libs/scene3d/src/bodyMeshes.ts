@@ -4,41 +4,6 @@ import type { BodyDto } from "@solar/contracts";
 /** What a body mesh needs: the DTO identity/look plus its scaled display radius (doc 05). */
 export type SceneBody = Pick<BodyDto, "id" | "type" | "color"> & { displayRadius: number };
 
-/** Default radius of the starfield sphere (doc 05). */
-export const STARFIELD_RADIUS = 1800;
-
-/** 3000 uniformly distributed points on a sphere of `radius`. */
-export function createStarfield(radius = STARFIELD_RADIUS): THREE.Points {
-  const positions = new Float32Array(3000 * 3);
-  for (let i = 0; i < 3000; i++) {
-    const u = Math.random();
-    const vv = Math.random();
-    const theta = 2 * Math.PI * u;
-    const phi = Math.acos(2 * vv - 1);
-    positions.set(
-      [
-        radius * Math.sin(phi) * Math.cos(theta),
-        radius * Math.cos(phi),
-        radius * Math.sin(phi) * Math.sin(theta),
-      ],
-      i * 3,
-    );
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  return new THREE.Points(
-    geometry,
-    new THREE.PointsMaterial({
-      color: 0xffffff,
-      size: 1.2,
-      sizeAttenuation: false,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-    }),
-  );
-}
-
 /** The Sun's light at the world origin plus a faint ambient, so night sides are not pitch black. */
 export function createSunLights(): { sunLight: THREE.PointLight; ambient: THREE.AmbientLight } {
   // decay: 0 disables distance attenuation so all planets receive light

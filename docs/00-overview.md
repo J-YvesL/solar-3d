@@ -6,7 +6,7 @@
 
 One screen, with lightweight path routing:
 
-- A full-window black canvas with a subtle starfield.
+- A full-window black canvas with a dim sky: stars and the Milky Way at its real orientation.
 - The Sun glowing at the center, the 8 planets and Pluto on their visible orbit lines.
 - Click a body → the camera flies to it, its moons appear orbiting around it, and an information panel shows facts about the body.
 - A top navigation bar jumps straight to the Sun, any planet or Pluto; the URL mirrors the focused body (`/earth`, `/mars`, …) with working deep links and browser back/forward.
@@ -19,7 +19,7 @@ The project is a pnpm monorepo of three apps (the site, the API Worker, the MCP 
 
 | # | Feature |
 |---|---------|
-| F1 | Full-window Three.js canvas, black background, subtle starfield |
+| F1 | Full-window Three.js canvas, black background, dim stars and Milky Way |
 | F2 | Sun at center, emissive and glowing (bloom) |
 | F3 | Planets placed at their **real current position** on their orbit (angle from the API) |
 | F4 | Orbit lines drawn for every planet |
@@ -142,7 +142,7 @@ What the project does **not** do today — documented so the behavior is unsurpr
 | [02-backend-spec.md](02-backend-spec.md) | API contract, DTO schema, MCP server (tools, widget resource, preview), rate limits, ephemeris algorithms (Kepler, TLE), backend tests |
 | [03-astronomical-data.md](03-astronomical-data.md) | Numeric data (orbital elements, radii, colors) with sources, and the info-panel texts |
 | [04-frontend-architecture.md](04-frontend-architecture.md) | Frontend layers (react / three / domain / api), SceneManager API, React ↔ Three bridge, MCP widget |
-| [05-threejs-scene-spec.md](05-threejs-scene-spec.md) | Scaling formulas, lighting, materials, rings, clouds, starfield, camera, animation |
+| [05-threejs-scene-spec.md](05-threejs-scene-spec.md) | Scaling formulas, lighting, materials, rings, clouds, sky, camera, animation |
 | [06-interactions-ui-spec.md](06-interactions-ui-spec.md) | Picking, focus transitions, info panel, nav bar, URL routing, layout, edge cases |
 | [07-coding-standards.md](07-coding-standards.md) | TypeScript/ESLint/Prettier conventions, tests, logging, git, definition of done |
 | [08-assets-textures.md](08-assets-textures.md) | Texture and model sources, licenses, download script, loading |

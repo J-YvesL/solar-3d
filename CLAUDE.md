@@ -38,7 +38,7 @@ pnpm run deploy          # build, embed the widget, deploy the MCP Worker then t
 | API contract, DTO fields, MCP server (tools, widget resource, CSP, preview), rate limits, Kepler/TLE algorithms, Worker tests | `docs/02-backend-spec.md` |
 | Numbers (orbital elements, radii, periods, colors) with sources, info texts | `docs/03-astronomical-data.md` |
 | Site folders, layers, SceneManager API, React ↔ Three bridge, MCP widget | `docs/04-frontend-architecture.md` |
-| Scaling, lighting, materials, rings, clouds, starfield, camera, animation | `docs/05-threejs-scene-spec.md` |
+| Scaling, lighting, materials, rings, clouds, sky, camera, animation | `docs/05-threejs-scene-spec.md` |
 | Picking, focus/zoom, info panel, nav bar, URL routing, CSS, responsive, edge cases | `docs/06-interactions-ui-spec.md` |
 | TS/ESLint/Prettier/test/logging/git conventions, definition of done | `docs/07-coding-standards.md` |
 | Texture & model sources, licenses, download script, loading | `docs/08-assets-textures.md` |

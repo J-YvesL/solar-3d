@@ -18,7 +18,7 @@ camera.position.set(0, 160, 320).multiplyScalar(ORBIT_SPREAD);   // (0, 240, 480
 - **Disposal**: `disposeObject(root)` (`@solar/scene3d`) frees every geometry, material and material texture under a root; `SceneManager.dispose()` and the widget's `BodyView` both use it, and the texture slots are disposed by `SceneManager` (the night map is a shader uniform, not a material property).
 - The widget's `BodyView` keeps `antialias: true`: it renders straight to its canvas, without composer.
 
-`OrbitControls` (from `three/examples/jsm/controls/OrbitControls`): `enableDamping: true`, `dampingFactor: 0.08`, `minDistance: 15`, `maxDistance: 900 * ORBIT_SPREAD` (1350). Call `controls.update()` every frame. The near bound keeps the camera out of the Sun (radius 12, not spread), so it does not follow `ORBIT_SPREAD`; the camera position, far bound, far plane and starfield radius do, which keeps the framing of the orbits whatever its value.
+`OrbitControls` (from `three/examples/jsm/controls/OrbitControls`): `enableDamping: true`, `dampingFactor: 0.08`, `minDistance: 15`, `maxDistance: 900 * ORBIT_SPREAD` (1350). Call `controls.update()` every frame. The near bound keeps the camera out of the Sun (radius 12, not spread), so it does not follow `ORBIT_SPREAD`; the camera position, far bound and far plane do, which keeps the framing of the orbits whatever its value.
 
 ## Coordinate conventions
 
@@ -111,7 +111,7 @@ Hitbox radii (S26): earth 3.75, sun 18, iss 1.2 (floor), moon 1.2 (floor), pluto
 
 ```mermaid
 flowchart TD
-    scene --> starfield["starfield — THREE.Points"]
+    scene --> sky["sky — Group: Milky Way mesh + star Points"]
     scene --> sun
     scene --> ambient["ambient: AmbientLight(0xffffff, 0.07)"]
     scene --> ps["per planet: planetSystem (Group)"]
@@ -292,7 +292,7 @@ The noise and dither GLSL is shared (`shaderChunks.ts`); `timeUniform()` makes a
 
 Straight rays drawn in screen space, between the `RenderPass` and the bloom. Per frame:
 
-1. **Occlusion render** (half resolution): the scene again, with its materials swapped. The Sun emits patches of light, brighter near its limb; every other mesh is a black silhouette whose green channel holds the share of the light it hides, from its depth: all of it 4 Sun radii in front of the Sun (`LIGHT_DEPTH`), none 4 radii behind, continuous in between so that nothing pops along an orbit (Saturn's rings also weigh it by their texture's alpha); invisible hitboxes are skipped, orbit lines and stars hidden. The depth buffer sorts out what is in front of the Sun. The render is wider than the screen (`MASK_OVERSCAN = 1.3`), so a Sun just outside still shines.
+1. **Occlusion render** (half resolution): the scene again, with its materials swapped. The Sun emits patches of light, brighter near its limb; every other mesh is a black silhouette whose green channel holds the share of the light it hides, from its depth: all of it 4 Sun radii in front of the Sun (`LIGHT_DEPTH`), none 4 radii behind, continuous in between so that nothing pops along an orbit (Saturn's rings also weigh it by their texture's alpha); invisible hitboxes are skipped, orbit lines and sky hidden. The depth buffer sorts out what is in front of the Sun. The render is wider than the screen (`MASK_OVERSCAN = 1.3`), so a Sun just outside still shines.
 2. **Two radial blurs** toward the Sun (24 jittered samples each), half resolution. The first covers 82 % of the way to the Sun and stretches the patches into straight shafts, fine and irregular; the second covers 4 % and fills the gaps between the samples. No light gets past 5.8 apparent Sun radii, hence `REACH_RADII = 6`.
 3. **Composite** (full resolution, additive, deep orange to gold where the light is strong): intensity 2, falling off as `exp(-0.28 × distance above the limb, in apparent radii)`, plus a thin halo that bodies do not shadow. Nothing over the bodies in front, all of it over those behind, a tenth over the Sun's disc, so the granulation stays, rising over the outer 15 % of the radius to `RIM_LIGHT = 0.45` for a soft golden rim. The disc is computed per pixel from the view ray, not read from the half resolution mask, which would outline the Sun with a line of dark and bright pixels.
 
@@ -316,6 +316,8 @@ The site draws its first frame as soon as `/api/bodies` answers; no asset is wai
 
 Images are decoded off the main thread as `ImageBitmap`s, already flipped (`ImageBitmapLoader` with `imageOrientation: "flipY"`; a plain image in Safari and Firefox < 98, the same rule as three's `GLTFLoader`), then swapped into their slot **one per animation frame** and uploaded right away (`renderer.initTexture`), so no frame pays for several decodes or uploads; a late 1k never replaces a 2k. Once everything has loaded the scene is identical to one built with every texture. Measured headless (local server, no compression, cache off): 1.2 MB received before the first frame (the 0.75 MB of HTML, JS, CSS and `/api/bodies` the frame needs, plus the 1k maps that arrive meanwhile), 4.5 MB in all, against 10.1 MB before the first frame previously. With the renderer changes above (headless, 2× screen): first frame at 1.0 s instead of 4.5 s, long tasks 1.4 s in all instead of 4.9 s (longest 0.5 s, the bundle's evaluation, instead of 2.5 s).
 
+The sky needs no download: its stars are built with the scene and the Milky Way is computed over the frames after the first one (see "Sky").
+
 ## Orbit lines
 
 ```ts
@@ -332,28 +334,23 @@ new THREE.LineLoop(
 
 Moon orbit lines: same, `opacity 0.25`, only visible in focused view.
 
-## Starfield
+## Sky
 
-```ts
-// @solar/scene3d: createStarfield(radius = STARFIELD_RADIUS), STARFIELD_RADIUS = 1800.
-// The widget keeps the default; the site passes STARFIELD_RADIUS * ORBIT_SPREAD = 2700,
-// beyond its zoom-out bound (1350).
-// 3000 uniformly distributed points on a sphere
-const positions = new Float32Array(3000 * 3);
-for (let i = 0; i < 3000; i++) {
-  const u = Math.random(), vv = Math.random();
-  const theta = 2 * Math.PI * u, phi = Math.acos(2 * vv - 1);   // uniform on sphere
-  positions.set([radius * Math.sin(phi) * Math.cos(theta),
-                 radius * Math.cos(phi),
-                 radius * Math.sin(phi) * Math.sin(theta)], i * 3);
-}
-new THREE.Points(geometry, new THREE.PointsMaterial({
-  color: 0xffffff, size: 1.2, sizeAttenuation: false,
-  transparent: true, opacity: 0.55, depthWrite: false,
-}));
-```
+`createSky()` (`@solar/scene3d`, `sky.ts`) is the whole background of the site and the widget, over a black `scene.background`: a procedural Milky Way and stars, with no image to download. Both are **at infinity**: their vertex shader applies the camera's rotation only and puts them on the far plane, so they have no radius, no parallax, and follow the view offset of the focus layouts. Neither is picked. The look aimed for is a much darkened long exposure: discovered when the camera turns, never competing with planets, orbit lines or labels; no colored nebulae, no twinkling.
 
-Subtle on purpose: stars stay visually behind the planets.
+**Orientation** (`skyOrientation.ts`): the real one, from doc 03 Table 8, ecliptic directions mapped to the scene like orbit positions (`x = cos β cos λ, y = sin β, z = −cos β sin λ`). The galactic-to-scene matrix is a proper rotation (the sky is not mirrored). The bulge is close to scene +Z, the band crosses the ecliptic at about 60°.
+
+**Stars** (`starCatalog.ts`): 7500 over the sphere, from a fixed seed (the same sky at every visit). 40 % gather around the galactic plane (normal spread, 11°), the others are uniform. Linear brightness `0.035 + 0.715 · u⁹` (mostly faint, a few bright), under the bloom threshold; diameter `1.6 + 2.4 · √u⁹` CSS px; tints from blue to orange, weaker on faint stars. Each is a soft disc drawn in the point's shader, **never narrower than 2.5 device px** (`MIN_STAR_PIXELS`): a faint star is dimmer, not smaller, so it glides instead of jumping from pixel to pixel. Alpha is applied to the linear color before the sRGB conversion, so both renderers draw the same edge; blending is additive.
+
+**Milky Way** (`milkyWay.ts`): computed once on the GPU from the 3D direction in galactic axes, into a cube map (6 × 1024², RGBA8, 24 MB; no seam, no pole pinching), then only sampled.
+
+- Disk: gaussian across the plane, wider and brighter toward the center, with broad star clouds (Scutum, Cygnus, Carina), fractal noise and a fine grain of unresolved stars.
+- Bulge: a warmer round glow toward Sagittarius, slightly south of the plane.
+- Dust: the Great Rift from Cygnus to Centaurus, plus filaments along the plane; it reddens what it lets through.
+- `BAND_BRIGHTNESS = 0.015`, `BULGE_BRIGHTNESS = 0.036` (linear), `DUST_OPACITY = 0.85`: the overall level. Raising the first two makes the orbit lines harder to read over the bulge.
+- The texels hold `sqrt(color / 0.25)`, finer in the darks, and the display dithers by one step of the 8-bit sRGB screen (black stays black): no banding, whether the sRGB conversion happens in this shader (widget) or after the composer's half float targets (site).
+
+**Bake**: the first frame is drawn without it; then one tile per frame (24 quarter faces), from the mesh's `onBeforeRender`, which restores the renderer's target and flags; the band appears once all are done. It is computed again after a restored WebGL context. Disposing the material (`disposeObject`) frees the cube map. The light shafts' occlusion render hides the mesh (`userData.isEffect`), as it hides the stars.
 
 ## Time & animation loop
 

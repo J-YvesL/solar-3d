@@ -1,5 +1,5 @@
 // @solar/scene3d — scene building blocks shared by the site (SceneManager) and the
-// MCP widget: body meshes, Saturn's rings, Earth clouds and night lights, starfield,
+// MCP widget: body meshes, Saturn's rings, Earth clouds and night lights, sky,
 // ISS model preparation, texture and model loaders. No react.
 export type { SceneBody } from "./bodyMeshes";
 export {
@@ -10,12 +10,8 @@ export {
   timeUniform,
 } from "./sun";
 export { DITHER_GLSL, SIMPLEX_NOISE_GLSL, SPHERE_VERTEX_GLSL } from "./shaderChunks";
-export {
-  STARFIELD_RADIUS,
-  createStarfield,
-  createSunLights,
-  prepareSatelliteGltf,
-} from "./bodyMeshes";
+export { createSunLights, prepareSatelliteGltf } from "./bodyMeshes";
+export { createSky } from "./sky";
 export {
   setOrbitPosition,
   createOrbitFrame,

@@ -6,7 +6,7 @@ export const MERCURY_SMA_AU = 0.38709927;
 /**
  * Factor applied to the displayed orbit radius of the planets. Body sizes do not change, nor
  * do the orbits of moons and satellites, which would leave the frame of a focused view.
- * The system-view camera, zoom bound, far plane and starfield follow it.
+ * The system-view camera, zoom bound and far plane follow it.
  */
 export const ORBIT_SPREAD = 1.5;
 

@@ -99,8 +99,12 @@ libs/body-card/src/          # pure TS (domain-like)
     ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale, onMoonSelect?
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
 libs/scene3d/src/            # scene building blocks (no React)
-├── bodyMeshes.ts        # createStarfield(), createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings()
+├── bodyMeshes.ts        # createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings()
 ├── earthClouds.ts       # createEarthClouds(): drifting, deforming cloud layer (doc 05)
+├── sky.ts                   # createSky(): Milky Way and stars, at infinity (doc 05)
+├── milkyWay.ts              # procedural Milky Way baked into a cube map
+├── starCatalog.ts           # seeded stars
+├── skyOrientation.ts        # galactic → scene rotation (doc 03 Table 8)
 ├── sun.ts                   # createSunMesh(), createSunHalo(), timeUniform() (doc 05)
 ├── shaderChunks.ts          # GLSL shared by the effects: simplex noise, dither, sphere vertex shader
 ├── animationTime.ts         # AnimationTime: seconds of visual effects, frozen under reduced motion (doc 05)
@@ -304,7 +308,7 @@ Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer descr
 - **Layout**: `BodyViewer.tsx` puts the 3D view and the card side by side (view column flexible, card 280–380 px, view as tall as the card, at least 340 px); below 640 px the view (260 px high) sits above the full-width card. The page itself is transparent, so the host's background (light or dark) shows around the black 3D view and the card; the card gets the opaque color it has over black (`rgb(8, 11, 20)`), and the footer and status lines take the host's `--color-text-secondary` (fallback by `data-theme`). The size the host gives the frame follows the content (ext-apps auto-resize).
 - **Fullscreen**: no button of our own — hosts that offer fullscreen (Claude does) draw their own control and switch `displayMode`; the widget then fills the viewport (`100vh`), view and card side by side (stacked below 640 px).
 - **Same panel as the site**: `InfoPanel` from `@solar/body-card/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06).
-- **Same body as the site**: `body-viewer/scene/BodyView.ts` builds the body only from `@solar/scene3d` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, starfield, the Sun's point light and ambient light, the effects' animation time — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
+- **Same body as the site**: `body-viewer/scene/BodyView.ts` builds the body only from `@solar/scene3d` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, sky, the Sun's point light and ambient light, the effects' animation time — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
 - **Assets**: textures and the ISS model load from `result.assetBaseUrl` (the MCP server's origin), only those of the shown body (`textureNamesFor`, plus `iss-widget.glb` for the ISS through `preloadSandboxedModels`). A load that finishes after a newer result is dropped; the previous body's meshes, materials and textures are disposed when the next one replaces it.
 - **Performance**: pixel ratio capped at 1.5, no post-processing (neither bloom nor light shafts, unlike the site: the Sun gets an in-scene halo), and the render loop stops while the view is off screen (`IntersectionObserver`) or the page is hidden (`visibilitychange`).
 - **Interaction**: drag turns the camera around the body (`OrbitControls`, damping); zoom and pan are off so the mouse wheel keeps scrolling the conversation. On touch screens, inline, the canvas keeps `touch-action: pan-y` (`BodyView.setInline`): a vertical swipe scrolls the conversation and a horizontal one turns the body; fullscreen hands every gesture to the controls (`touch-action: none`).

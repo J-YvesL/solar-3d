@@ -5,7 +5,7 @@ Body positions are **real**: a small Hono API (a Cloudflare Worker) computes whe
 actually is on its orbit (from Keplerian elements) for the current date, and the
 frontend animates everything forward from there.
 
-- Full-window starfield, a glowing Sun, and the 8 planets on their real current orbital positions.
+- Full-window sky with the Milky Way at its real orientation, a glowing Sun, and the 8 planets on their real current orbital positions.
 - Click a planet to fly the camera to it: its major moons appear and an info panel shows facts about the body.
 - Responsive focused view (3D on one half, info card on the other), continuous animation, real textures.
 - Fully standalone — all textures are committed to the repo; the site only calls its own origin.

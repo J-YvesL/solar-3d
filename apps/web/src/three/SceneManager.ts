@@ -12,11 +12,10 @@ import {
 } from "../domain/types";
 import {
   AnimationTime,
-  STARFIELD_RADIUS,
   createBodyObject,
   createOrbitFrame,
   createTextureSlots,
-  createStarfield,
+  createSky,
   createSunLights,
   createSunMesh,
   createTiltGroup,
@@ -51,8 +50,6 @@ const MAX_PIXEL_RATIO = 1.5;
 const CAMERA_FOV_DEG = 55;
 const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 5000 * ORBIT_SPREAD;
-/** The starfield stays beyond the zoom-out bound of the system view (doc 05). */
-const SITE_STARFIELD_RADIUS = STARFIELD_RADIUS * ORBIT_SPREAD;
 /** OrbitControls inertia (doc 05). */
 const CONTROLS_DAMPING = 0.08;
 
@@ -135,7 +132,7 @@ export class SceneManager {
     this.controls.maxDistance = SYSTEM_MAX_DISTANCE;
 
     const { sunLight, ambient } = createSunLights();
-    this.scene.add(createStarfield(SITE_STARFIELD_RADIUS), sunLight, ambient);
+    this.scene.add(createSky(), sunLight, ambient);
     const sunMesh = this.addSun();
     for (const planet of model.bodies.filter((b) => isPlanetLike(b.type))) {
       this.scene.add(this.buildPlanetSystem(planet));

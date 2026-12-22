@@ -5,7 +5,7 @@
 ## Picking (`three/Picker.ts`)
 
 - Raycast on **`pointerup`**, and only if the pointer moved less than 5 px since `pointerdown` (so orbit-dragging never selects).
-- `THREE.Raycaster` against the array of body meshes **plus their invisible hitbox spheres** (S26, doc 05) only (a flat `pickables: Mesh[]` list rather than the whole scene; orbit lines, starfield and rings are not pickable).
+- `THREE.Raycaster` against the array of body meshes **plus their invisible hitbox spheres** (S26, doc 05) only (a flat `pickables: Mesh[]` list rather than the whole scene; orbit lines, sky and rings are not pickable).
 - **Hit priority (S26):** among the distance-sorted hits, the first hit on **real geometry** wins; only when every hit is a hitbox does the nearest hitbox win. Hitboxes never occlude real bodies (clicking Earth's face through the ISS hitbox selects Earth; clicking empty space just off the ISS selects the ISS).
 - Hit → `bodyId = mesh.userData.bodyId` → emit `onBodySelected(bodyId)` (hitboxes carry the same `bodyId`).
 - No hit **while focused** → emit `onSelectionCleared()` (click empty space = exit focus).

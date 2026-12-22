@@ -8,7 +8,7 @@ import {
   disposeObject,
   createBodyObject,
   createOrbitFrame,
-  createStarfield,
+  createSky,
   createSunHalo,
   createSunLights,
   createSunMesh,
@@ -82,7 +82,7 @@ export class BodyView {
 
     this.scene.background = new THREE.Color(0x000000);
     const { sunLight, ambient } = createSunLights();
-    this.scene.add(createStarfield(), sunLight, ambient);
+    this.scene.add(createSky(), sunLight, ambient);
 
     // Drag to turn around the body; no zoom or pan, so the wheel still scrolls the conversation.
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);

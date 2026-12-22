@@ -314,7 +314,7 @@ export class SunRaysPass extends Pass {
 
   /**
    * The scene with the Sun emitting and the bodies hiding it (the depth buffer sorts out
-   * which is in front), a little wider than the screen. Orbit lines and stars hide nothing.
+   * which is in front), a little wider than the screen. Orbit lines and the sky hide nothing.
    */
   private renderMask(renderer: THREE.WebGLRenderer): void {
     this.swapCount = 0;
@@ -333,7 +333,11 @@ export class SunRaysPass extends Pass {
   }
 
   private readonly prepare = (object: THREE.Object3D): void => {
-    if (object instanceof THREE.Line || object instanceof THREE.Points) {
+    if (
+      object instanceof THREE.Line ||
+      object instanceof THREE.Points ||
+      object.userData["isEffect"] === true // the Milky Way
+    ) {
       object.visible = false;
       this.hidden[this.hiddenCount++] = object;
       return;
