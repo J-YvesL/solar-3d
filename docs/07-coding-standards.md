@@ -60,7 +60,7 @@ Root `.prettierrc`: `{ "printWidth": 100, "singleQuote": false, "trailingComma":
 ## Tests (Vitest)
 
 - Test files: `*.test.ts` colocated next to the source file; `vitest run --passWithNoTests` in every package.
-- Covered by unit tests: the libs (`ephemeris`, `body-card`, `scene3d`'s body frame, `worker-kit`'s TLE source), both Workers' routes (cases listed in doc 02) and `apps/web/src/domain` (scaling, model, clock, routes, i18n, visitor longitude). Tests run offline (the TLE fetch chain uses an injected `fetchFn`).
+- Covered by unit tests: the libs (`ephemeris`, `body-card`, `scene3d`'s body frame and animation time, `worker-kit`'s TLE source), both Workers' routes (cases listed in doc 02) and `apps/web/src/domain` (scaling, model, clock, routes, i18n, visitor longitude). Tests run offline (the TLE fetch chain uses an injected `fetchFn`).
 - The site's `three/` and `react/` layers and the widget's view have no automated tests today (WebGL/DOM; Vitest runs in the `node` environment without a DOM library). They are checked manually in a real browser — e.g. headless Chromium with `--enable-unsafe-swiftshader` renders the WebGL scene on the Raspberry Pi dev host.
 - Numeric assertions use explicit tolerances: `expect(x).toBeCloseTo(100.380, 2)`.
 

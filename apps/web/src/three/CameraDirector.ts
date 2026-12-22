@@ -1,13 +1,21 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { SolarSystemModel } from "../domain/solarSystemModel";
+import { ORBIT_SPREAD } from "../domain/scaling";
 import { isPlanetLike, type Layout } from "../domain/types";
 
 /** Camera position of the system view (doc 05), looking at the Sun. */
-export const SYSTEM_CAMERA_POSITION: Readonly<THREE.Vector3> = new THREE.Vector3(0, 160, 320);
-/** OrbitControls zoom bounds of the system view (doc 05). */
+export const SYSTEM_CAMERA_POSITION: Readonly<THREE.Vector3> = new THREE.Vector3(
+  0,
+  160,
+  320,
+).multiplyScalar(ORBIT_SPREAD);
+/**
+ * OrbitControls zoom bounds of the system view (doc 05). The near bound keeps the camera out
+ * of the Sun, whose size does not follow the orbit spread; the far one frames the orbits.
+ */
 export const SYSTEM_MIN_DISTANCE = 15;
-export const SYSTEM_MAX_DISTANCE = 900;
+export const SYSTEM_MAX_DISTANCE = 900 * ORBIT_SPREAD;
 
 /** Focus distance in body radii, for a body without moons to frame (doc 05). */
 const FOCUS_DISTANCE_RADII = 8;

@@ -8,6 +8,7 @@ import {
   DISPLAY_SIZE_FACTOR,
   HITBOX_FACTOR,
   HITBOX_MIN_RADIUS,
+  ORBIT_SPREAD,
 } from "./scaling";
 
 describe("displayRadius", () => {
@@ -39,39 +40,50 @@ describe("displayRadius", () => {
     expect(displayRadius(606, "moon")).toBeCloseTo(0.98, 2));
 });
 
-// orbitDisplayRadius is a unit test of the math; inputs are Table 1 au values (doc 03)
-// since the doc 05 expected results were derived from those.
+describe("ORBIT_SPREAD", () => {
+  it("= 1.5", () => expect(ORBIT_SPREAD).toBe(1.5));
+});
+
+// orbitDisplayRadius is a unit test of the math; inputs are Table 1 au values (doc 03).
+// Expected values are written as base radius × ORBIT_SPREAD, as in doc 05.
 describe("orbitDisplayRadius", () => {
-  it("mercury → 35.0", () => expect(orbitDisplayRadius(0.38709927)).toBeCloseTo(35.0, 1));
-  it("venus → 81.2", () => expect(orbitDisplayRadius(0.72333566)).toBeCloseTo(81.2, 1));
-  it("earth → 105.1", () => expect(orbitDisplayRadius(1.00000261)).toBeCloseTo(105.1, 1));
-  it("mars → 136.2", () => expect(orbitDisplayRadius(1.52371034)).toBeCloseTo(136.2, 1));
-  it("jupiter → 226.8", () => expect(orbitDisplayRadius(5.202887)).toBeCloseTo(226.8, 1));
-  it("saturn → 271.6", () => expect(orbitDisplayRadius(9.53667594)).toBeCloseTo(271.6, 1));
-  it("uranus → 323.2", () => expect(orbitDisplayRadius(19.18916464)).toBeCloseTo(323.2, 1));
-  it("neptune → 356.4", () => expect(orbitDisplayRadius(30.06992276)).toBeCloseTo(356.4, 1));
-  it("pluto → 376.5 (39.48 au, just beyond Neptune, S28)", () =>
-    expect(orbitDisplayRadius(5906380000 / 149597870.7)).toBeCloseTo(376.5, 1));
+  const cases: [string, number, number][] = [
+    ["mercury", 0.38709927, 35.0],
+    ["venus", 0.72333566, 81.16],
+    ["earth", 1.00000261, 105.07],
+    ["mars", 1.52371034, 136.16],
+    ["jupiter", 5.202887, 226.83],
+    ["saturn", 9.53667594, 271.57],
+    ["uranus", 19.18916464, 323.19],
+    ["neptune", 30.06992276, 356.35],
+    // 39.48 au, just beyond Neptune (S28)
+    ["pluto", 5906380000 / 149597870.7, 376.46],
+  ];
+  it.each(cases)("%s", (_name, au, base) => {
+    expect(orbitDisplayRadius(au)).toBeCloseTo(base * ORBIT_SPREAD, 1);
+  });
 });
 
 describe("moonOrbitDisplayRadius — Jupiter moons (parent displayRadius ≈ 6.52)", () => {
   const parent = 6.52;
-  it("io (index 0) → 14.3", () => expect(moonOrbitDisplayRadius(parent, 0)).toBeCloseTo(14.3, 1));
-  it("europa (index 1) → 21.5", () =>
-    expect(moonOrbitDisplayRadius(parent, 1)).toBeCloseTo(21.5, 1));
-  it("ganymede (index 2) → 28.7", () =>
-    expect(moonOrbitDisplayRadius(parent, 2)).toBeCloseTo(28.7, 1));
-  it("callisto (index 3) → 35.9", () =>
-    expect(moonOrbitDisplayRadius(parent, 3)).toBeCloseTo(35.9, 1));
+  const cases: [string, number, number][] = [
+    ["io", 0, 14.34],
+    ["europa", 1, 21.52],
+    ["ganymede", 2, 28.69],
+    ["callisto", 3, 35.86],
+  ];
+  it.each(cases)("%s (index %i)", (_name, index, expected) => {
+    expect(moonOrbitDisplayRadius(parent, index)).toBeCloseTo(expected, 1);
+  });
 });
 
 describe("satelliteOrbitDisplayRadius — ISS (S23)", () => {
   it("iss around Earth (parent 2.50) → 3.5", () =>
-    expect(satelliteOrbitDisplayRadius(2.5)).toBeCloseTo(3.5, 1));
-  it("Moon display orbit unchanged at index 0 → 5.5 (satellite excluded from moon ranking)", () =>
-    expect(moonOrbitDisplayRadius(2.5, 0)).toBeCloseTo(5.5, 1));
-  it("charon around Pluto (parent 1.28, index 0) → 2.81 (S28)", () =>
-    expect(moonOrbitDisplayRadius(1.28, 0)).toBeCloseTo(2.81, 1));
+    expect(satelliteOrbitDisplayRadius(2.5)).toBeCloseTo(3.5, 2));
+  it("Moon at index 0 → 5.5 (satellite excluded from moon ranking)", () =>
+    expect(moonOrbitDisplayRadius(2.5, 0)).toBeCloseTo(5.5, 2));
+  it("charon around Pluto (parent 1.28, index 0) → 2.82 (S28)", () =>
+    expect(moonOrbitDisplayRadius(1.28, 0)).toBeCloseTo(2.816, 2));
 });
 
 describe("hitboxRadius (S26)", () => {

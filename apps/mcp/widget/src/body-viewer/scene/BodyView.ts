@@ -3,6 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BodyDto, ShowBodyResult, SunOrbit } from "@solar/contracts";
 import { orbitsPlanet } from "@solar/body-card";
 import {
+  AnimationTime,
   disposeObject,
   createBodyObject,
   createOrbitFrame,
@@ -60,6 +61,9 @@ export class BodyView {
   private generation = 0;
   private inView = true;
   private running = false;
+  private readonly clock = new THREE.Clock();
+  /** Seconds of visual effects, apart from the real-time spin. */
+  private readonly animationTime = new AnimationTime();
   private readonly onVisibility = () => this.updateLoop();
 
   constructor(
@@ -265,6 +269,7 @@ export class BodyView {
 
   /** Real-time spin from the result's rotation angle, then one frame. */
   private renderFrame(): void {
+    this.animationTime.tick(this.clock.getDelta());
     const shown = this.shown;
     if (shown !== null) {
       const hours = (performance.now() - shown.shownAt) / 3_600_000;

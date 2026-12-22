@@ -3,6 +3,7 @@
 // ISS model preparation, texture and model loaders. No react.
 export type { SceneBody } from "./bodyMeshes";
 export {
+  STARFIELD_RADIUS,
   createStarfield,
   createSunMesh,
   createSunLights,
@@ -27,3 +28,4 @@ export {
 } from "./textures";
 export { preloadModels, preloadSandboxedModels } from "./models";
 export { disposeObject } from "./dispose";
+export { AnimationTime } from "./animationTime";

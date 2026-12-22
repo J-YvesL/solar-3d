@@ -3,6 +3,13 @@ import type { BodyType } from "@solar/contracts";
 export const EARTH_RADIUS_KM = 6371;
 export const MERCURY_SMA_AU = 0.38709927;
 
+/**
+ * Factor applied to the displayed orbit radius of the planets. Body sizes do not change, nor
+ * do the orbits of moons and satellites, which would leave the frame of a focused view.
+ * The system-view camera, zoom bound, far plane and starfield follow it.
+ */
+export const ORBIT_SPREAD = 1.5;
+
 export const DISPLAY_SIZE_FACTOR: Record<string, number> = { moon: 0.5 };
 
 export function displayRadius(radiusKm: number, type: BodyType, id?: string): number {
@@ -14,10 +21,10 @@ export function displayRadius(radiusKm: number, type: BodyType, id?: string): nu
 /**
  * Scaled orbit radius for a planet.
  * @param semiMajorAxisAu Semi-major axis in astronomical units.
- * Log scale anchored on Mercury at 35 units.
+ * Log scale anchored on Mercury at 35 units, times ORBIT_SPREAD.
  */
 export function orbitDisplayRadius(semiMajorAxisAu: number): number {
-  return 35 + 170 * Math.log10(semiMajorAxisAu / MERCURY_SMA_AU);
+  return (35 + 170 * Math.log10(semiMajorAxisAu / MERCURY_SMA_AU)) * ORBIT_SPREAD;
 }
 
 /**

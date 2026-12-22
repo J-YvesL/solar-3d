@@ -9,8 +9,8 @@ const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));   // MAX_PIXEL_RATIO
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 scene.background = new THREE.Color(0x000000);
-const camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 5000);
-camera.position.set(0, 160, 320);   // initial system view, looking at origin
+const camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 5000 * ORBIT_SPREAD);              // 7500
+camera.position.set(0, 160, 320).multiplyScalar(ORBIT_SPREAD);   // (0, 240, 480): initial system view, looking at origin
 ```
 
 - **No canvas MSAA.** The scene is drawn by the `EffectComposer` (bloom, see "Sun glow") into its own render targets; the canvas only receives the final full-screen pass, so a multisampled canvas smoothed nothing and cost a 4× color + depth buffer. The image is the same without it.
@@ -18,7 +18,7 @@ camera.position.set(0, 160, 320);   // initial system view, looking at origin
 - **Disposal**: `disposeObject(root)` (`@solar/scene3d`) frees every geometry, material and material texture under a root; `SceneManager.dispose()` and the widget's `BodyView` both use it, and the texture slots are disposed by `SceneManager` (the night map is a shader uniform, not a material property).
 - The widget's `BodyView` keeps `antialias: true`: it renders straight to its canvas, without composer.
 
-`OrbitControls` (from `three/examples/jsm/controls/OrbitControls`): `enableDamping: true`, `dampingFactor: 0.08`, `minDistance: 15`, `maxDistance: 900`. Call `controls.update()` every frame.
+`OrbitControls` (from `three/examples/jsm/controls/OrbitControls`): `enableDamping: true`, `dampingFactor: 0.08`, `minDistance: 15`, `maxDistance: 900 * ORBIT_SPREAD` (1350). Call `controls.update()` every frame. The near bound keeps the camera out of the Sun (radius 12, not spread), so it does not follow `ORBIT_SPREAD`; the camera position, far bound, far plane and starfield radius do, which keeps the framing of the orbits whatever its value.
 
 ## Coordinate conventions
 
@@ -44,6 +44,11 @@ camera.position.set(0, 160, 320);   // initial system view, looking at origin
 export const EARTH_RADIUS_KM = 6371;
 export const MERCURY_SMA_AU = 0.38709927;
 
+// Spacing factor of the planets' orbits. Body and hitbox sizes do not follow it, nor do the
+// orbits of moons and satellites: they would leave the frame of a focused view (a small
+// planet's focus distance comes from its radius) or shrink the giant planets in it.
+export const ORBIT_SPREAD = 1.5;
+
 // Per-body display-size correction (S17). The power law alone renders the Moon
 // at 0.60× Earth (real ratio 0.27) — visually too big next to Earth.
 export const DISPLAY_SIZE_FACTOR: Record<string, number> = { moon: 0.5 };
@@ -58,9 +63,9 @@ export function displayRadius(radiusKm: number, type: BodyType, id?: string): nu
   return base * (id !== undefined ? (DISPLAY_SIZE_FACTOR[id] ?? 1) : 1);
 }
 
-// Planet orbit: log scale anchored on Mercury at 35 units.
+// Planet orbit: log scale anchored on Mercury at 35 units, then spread.
 export function orbitDisplayRadius(semiMajorAxisAu: number): number {
-  return 35 + 170 * Math.log10(semiMajorAxisAu / MERCURY_SMA_AU);
+  return (35 + 170 * Math.log10(semiMajorAxisAu / MERCURY_SMA_AU)) * ORBIT_SPREAD;
 }
 // (the API gives semiMajorAxisKm — divide by 149_597_870.7 to get au)
 
@@ -92,7 +97,7 @@ export function hitboxRadius(displayRadius: number): number {
 
 Body display radii: mercury 1.70, venus 2.45, earth 2.50, mars 1.94, **jupiter 6.52**, saturn 6.06, uranus 4.34, neptune 4.29, sun 12, **moon 0.74** (= 1.49 × the 0.5 `DISPLAY_SIZE_FACTOR`, S17; without the `id` argument: 1.49), ganymede 1.76, titan 1.74, triton 1.35, mimas 0.62, phobos/deimos clamped to 0.45 (the clamp applies before the factor; no factor for them), **pluto 1.28** and **charon 0.98** (S28 — plain power law, no factor).
 
-Orbit display radii: mercury 35.0, venus 81.2, earth 105.1, mars 136.2, jupiter 226.8, saturn 271.6, uranus 323.2, neptune 356.4, **pluto 376.5** (= 35 + 170·log₁₀(39.48/0.387), S28 — just beyond Neptune).
+Orbit display radii: mercury 52.5, venus 121.7, earth 157.6, mars 204.2, jupiter 340.2, saturn 407.4, uranus 484.8, neptune 534.5, **pluto 564.7** (= (35 + 170·log₁₀(39.48/0.387)) × 1.5, S28 — just beyond Neptune).
 
 Moon orbits, e.g. Jupiter (parent 6.52): io 14.3, europa 21.5, ganymede 28.7, callisto 35.9. Charon (S28, Pluto's only moon, index 0, parent 1.28): **2.81** (= 1.28 × 2.2).
 
@@ -299,14 +304,17 @@ Moon orbit lines: same, `opacity 0.25`, only visible in focused view.
 ## Starfield
 
 ```ts
-// 3000 uniformly distributed points on a sphere of radius 1800
+// @solar/scene3d: createStarfield(radius = STARFIELD_RADIUS), STARFIELD_RADIUS = 1800.
+// The widget keeps the default; the site passes STARFIELD_RADIUS * ORBIT_SPREAD = 2700,
+// beyond its zoom-out bound (1350).
+// 3000 uniformly distributed points on a sphere
 const positions = new Float32Array(3000 * 3);
 for (let i = 0; i < 3000; i++) {
   const u = Math.random(), vv = Math.random();
   const theta = 2 * Math.PI * u, phi = Math.acos(2 * vv - 1);   // uniform on sphere
-  positions.set([1800 * Math.sin(phi) * Math.cos(theta),
-                 1800 * Math.cos(phi),
-                 1800 * Math.sin(phi) * Math.sin(theta)], i * 3);
+  positions.set([radius * Math.sin(phi) * Math.cos(theta),
+                 radius * Math.cos(phi),
+                 radius * Math.sin(phi) * Math.sin(theta)], i * 3);
 }
 new THREE.Points(geometry, new THREE.PointsMaterial({
   color: 0xffffff, size: 1.2, sizeAttenuation: false,
@@ -330,6 +338,7 @@ Per frame (`renderer.setAnimationLoop`):
 ```
 delta = threeClock.getDelta()
 simClock.tick(delta)
+animationTime.tick(delta)                          // visual effects, see "Animation time"
 for each planet & visible moon/satellite:
   { orbitalAngleDeg, rotationAngleDeg } = model.stateAt(id, simClock.simDaysSinceEpoch)
   anchor.position.set(R·cos, 0, −R·sin)
@@ -340,6 +349,10 @@ if focused: cameraDirector.trackFocusedBody()   // see below
 controls.update()
 composer.render()
 ```
+
+### Animation time
+
+Shader effects cannot run on the simulated time, which is real time: far too slow to be seen. `AnimationTime` (`@solar/scene3d`, `animationTime.ts`) is their clock, in `seconds`: the sum of the frame deltas, each clamped to 0.1 s so that a hidden tab or a stall causes no jump. It stands still while `prefers-reduced-motion: reduce` matches (read at every frame, so a change of the setting applies at once, with no listener). `SceneManager` and the widget's `BodyView` each hold one and tick it every frame; no effect reads it yet.
 
 ## CameraDirector
 
@@ -370,7 +383,7 @@ SceneManager owns this computation (it holds the model and the clock) and passes
 
 ### Reset (`resetView()`)
 
-Animate 1.2 s back to `position (0,160,320)`, `target (0,0,0)`, `camera.clearViewOffset()`, hide all moonsGroups, clock rate → SYSTEM, restore minDistance 15 / maxDistance 900.
+Animate 1.2 s back to `position (0,240,480)`, `target (0,0,0)`, `camera.clearViewOffset()`, hide all moonsGroups, clock rate → SYSTEM, restore minDistance 15 / maxDistance 1350.
 
 ### `setFocusLayout(layout)`
 

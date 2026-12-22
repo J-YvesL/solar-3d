@@ -8,8 +8,11 @@ export type SceneBody = Pick<BodyDto, "id" | "type" | "color"> & { displayRadius
 const CLOUD_RADIUS_FACTOR = 1.01; // cloud sphere radius = earth displayRadius × this
 const CLOUD_OPACITY = 0.8; // global opacity, multiplied by the alphaMap; tunable in [0.6, 0.9]
 
-/** 3000 uniformly distributed points on a sphere of radius 1800. */
-export function createStarfield(): THREE.Points {
+/** Default radius of the starfield sphere (doc 05). */
+export const STARFIELD_RADIUS = 1800;
+
+/** 3000 uniformly distributed points on a sphere of `radius`. */
+export function createStarfield(radius = STARFIELD_RADIUS): THREE.Points {
   const positions = new Float32Array(3000 * 3);
   for (let i = 0; i < 3000; i++) {
     const u = Math.random();
@@ -18,9 +21,9 @@ export function createStarfield(): THREE.Points {
     const phi = Math.acos(2 * vv - 1);
     positions.set(
       [
-        1800 * Math.sin(phi) * Math.cos(theta),
-        1800 * Math.cos(phi),
-        1800 * Math.sin(phi) * Math.sin(theta),
+        radius * Math.sin(phi) * Math.cos(theta),
+        radius * Math.cos(phi),
+        radius * Math.sin(phi) * Math.sin(theta),
       ],
       i * 3,
     );

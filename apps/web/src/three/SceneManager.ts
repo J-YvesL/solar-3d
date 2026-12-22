@@ -11,6 +11,8 @@ import {
   type Layout,
 } from "../domain/types";
 import {
+  AnimationTime,
+  STARFIELD_RADIUS,
   createBodyObject,
   createOrbitFrame,
   createTextureSlots,
@@ -24,6 +26,7 @@ import {
   setOrbitPosition,
   spinRadians,
 } from "@solar/scene3d";
+import { ORBIT_SPREAD } from "../domain/scaling";
 import { AssetStreamer } from "./AssetStreamer";
 import {
   MOON_ORBIT_OPACITY,
@@ -47,7 +50,9 @@ const MAX_PIXEL_RATIO = 1.5;
 /** Perspective camera: vertical field of view (deg) and clip planes (doc 05). */
 const CAMERA_FOV_DEG = 55;
 const CAMERA_NEAR = 0.1;
-const CAMERA_FAR = 5000;
+const CAMERA_FAR = 5000 * ORBIT_SPREAD;
+/** The starfield stays beyond the zoom-out bound of the system view (doc 05). */
+const SITE_STARFIELD_RADIUS = STARFIELD_RADIUS * ORBIT_SPREAD;
 /** OrbitControls inertia (doc 05). */
 const CONTROLS_DAMPING = 0.08;
 
@@ -77,6 +82,8 @@ export class SceneManager {
 
   private readonly threeClock = new THREE.Clock();
   private readonly simClock = new SimulationClock(SIM_DAYS_PER_REAL_SECOND);
+  /** Seconds of visual effects, apart from the simulated (real) time. */
+  private readonly animationTime = new AnimationTime();
 
   private readonly bodies = new Map<string, SceneBodyEntry>();
   /** Per planet, the group of its moons and satellites, shown only around a focus on it. */
@@ -128,7 +135,7 @@ export class SceneManager {
     this.controls.maxDistance = SYSTEM_MAX_DISTANCE;
 
     const { sunLight, ambient } = createSunLights();
-    this.scene.add(createStarfield(), sunLight, ambient);
+    this.scene.add(createStarfield(SITE_STARFIELD_RADIUS), sunLight, ambient);
     this.addSun();
     for (const planet of model.bodies.filter((b) => isPlanetLike(b.type))) {
       this.scene.add(this.buildPlanetSystem(planet));
@@ -157,6 +164,7 @@ export class SceneManager {
     this.renderer.setAnimationLoop(() => {
       const delta = this.threeClock.getDelta();
       this.simClock.tick(delta);
+      this.animationTime.tick(delta);
       this.animateBodies();
       this.earthNightUpdate?.();
       this.picker.update();
