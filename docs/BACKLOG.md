@@ -2,7 +2,7 @@
 
 ## Status
 
-Version **2.3.0**. Stories S1–S29 are done; no story is open in this file yet.
+Version **2.4.0**. Stories S1–S29 are done; no story is open in this file yet.
 
 | Range | Version | Content |
 |---|---|---|
@@ -10,6 +10,8 @@ Version **2.3.0**. Stories S1–S29 are done; no story is open in this file yet.
 | S17–S29 | v2–v2.2 | Moon size fix, terminator fix, i18n (S19–S20), nav bar + URL routing (S21), footer (S22), ISS from TLE + GLB model (S23–S24), StrictMode re-focus (S25), hitboxes (S26), ISS geolocation fix — ecliptic frame, J2 precession, TLE fallback source (S27), Pluto + Charon (S28), Earth clouds (S29) |
 
 Since S29, outside the story numbering: Cloudflare Workers deployment (single Worker, custom domain `solar.jynfra.com`, KV TLE cache), the move of the apps under `packages/` (since split into `apps/` and `libs/`, doc 01), and the MCP server for AI agents — `/mcp` with the tools `show_body` (MCP Apps widget: 3D view + info panel) and `where_is_iss`, the `@solar/shared` text/three/react entries shared by the site and the widget (since replaced by `@solar/body-card` and `@solar/scene3d`), per-IP rate limits on `/api` and `/mcp` (docs 01, 02, 04).
+
+Version 2.4.0 (doc 05): wider planet orbits, a procedural animated Sun with light shafts, drifting and deforming Earth clouds, a procedural Milky Way at its real orientation with soft stars, and antialiasing on the site.
 
 The original story texts and acceptance criteria of S1–S29 are in git history (tag `v1.0`, files `docs/BACKLOG.v1.archive.md` and `docs/BACKLOG.v2.archive.md`).
 
