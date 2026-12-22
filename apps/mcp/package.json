@@ -1,6 +1,6 @@
 {
   "name": "@solar/mcp",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "private": true,
   "scripts": {
     "dev": "node scripts/embed-widget.mjs && tsx watch src/dev.ts",
