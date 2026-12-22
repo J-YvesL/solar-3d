@@ -135,7 +135,7 @@ Number formatting helper (domain or react util): integer grouping with narrow no
 
   `v2.4 · Made by Jynfra with ❤️ · Textures: Solar System Scope (CC BY 4.0)`
 
-  - **Version chip**: `v` + major.minor of the frontend package version (`2.4.2` → `v2.4` today), injected at build time via Vite `define` (`__APP_VERSION__`, doc 01) — bumping `package.json` updates it.
+  - **Version chip**: `v` + major.minor of the frontend package version (`2.4.3` → `v2.4` today), injected at build time via Vite `define` (`__APP_VERSION__`, doc 01) — bumping `package.json` updates it.
   - **Credit**: the doc 09 `madeBy` string (localized), with `{author}` = `Jynfra` rendered as a link to `https://jynfra.com` (`target="_blank" rel="noopener noreferrer"` — a user-initiated navigation, not an app request).
   - **Attribution**: `Textures: Solar System Scope (CC BY 4.0)` linking to `https://www.solarsystemscope.com/textures/`, untranslated. Always visible (license requirement, doc 08).
 - **Phones** (`max-width: 768px`, or `max-height: 500px` for one held sideways): the footer spans the width and wraps (balanced lines) instead of being cut on the left, and the hint line takes up to the screen width minus 32 px, 44 px from the bottom, above a two-line footer. In a focused view, the card stops above that footer: its height is capped in the vertical layout, and on a short landscape screen using the side-by-side layout (`max-height: 500px`, `min-width: 769px`) the panel ends 28 px from the bottom and the card at `100vh − 88px`.
