@@ -115,6 +115,7 @@ async function sseToJson(response: Response): Promise<Response> {
     return new Response(text, { status: response.status, headers });
   }
   headers.set("content-type", "application/json");
+  headers.set("cache-control", "no-cache"); // the SSE one adds no-transform: no compression
   return new Response(message, { status: response.status, headers });
 }
 

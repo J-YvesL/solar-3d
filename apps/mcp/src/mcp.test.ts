@@ -300,6 +300,7 @@ describe("/mcp — 2025-era fallback (stateless)", () => {
       }),
     });
     expect(res.headers.get("content-type")).toBe("application/json");
+    expect(res.headers.get("cache-control")).toBe("no-cache"); // no-transform forbids compressing
     const body = rpcResponse.extend({ id: z.number() }).parse(await res.json());
     expect(body.id).toBe(7);
     expectWidget(body.result);
