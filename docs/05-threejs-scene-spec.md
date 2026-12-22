@@ -245,7 +245,7 @@ rings.rotation.x = Math.PI / 2;      // ring plane = equator plane, inside tiltG
 
 ### Earth cloud layer — `createEarthClouds()` (`@solar/scene3d`, `earthClouds.ts`)
 
-Earth — and **only** Earth — carries a translucent cloud layer above its surface: a sphere slightly larger than the body, whose alpha comes from the `earth-clouds` satellite map (doc 08). The clouds drift and deform on the animation time (see "Animation time"); the site and the widget share the code. The material is a lit `MeshStandardMaterial` (white, `transparent`, `depthWrite: false`, the map as `alphaMap`) whose alpha sampling is replaced with `onBeforeCompile`; the lighting is three's own.
+Earth — and **only** Earth — carries a translucent cloud layer above its surface: a sphere slightly larger than the body, whose alpha comes from the `earth-clouds` map, a mosaic of satellite clouds (doc 08). The clouds drift and deform on the animation time (see "Animation time"); the site and the widget share the code. The material is a lit `MeshStandardMaterial` (white, `transparent`, `depthWrite: false`, the map as `alphaMap`) whose alpha sampling is replaced with `onBeforeCompile`; the lighting is three's own.
 
 | Constant | Value | Effect |
 |---|---|---|
@@ -264,7 +264,7 @@ The shader works from the object-space direction of the fragment:
 - **Density.** A slow swing of the alpha, so clouds form and dissipate.
 - **No seam.** The map wraps horizontally (`RepeatWrapping`) and is read with `textureGrad`, with UV derivatives worked out from the direction: the screen derivatives of the longitude jump at ±180° and would draw a mipmap seam.
 
-The clouds no longer stay over the continents they were photographed with; only at time 0 do they match. Under `prefers-reduced-motion` the time stands still: the layer is a fixed image.
+The clouds are not tied to the ground: the map carries no continent shape (doc 08, "Earth cloud map"), so it can drift anywhere. Under `prefers-reduced-motion` the time stands still: the layer is a fixed image.
 
 - **Child of Earth's `bodyMesh`**: it inherits the spin and the axial tilt; the drift and the flow are relative to the ground.
 - **Why `alphaMap`, not `map` + low opacity.** `earth-clouds` is an opaque image (no alpha channel): white clouds on a black background. Its luminance drives the alpha (black = clear sky). As a plain `map` it would be a grey veil over the whole globe.

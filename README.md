@@ -83,6 +83,7 @@ The full written specification lives in [docs/](docs/).
 ## Attribution
 
 Textures: Solar System Scope (CC BY 4.0) — https://www.solarsystemscope.com/textures/
+(Earth's cloud map is reworked from theirs: `docs/08-assets-textures.md`)
 
 Pluto & Charon maps (S28): New-Horizons-based community texture maps —
 *Pluto Texture Map (Fixed Blur Unmaped Areas)* by 4stron4omi4 and

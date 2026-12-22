@@ -22,7 +22,6 @@ All URLs verified responding (HTTP 200) on 2026-06-11. The table lists the origi
 | `venus.jpg` | `https://www.solarsystemscope.com/textures/download/2k_venus_atmosphere.jpg` |
 | `earth.jpg` | `https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg` |
 | `earth-night.jpg` | `https://www.solarsystemscope.com/textures/download/2k_earth_nightmap.jpg` |
-| `earth-clouds.jpg` | `https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg` |
 | `mars.jpg` | `https://www.solarsystemscope.com/textures/download/2k_mars.jpg` |
 | `jupiter.jpg` | `https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg` |
 | `saturn.jpg` | `https://www.solarsystemscope.com/textures/download/2k_saturn.jpg` |
@@ -31,7 +30,7 @@ All URLs verified responding (HTTP 200) on 2026-06-11. The table lists the origi
 | `neptune.jpg` | `https://www.solarsystemscope.com/textures/download/2k_neptune.jpg` |
 | `moon.jpg` | `https://www.solarsystemscope.com/textures/download/2k_moon.jpg` |
 
-`pluto.jpg` and `charon.jpg` (S28) are **not** in this auto-fetch table — they come from DeviantArt (tokenized URLs that expire), so they are **manual downloads committed to the repo**, documented in "Pluto & Charon maps" below.
+`pluto.jpg` and `charon.jpg` (S28) are **not** in this auto-fetch table — they come from DeviantArt (tokenized URLs that expire), so they are **manual downloads committed to the repo**, documented in "Pluto & Charon maps" below. `earth-clouds.jpg` is not in it either: it is a reworked map, see "Earth cloud map" below.
 
 **The 18 other moons have no texture file** (the 19 minor moons minus Charon, now textured — S28) — they render with their flat `color` from doc 03 Table 3 (doc 05 materials section). Adding a moon texture means adding its file and id to `TEXTURED_BODY_IDS` (below).
 
@@ -39,9 +38,22 @@ The Sun has no texture: its surface is procedural (doc 05, "The Sun").
 
 `earth-night.jpg` (S14) is **not** a body color map: it is the night-lights map applied to Earth's material only (doc 05, "Earth night lights"). `earth-clouds.jpg` (S29) is the alpha map of Earth's cloud layer, animated in its shader (doc 05); it wraps horizontally.
 
-Total: 12 auto-fetched files (Solar System Scope) + 2 manual files (Pluto/Charon, S28) = 14 originals, ≈ 6.5 MB.
+Total: 11 auto-fetched files (Solar System Scope) + 3 committed by hand (Pluto/Charon, S28, and the reworked Earth clouds) = 14 originals, ≈ 6.3 MB.
 
-**Served files** (`public/textures/`, committed, written by the script below): each JPG becomes `<name>.webp` (2048×1024, WebP quality 82) and `<name>-1k.webp` (1024×512); `saturn-ring.png` (12 KB, alpha) is copied as is. Totals: 2k WebP ≈ 2.42 MB, 1k ≈ 0.68 MB, 3.11 MB in all (the originals are 6.45 MB). The CC BY 4.0 license allows this re-encoding (adaptation with attribution). At the scene's scale the WebP maps render the same as the JPGs (compared per body, site and widget).
+**Served files** (`public/textures/`, committed, written by the script below): each JPG becomes `<name>.webp` (2048×1024, WebP quality 82) and `<name>-1k.webp` (1024×512); `saturn-ring.png` (12 KB, alpha) is copied as is. Totals: 2k WebP ≈ 2.40 MB, 1k ≈ 0.68 MB, 3.10 MB in all (the originals are 6.30 MB). The CC BY 4.0 license allows this re-encoding (adaptation with attribution). At the scene's scale the WebP maps render the same as the JPGs (compared per body, site and widget).
+
+## Earth cloud map
+
+`earth-clouds.jpg` is **derived from** the Solar System Scope cloud map (`https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg`, CC BY 4.0, adaptation allowed with attribution). The published map shows the continents: clear holes over the Sahara, southern Africa and Australia, a white band over Antarctica. Since the layer drifts (doc 05), those shapes ended up over the oceans.
+
+The reworked map is a mosaic of the same photographed clouds, 2048×1024, greyscale:
+
+- ten copies of the map shifted in longitude, half of them mirrored north-south (which keeps cyclones spinning the right way), joined along irregular soft edges;
+- land areas are avoided as sources, except the cloudy ones of the northern hemisphere, and areas already used are avoided too, so no large front visibly repeats;
+- beyond about 58° of latitude, a patch of ocean clouds rotated onto each pole replaces the polar ice;
+- contrast set for a mean cover of 18 % (23 % in the published map).
+
+It was made once with a throwaway script and committed. **Do not replace it with the published file.**
 
 ## Download script — `scripts/download-textures.mjs`
 

@@ -29,10 +29,6 @@ const MANIFEST = [
     file: "earth-night.jpg",
     url: "https://www.solarsystemscope.com/textures/download/2k_earth_nightmap.jpg",
   },
-  {
-    file: "earth-clouds.jpg",
-    url: "https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg",
-  },
   { file: "mars.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_mars.jpg" },
   { file: "jupiter.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg" },
   { file: "saturn.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_saturn.jpg" },
@@ -47,6 +43,8 @@ const MANIFEST = [
   // DeviantArt (tokenized, expiring CDN URLs), so they are manual downloads committed to
   // the repo, like the ISS GLB. Provenance, authors and the 2048×1024 normalisation step
   // are documented in doc 08 ("Pluto & Charon maps").
+  // earth-clouds.jpg is not fetched either: it is a reworked map, committed (doc 08, "Earth
+  // cloud map"). The published one shows the continents.
 ];
 
 mkdirSync(SOURCE_DIR, { recursive: true });
