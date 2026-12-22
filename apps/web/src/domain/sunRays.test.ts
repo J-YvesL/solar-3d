@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  MASK_OVERSCAN,
   REACH_RADII,
   apparentRadius,
+  maskHalfTan,
   shaftReach,
   shaftRect,
   shaftStrength,
@@ -90,33 +90,31 @@ describe("shaftReach", () => {
   });
 });
 
+describe("maskHalfTan", () => {
+  it("frames the same number of apparent radii at any distance", () => {
+    for (const distance of [48, 96, 480]) {
+      const disc = apparentRadius(distance, 12, FOCAL_Y);
+      expect((maskHalfTan(distance, 12) * FOCAL_Y) / 2 / disc).toBeCloseTo(REACH_RADII);
+    }
+  });
+
+  it("stays finite next to the Sun and inside it", () => {
+    expect(maskHalfTan(13, 12)).toBe(maskHalfTan(12, 12));
+    expect(Number.isFinite(maskHalfTan(12, 12))).toBe(true);
+  });
+});
+
 describe("shaftRect", () => {
   const rect = { x: 0, y: 0, width: 0, height: 0 };
 
   it("surrounds the Sun by the shafts' length", () => {
-    const { x, y, width, height } = shaftRect(rect, 0.5, 0.5, 0.12, 1600, 1000, 1);
+    const { x, y, width, height } = shaftRect(rect, 0.5, 0.5, 0.12, 1600, 1000);
     const reach = 0.12 * 1000;
     expect([x, y, width, height]).toEqual([800 - reach, 500 - reach, 2 * reach, 2 * reach]);
   });
 
   it("stays inside the buffer", () => {
-    expect(shaftRect(rect, 0, 1, 3, 800, 500, 1)).toEqual({
-      x: 0,
-      y: 0,
-      width: 800,
-      height: 500,
-    });
-    expect(shaftRect(rect, 3, 0.5, 0.12, 800, 500, 1).width).toBe(0);
-  });
-
-  it("is inset on the sides inside the buffer only", () => {
-    const { x, y, width, height } = shaftRect(rect, 0, 0.5, 0.1, 800, 500, 1, 2);
-    expect([x, y, width, height]).toEqual([0, 202, 48, 96]);
-    expect(shaftRect(rect, 3, 0.5, 0.1, 800, 500, 1, 2).width).toBe(0);
-  });
-
-  it("shrinks toward the center in an overscanned buffer", () => {
-    const { x, width } = shaftRect(rect, 0, 0.5, 0.006, 1300, 1000, MASK_OVERSCAN);
-    expect(x + width / 2).toBeCloseTo((0.5 - 0.5 / MASK_OVERSCAN) * 1300, -1);
+    expect(shaftRect(rect, 0, 1, 3, 800, 500)).toEqual({ x: 0, y: 0, width: 800, height: 500 });
+    expect(shaftRect(rect, 3, 0.5, 0.12, 800, 500).width).toBe(0);
   });
 });

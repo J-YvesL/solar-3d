@@ -1,18 +1,18 @@
 // Where the Sun's light shafts are drawn and how strong they are (doc 05, "Light shafts").
 // Pure screen-space math: uv in [0, 1] from the bottom left, lengths in viewport heights.
 
-/** The occlusion render covers this many times the viewport, so a Sun just outside still shines. */
-export const MASK_OVERSCAN = 1.3;
 /**
  * Length of the shafts, in apparent Sun radii: nothing is drawn further. The radial blurs cover
  * 82 % then 4 % of the way to the Sun, so no light gets past 1 / (0.18 × 0.96) = 5.8 radii.
  */
 export const REACH_RADII = 6;
+/** Widest the square around the Sun gets: the tangent of half its angle (68°). */
+const MAX_MASK_TAN = 2.5;
 /** Widest angle off the camera's axis the reach is projected at, just short of 90° (rad). */
 const MAX_REACH_ANGLE = 1.55;
 
-/** Distance outside the screen over which the shafts of a small Sun fade out: the overscan. */
-const EDGE_FADE = (MASK_OVERSCAN - 1) / 2;
+/** Distance outside the screen over which the shafts of a small Sun fade out. */
+const EDGE_FADE = 0.15;
 /** Apparent radius below which the Sun is a dot with no shafts, and from which they are full. */
 const DOT_RADIUS = 0.002;
 const FULL_RADIUS = 0.006;
@@ -35,8 +35,19 @@ export function apparentRadius(distance: number, radius: number, focalY: number)
 }
 
 /**
+ * Half the field of view (its tangent) of the square around the Sun that the occlusion render
+ * and the blurs cover, from the camera: the shafts' length, so that the Sun fills the same share
+ * of it at any distance. Capped for a camera next to the Sun, where that nears a right angle.
+ */
+export function maskHalfTan(distance: number, radius: number): number {
+  if (distance <= radius) return MAX_MASK_TAN;
+  const limb = radius / Math.sqrt(distance * distance - radius * radius);
+  return Math.min(REACH_RADII * limb, MAX_MASK_TAN);
+}
+
+/**
  * Strength of the shafts in [0, 1], continuous in every argument so they never pop: 0 with
- * the Sun behind the camera, once its disc has left the overscan margin, too small or too
+ * the Sun behind the camera, once its disc has left the margin around it, too small or too
  * close. `aspect` is the viewport's width / height.
  */
 export function shaftStrength(
@@ -76,21 +87,14 @@ export interface PixelRect {
   height: number;
 }
 
-/** Screen uv to a pixel of a buffer covering `coverage` screens, kept inside the buffer. */
-function toPixel(
-  uv: number,
-  size: number,
-  coverage: number,
-  round: (value: number) => number,
-): number {
-  return Math.min(Math.max(round(((uv - 0.5) / coverage + 0.5) * size), 0), size);
+/** Screen uv to a pixel, kept inside the buffer. */
+function toPixel(uv: number, size: number, round: (value: number) => number): number {
+  return Math.min(Math.max(round(uv * size), 0), size);
 }
 
 /**
- * The part of a `width` × `height` buffer that the shafts can reach (`reach`, from
- * `shaftReach()`), written into `target`. The buffer covers `coverage` times the screen,
- * centered (1 for the screen itself). `inset` pixels are taken off the sides that lie inside
- * the buffer, not off those on its edges.
+ * The part of a `width` × `height` screen buffer that the shafts can reach (`reach`, from
+ * `shaftReach()`), written into `target`.
  */
 export function shaftRect(
   target: PixelRect,
@@ -99,21 +103,13 @@ export function shaftRect(
   reach: number,
   width: number,
   height: number,
-  coverage: number,
-  inset = 0,
 ): PixelRect {
   const reachX = (reach * height) / width;
-  let left = toPixel(u - reachX, width, coverage, Math.floor);
-  let bottom = toPixel(v - reach, height, coverage, Math.floor);
-  let right = toPixel(u + reachX, width, coverage, Math.ceil);
-  let top = toPixel(v + reach, height, coverage, Math.ceil);
-  if (left > 0) left += inset;
-  if (bottom > 0) bottom += inset;
-  if (right < width) right -= inset;
-  if (top < height) top -= inset;
+  const left = toPixel(u - reachX, width, Math.floor);
+  const bottom = toPixel(v - reach, height, Math.floor);
   target.x = left;
   target.y = bottom;
-  target.width = Math.max(right - left, 0);
-  target.height = Math.max(top - bottom, 0);
+  target.width = toPixel(u + reachX, width, Math.ceil) - left;
+  target.height = toPixel(v + reach, height, Math.ceil) - bottom;
   return target;
 }
