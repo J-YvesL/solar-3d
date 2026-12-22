@@ -110,13 +110,13 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
 | Node | ≥ 24.22.1 | `engines` field in the root package.json (24.22.1 is the October 2026 security release, incl. CVE-2026-111497); scripts use the built-in `fetch` |
 | pnpm | ≥ 9 | |
 | TypeScript | ^5 | `strict: true` in every package (doc 07) |
-| Vite | ^5 | site dev server + build, widget build |
+| Vite | ^6 | site dev server + build, widget build |
 | React | ^18 | |
 | three | ^0.160.0 | addons imported from `three/examples/jsm/...` |
 | Hono | ^4 | web framework of both Workers — runs unchanged on Workers and Node |
 | Wrangler | ^4 | Cloudflare CLI: `wrangler deploy`, `wrangler dev` |
-| Vitest | ^2 | test runner for every package |
-| tsx + @hono/node-server | ^4 / ^1 | local dev runner of both Workers (`tsx watch src/dev.ts`) |
+| Vitest | ^4 | test runner for every package |
+| tsx + @hono/node-server | ^4 / ^2 | local dev runner of both Workers (`tsx watch src/dev.ts`) |
 | ESLint + Prettier | ^9 / ^3 | config in doc 07 |
 
 ## Ports & proxy
