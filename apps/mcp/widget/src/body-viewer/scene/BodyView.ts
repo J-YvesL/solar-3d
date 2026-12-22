@@ -199,7 +199,7 @@ export class BodyView {
     const object = createBodyObject(sceneBody, textures, gltfs);
     object.rotation.y = spinRadians(body, body.rotationAngleDeg);
     tiltGroup.add(object);
-    const nightUpdate = decorateBody(sceneBody, object, tiltGroup, textures);
+    const nightUpdate = decorateBody(sceneBody, object, tiltGroup, textures, this.animationTime);
 
     this.scene.add(sunPlane);
     return {

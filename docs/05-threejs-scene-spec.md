@@ -128,7 +128,7 @@ flowchart TD
 
 `bodyMesh.userData.bodyId = body.id` on every body mesh — the Picker (doc 06) relies on it.
 
-The graph's building steps live in `@solar/scene3d`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights). `SceneManager` adds what only the site has: orbit lines, hitboxes, moons groups.
+The graph's building steps live in `@solar/scene3d`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights; it takes the animation time, which the clouds follow). `SceneManager` adds what only the site has: orbit lines, hitboxes, moons groups.
 
 **Pluto in the scene graph (S28).** The dwarf planet is built as a `planetSystem` exactly like the 8 planets (it is planet-like — `isPlanetLike`, doc 04), with its real tilt/pole from doc 03 Tables 5–6 and Charon living in its `moonsGroup` under the standard moon pattern above. No new graph node — only the `planetSystem` filter in `SceneManager` widens from `"planet"` to `isPlanetLike`.
 
@@ -243,33 +243,36 @@ rings.rotation.x = Math.PI / 2;      // ring plane = equator plane, inside tiltG
 
 `rings` live inside Saturn's `tiltGroup` (so they tilt with the planet), not under `bodyMesh` (so they don't spin with it).
 
-### Earth cloud layer — story S29
+### Earth cloud layer — `createEarthClouds()` (`@solar/scene3d`, `earthClouds.ts`)
 
-Earth — and **only** Earth — carries a translucent cloud layer above its surface: a second sphere, slightly larger than the body, textured with `earth-clouds` (doc 08). Plain material, no shader.
+Earth — and **only** Earth — carries a translucent cloud layer above its surface: a sphere slightly larger than the body, whose alpha comes from the `earth-clouds` satellite map (doc 08). The clouds drift and deform on the animation time (see "Animation time"); the site and the widget share the code. The material is a lit `MeshStandardMaterial` (white, `transparent`, `depthWrite: false`, the map as `alphaMap`) whose alpha sampling is replaced with `onBeforeCompile`; the lighting is three's own.
 
-```ts
-const geo = new THREE.SphereGeometry(earthDisplayRadius * CLOUD_RADIUS_FACTOR, 48, 48);
-const mat = new THREE.MeshStandardMaterial({
-  color: 0xffffff,
-  alphaMap: cloudsTexture,            // luminance → alpha: white = opaque cloud, black = clear sky
-  transparent: true,
-  opacity: CLOUD_OPACITY,             // global opacity multiplied by the alphaMap
-  depthWrite: false,                  // avoid z-fighting/sorting artifacts over the surface
-  roughness: 1, metalness: 0,
-});
-const clouds = new THREE.Mesh(geo, mat);
-clouds.raycast = () => {};            // exclude from picking (see below)
-```
+| Constant | Value | Effect |
+|---|---|---|
+| `CLOUD_RADIUS_FACTOR` | 1.01 | sphere radius, in Earth display radii |
+| `CLOUD_OPACITY` | 0.8 | global opacity, multiplied by the map |
+| `CLOUD_DRIFT` | 0.006 rad/s | eastward drift of the whole layer (one turn in about 17 min) |
+| `CLOUD_FLOW_SPEED` | 0.005 rad/s | typical speed of the swirls (rms) |
+| `CLOUD_FLOW_CYCLE` | 14 s | life of one flow sample: longer deforms more but shows double images |
+| `CLOUD_DENSITY_SWING` | 0.35 | how much banks thicken and thin out (0 = never) |
 
-Constants: `CLOUD_RADIUS_FACTOR = 1.01`, `CLOUD_OPACITY = 0.8` (tunable in `[0.6, 0.9]`).
+The shader works from the object-space direction of the fragment:
 
-- **`clouds` is a child of Earth's `bodyMesh`** (not the `tiltGroup`). The `bodyMesh` already carries the per-frame spin (`rotation.y`) and sits under the `tiltGroup`, so the cloud layer inherits **both the exact spin and the axial tilt** → it is geostationary relative to the surface. This matters because the clouds texture is shaped like the continents: any spin mismatch would slowly drift the clouds off the landmasses and look wrong. Inheritance from `bodyMesh` is what keeps them locked. The animation loop needs nothing extra.
-- **Why `alphaMap`, not `map` + low opacity.** `earth-clouds` is an opaque image (no alpha channel): white clouds on a black background. As an `alphaMap` the texture's luminance drives the per-texel alpha (black → transparent clear sky, white → opaque cloud). Used as a plain `map` with a low `opacity` it would instead render as a uniform grey veil darkening the whole globe.
-- **colorSpace.** The clouds texture is loaded with `THREE.NoColorSpace` (doc 08), not `SRGBColorSpace` — it is data (alpha), so its values are read linearly; sRGB would skew the midtone alpha.
-- **Lit, so it follows the terminator.** `MeshStandardMaterial` is lit by the single `PointLight`, so night-side clouds darken automatically, consistent with the surface and the S14 city lights.
-- **Picking (doc 06, S26).** `updatePickables` traverses `bodyMesh` and collects every child mesh; the cloud sphere, being the outermost geometry (×1.01), would intercept the ray before the surface and break Earth selection. Setting `clouds.raycast = () => {}` keeps it out of raycasts — the spherical hitbox and the surface mesh still drive selection. (Hover's `setEmissive` does traverse onto the cloud mesh, but the additive `0x222222` on a white translucent layer is imperceptible.)
-- **Bloom.** Sunlit white clouds could approach the 0.85 bloom threshold; `CLOUD_OPACITY = 0.8` keeps them under. If a halo appears, lowering the opacity (≥ 0.6 still reads well) removes it.
-- **Graceful fallback.** If `"earth-clouds"` is missing from the preload map, the layer is simply not added — Earth renders exactly as before (doc 08 policy).
+- **Drift.** A rotation about the polar axis, applied to the longitude of the lookup. It is rigid, so it can run forever without deforming anything.
+- **Flow.** A swirling field tangent to the sphere: the cross product of the direction with the gradient of a sum of seven sine waves (swirls of roughly 15° to 45°), so it has no sources or sinks and is smooth at the poles. The waves shift slowly, so the swirls change.
+- **Flow mapping.** Two samples of the map, half a cycle apart, each displaced along the flow from −½ to +½ cycle and then restarted; they are cross-faded so that a sample restarts while its weight is zero. The deformation is bounded by one cycle: nothing stretches or tears over time. The start of the cycle varies from place to place, so the layer never pulses as a whole.
+- **Density.** A slow swing of the alpha, so clouds form and dissipate.
+- **No seam.** The map wraps horizontally (`RepeatWrapping`) and is read with `textureGrad`, with UV derivatives worked out from the direction: the screen derivatives of the longitude jump at ±180° and would draw a mipmap seam.
+
+The clouds no longer stay over the continents they were photographed with; only at time 0 do they match. Under `prefers-reduced-motion` the time stands still: the layer is a fixed image.
+
+- **Child of Earth's `bodyMesh`**: it inherits the spin and the axial tilt; the drift and the flow are relative to the ground.
+- **Why `alphaMap`, not `map` + low opacity.** `earth-clouds` is an opaque image (no alpha channel): white clouds on a black background. Its luminance drives the alpha (black = clear sky). As a plain `map` it would be a grey veil over the whole globe.
+- **colorSpace.** `THREE.NoColorSpace` (doc 08): the map is data (alpha), read linearly.
+- **Lit, so it follows the terminator.** Night-side clouds darken under the single `PointLight`, and the S14 city lights stay visible through them.
+- **Picking (doc 06, S26).** `updatePickables` collects every child mesh of the `bodyMesh`; the outermost sphere would intercept the ray before the surface, so `clouds.raycast` is a no-op.
+- **Bloom.** The alpha is clamped to 1 before `CLOUD_OPACITY`, so clouds are no brighter than a still layer of the same opacity. If a halo appears, lower the opacity (≥ 0.6 still reads well).
+- **Graceful fallback.** Without `"earth-clouds"` in the preload map, the layer is not added.
 
 ## The Sun
 
@@ -380,7 +383,7 @@ composer.render()
 
 ### Animation time
 
-Shader effects cannot run on the simulated time, which is real time: far too slow to be seen. `AnimationTime` (`@solar/scene3d`, `animationTime.ts`) is their clock, in `seconds`: the sum of the frame deltas, each clamped to 0.1 s so that a hidden tab or a stall causes no jump. It stands still while `prefers-reduced-motion: reduce` matches (read at every frame, so a change of the setting applies at once, with no listener). `SceneManager` and the widget's `BodyView` each hold one and tick it every frame; the Sun's surface, light shafts and halo read it (see "The Sun").
+Shader effects cannot run on the simulated time, which is real time: far too slow to be seen. `AnimationTime` (`@solar/scene3d`, `animationTime.ts`) is their clock, in `seconds`: the sum of the frame deltas, each clamped to 0.1 s so that a hidden tab or a stall causes no jump. It stands still while `prefers-reduced-motion: reduce` matches (read at every frame, so a change of the setting applies at once, with no listener). `SceneManager` and the widget's `BodyView` each hold one and tick it every frame; Earth's clouds (see "Earth cloud layer") and the Sun's surface, light shafts and halo (see "The Sun") read it.
 
 ## CameraDirector
 

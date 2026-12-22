@@ -39,7 +39,7 @@ The project is a pnpm monorepo of three apps (the site, the API Worker, the MCP 
 | F18 | Footer: app version (from `package.json`), the credit "Made by Jynfra with ❤️" linking to jynfra.com, and the texture attribution |
 | F19 | The ISS: real orbit computed from a live TLE (fetched by the backend, cached 24 h, committed fallback), clickable with info panel and `/iss` URL, rendered with a low-poly 3D model |
 | F20 | Pluto as a **dwarf planet** with its moon Charon: orbits beyond Neptune, nav-bar entry, localized "dwarf planet" badge, `/pluto` URL, dedicated textures |
-| F21 | Earth cloud layer: a translucent, geostationary cloud sphere above Earth's surface |
+| F21 | Earth cloud layer: a translucent cloud sphere above Earth's surface, whose clouds slowly drift and change shape |
 | F22 | MCP server on `/mcp` (spec 2026-07-28, 2025-11-25 fallback, stateless, no authentication, per-IP rate limit): tools `show_body` and `where_is_iss` (doc 02) |
 | F23 | MCP Apps widget for `show_body`: the body in 3D (same rendering as the site) next to the same info panel, host theme and fullscreen, moons clickable to switch body in place; hosts without MCP Apps get the same card as text (docs 02, 04) |
 

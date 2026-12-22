@@ -5,4 +5,4 @@ Meshes, materials and loaders used by both the site (`SceneManager`) and the MCP
 - Docs: what each block draws and its numbers in doc 05; loaders and asset names in doc 08; who uses what in doc 04.
 - Camera, picking, hitboxes, orbit lines and render loops are not here: they stay in each app.
 - Loaders take an optional `baseUrl` (the widget loads from the MCP origin); `preloadSandboxedModels()` is the CSP-safe variant for the widget (no WebAssembly, no `blob:` fetch).
-- Commands: `pnpm --filter @solar/scene3d test` (body frame and animation time, node environment), `lint`, `typecheck`. Check visual changes in a real browser on the site and in `/mcp/preview`.
+- Commands: `pnpm --filter @solar/scene3d test` (body frame, animation time and the cloud shader patch, node environment), `lint`, `typecheck`. Check visual changes in a real browser on the site and in `/mcp/preview`.

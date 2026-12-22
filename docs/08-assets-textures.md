@@ -35,7 +35,7 @@ All URLs verified responding (HTTP 200) on 2026-06-11. The table lists the origi
 
 The Sun has no texture: its surface is procedural (doc 05, "The Sun").
 
-`earth-night.jpg` (S14) is **not** a body color map: it is the night-lights map applied to Earth's material only (doc 05, "Earth night lights"). `earth-clouds.jpg` (S29) is the alpha map of Earth's cloud layer.
+`earth-night.jpg` (S14) is **not** a body color map: it is the night-lights map applied to Earth's material only (doc 05, "Earth night lights"). `earth-clouds.jpg` (S29) is the alpha map of Earth's cloud layer, animated in its shader (doc 05); it wraps horizontally.
 
 Total: 12 auto-fetched files (Solar System Scope) + 2 manual files (Pluto/Charon, S28) = 14 originals, ≈ 6.5 MB.
 

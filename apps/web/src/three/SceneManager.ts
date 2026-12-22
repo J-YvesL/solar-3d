@@ -221,7 +221,7 @@ export class SceneManager {
   private buildPlanetSystem(planet: Body): THREE.Group {
     const system = new THREE.Group();
     const { anchor, tiltGroup, object } = this.addBodyNode(planet, system, PLANET_ORBIT_OPACITY);
-    const nightUpdate = decorateBody(planet, object, tiltGroup, this.textures);
+    const nightUpdate = decorateBody(planet, object, tiltGroup, this.textures, this.animationTime);
     if (nightUpdate !== null) this.earthNightUpdate = nightUpdate;
 
     const moons = new THREE.Group();

@@ -8,7 +8,7 @@ export const SUN_DISPLAY_RADIUS = 12;
 export const SUN_HALO_EXTENT = 1.6;
 
 /** What the effects read of the animation clock. */
-type EffectClock = Pick<AnimationTime, "seconds">;
+export type EffectClock = Pick<AnimationTime, "seconds">;
 
 /** A `uTime` uniform that follows the clock by itself: no per-frame update to wire. */
 export function timeUniform(clock: EffectClock): THREE.IUniform<number> {

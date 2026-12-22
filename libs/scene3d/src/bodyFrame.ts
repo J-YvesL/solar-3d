@@ -3,11 +3,12 @@ import type { BodyDto } from "@solar/contracts";
 import { applyEarthNightLights } from "./earthNightLights";
 import {
   createBodyMesh,
-  createEarthClouds,
   createSaturnRings,
   prepareSatelliteGltf,
   type SceneBody,
 } from "./bodyMeshes";
+import { createEarthClouds } from "./earthClouds";
+import type { EffectClock } from "./sun";
 
 // Orientation and decoration of a body in the scene (doc 05), shared by the site's
 // SceneManager and the MCP widget so both place the axis, the spin and the lighting
@@ -84,7 +85,7 @@ export function createBodyObject(
 /**
  * Body-specific layers, added after the body object sits in its tilt group:
  * - Earth (S14, S29): city lights on the night hemisphere when the day and night maps are
- *   both present, and the geostationary cloud layer as a child of the spinning mesh;
+ *   both present, and the animated cloud layer as a child of the spinning mesh;
  * - Saturn: the rings, in the tilt group (they tilt with the planet but do not spin).
  * Returns the per-frame updater of Earth's night lights (it reads the sun direction from
  * the mesh's world position, the sun being at the world origin), or null.
@@ -94,6 +95,7 @@ export function decorateBody(
   object: THREE.Object3D,
   tiltGroup: THREE.Group,
   textures: Map<string, THREE.Texture>,
+  clock: EffectClock,
 ): (() => void) | null {
   let nightUpdate: (() => void) | null = null;
   if (body.id === "earth" && object instanceof THREE.Mesh) {
@@ -107,7 +109,8 @@ export function decorateBody(
       nightUpdate = () => update(object);
     }
     const cloudsTex = textures.get("earth-clouds");
-    if (cloudsTex !== undefined) object.add(createEarthClouds(body.displayRadius, cloudsTex));
+    if (cloudsTex !== undefined)
+      object.add(createEarthClouds(body.displayRadius, cloudsTex, clock));
   }
   if (body.id === "saturn") tiltGroup.add(createSaturnRings(body.displayRadius, textures));
   return nightUpdate;

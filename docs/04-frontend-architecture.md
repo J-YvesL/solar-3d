@@ -99,7 +99,8 @@ libs/body-card/src/          # pure TS (domain-like)
     ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale, onMoonSelect?
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
 libs/scene3d/src/            # scene building blocks (no React)
-├── bodyMeshes.ts        # createStarfield(), createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
+├── bodyMeshes.ts        # createStarfield(), createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings()
+├── earthClouds.ts       # createEarthClouds(): drifting, deforming cloud layer (doc 05)
 ├── sun.ts                   # createSunMesh(), createSunHalo(), timeUniform() (doc 05)
 ├── shaderChunks.ts          # GLSL shared by the effects: simplex noise, dither, sphere vertex shader
 ├── animationTime.ts         # AnimationTime: seconds of visual effects, frozen under reduced motion (doc 05)
