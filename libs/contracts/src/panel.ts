@@ -1,11 +1,6 @@
 /** The info-card content, as `show_body` returns it and the panel renders it (doc 06). */
 export type FactKey =
-  | "composition"
-  | "radius"
-  | "orbitalPeriod"
-  | "dayLength"
-  | "distance"
-  | "moons";
+  "composition" | "radius" | "orbitalPeriod" | "dayLength" | "distance" | "moons";
 
 export interface Fact {
   key: FactKey;

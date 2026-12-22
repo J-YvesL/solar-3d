@@ -1,13 +1,6 @@
 /** Planet ids — only bodies with Keplerian elements. */
 export type PlanetId =
-  | "mercury"
-  | "venus"
-  | "earth"
-  | "mars"
-  | "jupiter"
-  | "saturn"
-  | "uranus"
-  | "neptune";
+  "mercury" | "venus" | "earth" | "mars" | "jupiter" | "saturn" | "uranus" | "neptune";
 
 /** One row of JPL Table 1 (value at J2000 + rate per Julian century). All angles in degrees, distances in au. */
 export interface KeplerianRow {
