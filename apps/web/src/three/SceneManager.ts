@@ -136,12 +136,18 @@ export class SceneManager {
 
     const { sunLight, ambient } = createSunLights();
     this.scene.add(createStarfield(SITE_STARFIELD_RADIUS), sunLight, ambient);
-    this.addSun();
+    const sunMesh = this.addSun();
     for (const planet of model.bodies.filter((b) => isPlanetLike(b.type))) {
       this.scene.add(this.buildPlanetSystem(planet));
     }
 
-    this.composer = createComposer(this.renderer, this.scene, this.camera);
+    this.composer = createComposer(
+      this.renderer,
+      this.scene,
+      this.camera,
+      sunMesh,
+      this.animationTime,
+    );
 
     this.picker = new Picker(
       this.camera,
@@ -196,15 +202,16 @@ export class SceneManager {
   }
 
   /** The Sun at the world origin: unlit sphere and hitbox, no orbit. */
-  private addSun(): void {
+  private addSun(): THREE.Mesh {
     const sun = this.model.bodies.find((b) => b.type === "star");
-    const object = createSunMesh(this.textures);
+    const object = createSunMesh(this.animationTime);
     this.scene.add(object);
-    if (sun === undefined) return;
+    if (sun === undefined) return object;
     const hitbox = createHitbox(sun.id, sun.displayRadius);
     setPickTarget(hitbox, object);
     this.scene.add(hitbox);
     this.bodies.set(sun.id, { anchor: object, object, hitbox, orbitRadius: 0 });
+    return object;
   }
 
   /**
@@ -393,6 +400,7 @@ export class SceneManager {
     this.picker.dispose();
     disposeObject(this.scene);
     for (const texture of this.textures.values()) texture.dispose();
+    for (const pass of this.composer.passes) pass.dispose(); // not done by the composer
     this.composer.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

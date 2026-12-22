@@ -16,7 +16,6 @@ const WEBP_QUALITY = 82;
 const LIGHT_WIDTH = 1024;
 
 const MANIFEST = [
-  { file: "sun.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_sun.jpg" },
   { file: "mercury.jpg", url: "https://www.solarsystemscope.com/textures/download/2k_mercury.jpg" },
   {
     file: "venus.jpg",

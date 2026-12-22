@@ -16,7 +16,6 @@ All URLs verified responding (HTTP 200) on 2026-06-11. The table lists the origi
 
 | Original (`assets-src/textures/`) | Download URL |
 |---|---|
-| `sun.jpg` | `https://www.solarsystemscope.com/textures/download/2k_sun.jpg` |
 | `mercury.jpg` | `https://www.solarsystemscope.com/textures/download/2k_mercury.jpg` |
 | `venus.jpg` | `https://www.solarsystemscope.com/textures/download/2k_venus_atmosphere.jpg` |
 | `earth.jpg` | `https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg` |
@@ -34,11 +33,13 @@ All URLs verified responding (HTTP 200) on 2026-06-11. The table lists the origi
 
 **The 18 other moons have no texture file** (the 19 minor moons minus Charon, now textured — S28) — they render with their flat `color` from doc 03 Table 3 (doc 05 materials section). Adding a moon texture means adding its file and id to `TEXTURED_BODY_IDS` (below).
 
+The Sun has no texture: its surface is procedural (doc 05, "The Sun").
+
 `earth-night.jpg` (S14) is **not** a body color map: it is the night-lights map applied to Earth's material only (doc 05, "Earth night lights"). `earth-clouds.jpg` (S29) is the alpha map of Earth's cloud layer.
 
-Total: 13 auto-fetched files (Solar System Scope) + 2 manual files (Pluto/Charon, S28) = 15 originals, ≈ 7 MB.
+Total: 12 auto-fetched files (Solar System Scope) + 2 manual files (Pluto/Charon, S28) = 14 originals, ≈ 6.5 MB.
 
-**Served files** (`public/textures/`, committed, written by the script below): each JPG becomes `<name>.webp` (2048×1024, WebP quality 82) and `<name>-1k.webp` (1024×512); `saturn-ring.png` (12 KB, alpha) is copied as is. Totals: 2k WebP ≈ 2.66 MB, 1k ≈ 0.76 MB, 3.42 MB in all (the JPGs were 7.28 MB). The CC BY 4.0 license allows this re-encoding (adaptation with attribution). At the scene's scale the WebP maps render the same as the JPGs (compared per body, site and widget, Sun bloom included).
+**Served files** (`public/textures/`, committed, written by the script below): each JPG becomes `<name>.webp` (2048×1024, WebP quality 82) and `<name>-1k.webp` (1024×512); `saturn-ring.png` (12 KB, alpha) is copied as is. Totals: 2k WebP ≈ 2.42 MB, 1k ≈ 0.68 MB, 3.11 MB in all (the originals are 6.45 MB). The CC BY 4.0 license allows this re-encoding (adaptation with attribution). At the scene's scale the WebP maps render the same as the JPGs (compared per body, site and widget).
 
 ## Download script — `scripts/download-textures.mjs`
 
@@ -51,7 +52,7 @@ Node 24 (built-in `fetch`) plus `sharp` (root dev dependency) for the encoding:
 
 ## Frontend loading — `@solar/scene3d`, `textures.ts`
 
-Shared with the MCP widget; an optional `baseUrl` (default `""`, same origin) lets a page load the assets from another origin. `textureUrl(name, { size })` is the one place that names the files: `<name>.webp` (2k, the default) or `<name>-1k.webp`, and `saturn-ring.png` at both sizes. `TEXTURE_NAMES` lists them all: `TEXTURED_BODY_IDS` (`sun`, the eight planets, `moon`, `pluto`, `charon`), then `saturn-ring`, `earth-night` (S14) and `earth-clouds` (S29).
+Shared with the MCP widget; an optional `baseUrl` (default `""`, same origin) lets a page load the assets from another origin. `textureUrl(name, { size })` is the one place that names the files: `<name>.webp` (2k, the default) or `<name>-1k.webp`, and `saturn-ring.png` at both sizes. `TEXTURE_NAMES` lists them all: `TEXTURED_BODY_IDS` (the eight planets, `moon`, `pluto`, `charon`), then `saturn-ring`, `earth-night` (S14) and `earth-clouds` (S29).
 
 - **Widget**: `preloadTextures({ baseUrl, only: textureNamesFor(bodyId) })` loads the shown body's 2k maps in parallel (`TextureLoader`) — the body's map plus `saturn-ring`, or `earth-night` and `earth-clouds`; none for a body without a map (most moons, the ISS) — and the view is built once they resolve.
 - **Site**: progressive (doc 05, "Boot sequence"). `createTextureSlots(colorOf)` makes one texture per name before any image, a 1×1 pixel of the body's flat color (transparent black for the ring, night and cloud maps); the scene is built on these slots. `AssetStreamer` then loads the 1k maps, later the 2k ones, with `loadTextureImage(name, { size })` (`ImageBitmapLoader`, decoded and flipped off the main thread; `ImageLoader` in Safari and Firefox < 98), and `setTextureImage(texture, image)` swaps each image into its slot, one per frame (GPU copy released first, as the size changes; `flipY` off for an ImageBitmap). Materials and shaders are built once.

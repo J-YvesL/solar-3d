@@ -43,22 +43,6 @@ export function createStarfield(radius = STARFIELD_RADIUS): THREE.Points {
   );
 }
 
-/** Radius of the Sun in the scene (doc 05). */
-const SUN_DISPLAY_RADIUS = 12;
-/** The Sun's flat color when its texture is missing (doc 03). */
-const SUN_COLOR = "#FDB813";
-
-/** The Sun's sphere, unlit (basic material): its texture, or its flat color if missing. */
-export function createSunMesh(textures: Map<string, THREE.Texture>): THREE.Mesh {
-  const sunTex = textures.get("sun");
-  const material = sunTex
-    ? new THREE.MeshBasicMaterial({ map: sunTex })
-    : new THREE.MeshBasicMaterial({ color: SUN_COLOR });
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_DISPLAY_RADIUS, 64, 64), material);
-  sunMesh.userData["bodyId"] = "sun";
-  return sunMesh;
-}
-
 /** The Sun's light at the world origin plus a faint ambient, so night sides are not pitch black. */
 export function createSunLights(): { sunLight: THREE.PointLight; ambient: THREE.AmbientLight } {
   // decay: 0 disables distance attenuation so all planets receive light

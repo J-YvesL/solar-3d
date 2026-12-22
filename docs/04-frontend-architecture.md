@@ -40,7 +40,8 @@ apps/web/src/
 │   ├── buildScene.ts        # site-only helpers: createHitbox(), createOrbitLine()
 │   ├── CameraDirector.ts    # OrbitControls wrapper + animated focus/reset transitions
 │   ├── Picker.ts            # raycasting: pointer → body id (or null)
-│   └── postprocessing.ts    # EffectComposer + UnrealBloomPass setup
+│   ├── SunRaysPass.ts       # the Sun's light shafts, a post-processing pass (doc 05)
+│   └── postprocessing.ts    # EffectComposer: scene, light shafts, bloom
 └── react/
     ├── App.tsx              # state machine: loading | error | ready
     ├── CanvasHost.tsx       # owns the SceneManager lifecycle (see below)
@@ -98,7 +99,9 @@ libs/body-card/src/          # pure TS (domain-like)
     ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale, onMoonSelect?
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
 libs/scene3d/src/            # scene building blocks (no React)
-├── bodyMeshes.ts        # createStarfield(), createSunMesh(), createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
+├── bodyMeshes.ts        # createStarfield(), createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings(), createEarthClouds()
+├── sun.ts                   # createSunMesh(), createSunHalo(), timeUniform() (doc 05)
+├── shaderChunks.ts          # GLSL shared by the effects: simplex noise, dither, sphere vertex shader
 ├── animationTime.ts         # AnimationTime: seconds of visual effects, frozen under reduced motion (doc 05)
 ├── bodyFrame.ts             # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
 ├── earthNightLights.ts      # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
@@ -302,7 +305,7 @@ Both MCP tools declare a UI resource (doc 02): `show_body` the body viewer descr
 - **Same panel as the site**: `InfoPanel` from `@solar/body-card/react` with the result's body, parent name, moon names and locale, so texts and card look are those of the site (doc 06).
 - **Same body as the site**: `body-viewer/scene/BodyView.ts` builds the body only from `@solar/scene3d` — mesh or ISS model, orbit plane, tilt group and spin (`bodyFrame.ts`), Saturn's rings, Earth's clouds and night lights, starfield, the Sun's point light and ambient light, the effects' animation time — so the body looks as on the site (doc 05 has the single-body view). The camera, the render loop and the framing are the widget's own; `SceneManager` is not used.
 - **Assets**: textures and the ISS model load from `result.assetBaseUrl` (the MCP server's origin), only those of the shown body (`textureNamesFor`, plus `iss-widget.glb` for the ISS through `preloadSandboxedModels`). A load that finishes after a newer result is dropped; the previous body's meshes, materials and textures are disposed when the next one replaces it.
-- **Performance**: pixel ratio capped at 1.5, no post-processing (no bloom, unlike the site), and the render loop stops while the view is off screen (`IntersectionObserver`) or the page is hidden (`visibilitychange`).
+- **Performance**: pixel ratio capped at 1.5, no post-processing (neither bloom nor light shafts, unlike the site: the Sun gets an in-scene halo), and the render loop stops while the view is off screen (`IntersectionObserver`) or the page is hidden (`visibilitychange`).
 - **Interaction**: drag turns the camera around the body (`OrbitControls`, damping); zoom and pan are off so the mouse wheel keeps scrolling the conversation. On touch screens, inline, the canvas keeps `touch-action: pan-y` (`BodyView.setInline`): a vertical swipe scrolls the conversation and a horizontal one turns the body; fullscreen hands every gesture to the controls (`touch-action: none`).
 - **Links**: the view runs in a sandboxed iframe and cannot open windows; the footer's "Open in solar-3d" link (`<assetBaseUrl>/<bodyId>`, the body's page on the site, doc 06 — the site picks its language from the browser, the URL carries none) and the texture credit (doc 08) go through the host (`app.openLink`).
 - **CSP**: the resource declares one origin, the server's own (doc 02). Nothing else is allowed, so the widget avoids what a default MCP Apps CSP blocks: zod's JIT is turned off before ext-apps loads (`zodJitless.ts`, no `new Function`); the ISS model is the meshopt-free `iss-widget.glb` (no WebAssembly) with its textures as `data:` URIs decoded through `<img>` (no fetch of `blob:`/`data:`); ext-apps' per-message `console.debug` calls are dropped from the bundle (`esbuild.pure`). The iframe console stays clean.

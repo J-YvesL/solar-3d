@@ -1,6 +1,6 @@
 # @solar/scene3d — Three.js building blocks
 
-Meshes, materials and loaders used by both the site (`SceneManager`) and the MCP widget (`BodyView`), so a body looks the same in both: starfield, Sun, body meshes, Saturn's rings, Earth's clouds and night lights, the ISS model, the body frame (orbit plane, tilt, spin), the animation time of the visual effects, texture and model loaders. Entry `src/index.ts`; `three` is a peer dependency; no React (lint).
+Meshes, materials and loaders used by both the site (`SceneManager`) and the MCP widget (`BodyView`), so a body looks the same in both: starfield, Sun (procedural surface and halo, GLSL chunks), body meshes, Saturn's rings, Earth's clouds and night lights, the ISS model, the body frame (orbit plane, tilt, spin), the animation time of the visual effects, texture and model loaders. Entry `src/index.ts`; `three` is a peer dependency; no React (lint).
 
 - Docs: what each block draws and its numbers in doc 05; loaders and asset names in doc 08; who uses what in doc 04.
 - Camera, picking, hitboxes, orbit lines and render loops are not here: they stay in each app.

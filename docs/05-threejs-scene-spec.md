@@ -13,7 +13,7 @@ const camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 5000 * ORBIT_SPREAD);
 camera.position.set(0, 160, 320).multiplyScalar(ORBIT_SPREAD);   // (0, 240, 480): initial system view, looking at origin
 ```
 
-- **No canvas MSAA.** The scene is drawn by the `EffectComposer` (bloom, see "Sun glow") into its own render targets; the canvas only receives the final full-screen pass, so a multisampled canvas smoothed nothing and cost a 4× color + depth buffer. The image is the same without it.
+- **No canvas MSAA.** The scene is drawn by the `EffectComposer` (light shafts and bloom, see "The Sun") into its own render targets; the canvas only receives the final full-screen pass, so a multisampled canvas smoothed nothing and cost a 4× color + depth buffer. The image is the same without it.
 - **Pixel ratio capped at 1.5**: on a 2× or 3× screen it renders 1.5² / 2² = 56 % of the pixels of a 2× ratio (fill rate, bloom passes, render targets), with no visible loss at the scene's scale. Estimate for a 1200 × 757 CSS-px window on a 2× screen: about 190 MB of frame buffers before (4× MSAA canvas, two half-float composer targets at 2400 × 1514) against about 45 MB (plain canvas, two targets at 1800 × 1135).
 - **Disposal**: `disposeObject(root)` (`@solar/scene3d`) frees every geometry, material and material texture under a root; `SceneManager.dispose()` and the widget's `BodyView` both use it, and the texture slots are disposed by `SceneManager` (the night map is a shader uniform, not a material property).
 - The widget's `BodyView` keeps `antialias: true`: it renders straight to its canvas, without composer.
@@ -115,7 +115,7 @@ flowchart TD
     scene --> sun
     scene --> ambient["ambient: AmbientLight(0xffffff, 0.07)"]
     scene --> ps["per planet: planetSystem (Group)"]
-    sun --> sunMesh["mesh: SphereGeometry(12, 64, 64)<br/>+ MeshBasicMaterial with sunTexture map"]
+    sun --> sunMesh["mesh: SphereGeometry(12, 128, 128)<br/>+ procedural ShaderMaterial, unlit (see The Sun)"]
     sun --> sunLight["light: PointLight(0xffffff, intensity 3,<br/>distance 0, decay 0) at (0,0,0)"]
     ps --> og["orbitGroup (rotation.x = incl)"]
     og --> ol["orbitLine — LineLoop, see below"]
@@ -271,9 +271,37 @@ Constants: `CLOUD_RADIUS_FACTOR = 1.01`, `CLOUD_OPACITY = 0.8` (tunable in `[0.6
 - **Bloom.** Sunlit white clouds could approach the 0.85 bloom threshold; `CLOUD_OPACITY = 0.8` keeps them under. If a halo appears, lowering the opacity (≥ 0.6 still reads well) removes it.
 - **Graceful fallback.** If `"earth-clouds"` is missing from the preload map, the layer is simply not added — Earth renders exactly as before (doc 08 policy).
 
-### Sun glow (bloom)
+## The Sun
 
-`EffectComposer` + `RenderPass` + `UnrealBloomPass(resolution, strength 1.1, radius 0.5, threshold 0.85)` from `three/examples/jsm/postprocessing/...`. Render via `composer.render()` (not `renderer.render`). The emissive sun (MeshBasicMaterial, bright texture) exceeds the threshold and glows; textured planets stay mostly below it. If planets visibly glow, raise threshold to 0.9.
+The Sun has no texture: its surface is procedural, so it is right from the first frame. All its effects run on the animation time (see "Animation time"): frozen under reduced motion, where time 0 is a complete image.
+
+### Surface — `createSunMesh(animationTime)` (`@solar/scene3d`, `sun.ts`)
+
+`SphereGeometry(12, 128, 128)` (fine enough for the outline to match the exact circle the light shafts are cut to) with an unlit `ShaderMaterial`, the same on the site and in the widget. Everything is computed from the object-space direction, so there is no seam nor pole pinching, and the pattern turns with the Sun:
+
+- large convection cells: 3D simplex noise, domain-warped, three octaves drifting at different speeds;
+- granules: distance to moving feature points (cellular noise), faded out with `fwidth` when a cell gets close to the pixel size (system view), so they do not sparkle;
+- a few dark spots, an orange-to-white heat ramp with values above 1 for the bloom, then limb darkening and a thin hot rim.
+
+The noise and dither GLSL is shared (`shaderChunks.ts`); `timeUniform()` makes a `uTime` uniform that reads the clock by itself. It is plain GLSL, fine under the widget's CSP. The Picker highlights `MeshStandardMaterial` only, so a hovered Sun shows the pointer cursor and no tint.
+
+### Light shafts — site only (`three/SunRaysPass.ts`, `domain/sunRays.ts`)
+
+Straight rays drawn in screen space, between the `RenderPass` and the bloom. Per frame:
+
+1. **Occlusion render** (half resolution): the scene again, with its materials swapped. The Sun emits patches of light, brighter near its limb; every other mesh is a black silhouette whose green channel holds the share of the light it hides, from its depth: all of it 4 Sun radii in front of the Sun (`LIGHT_DEPTH`), none 4 radii behind, continuous in between so that nothing pops along an orbit (Saturn's rings also weigh it by their texture's alpha); invisible hitboxes are skipped, orbit lines and stars hidden. The depth buffer sorts out what is in front of the Sun. The render is wider than the screen (`MASK_OVERSCAN = 1.3`), so a Sun just outside still shines.
+2. **Two radial blurs** toward the Sun (24 jittered samples each), half resolution. The first covers 82 % of the way to the Sun and stretches the patches into straight shafts, fine and irregular; the second covers 4 % and fills the gaps between the samples. No light gets past 5.8 apparent Sun radii, hence `REACH_RADII = 6`.
+3. **Composite** (full resolution, additive, deep orange to gold where the light is strong): intensity 2, falling off as `exp(-0.28 × distance above the limb, in apparent radii)`, plus a thin halo that bodies do not shadow. Nothing over the bodies in front, all of it over those behind, a tenth over the Sun's disc, so the granulation stays, rising over the outer 15 % of the radius to `RIM_LIGHT = 0.45` for a soft golden rim. The disc is computed per pixel from the view ray, not read from the half resolution mask, which would outline the Sun with a line of dark and bright pixels.
+
+All are scissored to the rectangle the shafts reach (`shaftRect()`). The Sun's place on screen comes from the camera's real projection matrix, view offset of the focus layouts included. `shaftStrength()` fades the effect continuously and the passes are **skipped altogether** when it is 0: Sun behind the camera, its disc past the overscan margin, apparent radius under 0.2 % of the screen height, or over 50 to 90 % of it (camera next to the Sun). The size of the shafts follows the apparent size of the Sun: a focus on a far planet shows a small one.
+
+### Halo — widget (`createSunHalo(animationTime)`, `sun.ts`)
+
+Without post-processing, the widget draws a camera-facing quad through the Sun's center: additive, depth-tested (the sphere hides its middle), straight rays from a noise of the direction only, fading to nothing at `SUN_HALO_EXTENT = 1.6` radii. It is never picked (`raycast` no-op) and `userData.isEffect` keeps it out of the framing sphere. The site does not draw it: the shafts already surround the disc.
+
+### Bloom
+
+`UnrealBloomPass(resolution, strength 0.7, radius 0.45, threshold 0.85)`, last pass of the composer (`three/postprocessing.ts`); render via `composer.render()`. The Sun's surface and the foot of the shafts exceed the threshold and glow; textured planets stay mostly below it. If planets visibly glow, raise the threshold to 0.9. `SceneManager.dispose()` disposes each pass, which the composer does not do itself.
 
 ## Boot sequence (site)
 
@@ -352,7 +380,7 @@ composer.render()
 
 ### Animation time
 
-Shader effects cannot run on the simulated time, which is real time: far too slow to be seen. `AnimationTime` (`@solar/scene3d`, `animationTime.ts`) is their clock, in `seconds`: the sum of the frame deltas, each clamped to 0.1 s so that a hidden tab or a stall causes no jump. It stands still while `prefers-reduced-motion: reduce` matches (read at every frame, so a change of the setting applies at once, with no listener). `SceneManager` and the widget's `BodyView` each hold one and tick it every frame; no effect reads it yet.
+Shader effects cannot run on the simulated time, which is real time: far too slow to be seen. `AnimationTime` (`@solar/scene3d`, `animationTime.ts`) is their clock, in `seconds`: the sum of the frame deltas, each clamped to 0.1 s so that a hidden tab or a stall causes no jump. It stands still while `prefers-reduced-motion: reduce` matches (read at every frame, so a change of the setting applies at once, with no listener). `SceneManager` and the widget's `BodyView` each hold one and tick it every frame; the Sun's surface, light shafts and halo read it (see "The Sun").
 
 ## CameraDirector
 
@@ -402,7 +430,7 @@ On `window.resize`: update `camera.aspect` + `updateProjectionMatrix()`, `render
 The `show_body` widget (doc 04) renders one body with the building blocks above, in `apps/mcp/widget/src/body-viewer/scene/BodyView.ts`:
 
 - **Same lighting as the site**: the Sun's `PointLight` (no falloff) and the 0.07 ambient light (`createSunLights()`), at the world origin. The body sits in its orbit plane at its `orbitalAngleDeg`, at an arbitrary distance (100 units) — only the direction to the Sun matters. A moon or the ISS sits on its planet's spot, inside its own orbit frame (`createOrbitFrame(moon)`): its offset from the planet does not change the Sun's direction noticeably. The result carries the angles as `sunOrbit` (doc 02). So at the result's epoch the terminator and Earth's night lights fall where the site has them.
-- **Size**: spheres at radius 1 (`createBodyMesh` with `displayRadius: 1`), the ISS model normalized as on the site; the Sun is its own mesh at the origin.
+- **Size**: spheres at radius 1 (`createBodyMesh` with `displayRadius: 1`), the ISS model normalized as on the site; the Sun is its own mesh at the origin, with its halo (see "The Sun").
 - **Spin**: real time from the result's `rotationAngleDeg` (`360° × elapsed hours / rotationPeriodHours`, `spinRadians()`); no orbital motion.
-- **Camera**: field of view 35°, distance fitting the body's bounding sphere (rings and clouds included) in the narrower of the two fields of view, with a 10 % margin. Direction: the Sun direction turned 75° about the ecliptic pole and lifted (0.45) above or below the ecliptic, so the day side, the terminator and part of the night side show; of the four sides (±75°, above or below), the one that sees the pole best is kept, which opens Saturn's rings. Drag orbits around the body (no zoom, no pan).
-- **No bloom**, pixel ratio ≤ 1.5, loop stopped when off screen or hidden; every mesh, material and texture of a body is disposed when the next result replaces it.
+- **Camera**: field of view 35°, distance fitting the body's bounding sphere (rings and clouds included) in the narrower of the two fields of view, with a 10 % margin (the Sun's is 1.6 times larger, to leave room for its halo, which the sphere does not count). Direction: the Sun direction turned 75° about the ecliptic pole and lifted (0.45) above or below the ecliptic, so the day side, the terminator and part of the night side show; of the four sides (±75°, above or below), the one that sees the pole best is kept, which opens Saturn's rings. Drag orbits around the body (no zoom, no pan).
+- **No post-processing** (neither bloom nor light shafts), pixel ratio ≤ 1.5, loop stopped when off screen or hidden; every mesh, material and texture of a body is disposed when the next result replaces it.

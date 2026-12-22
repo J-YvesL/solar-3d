@@ -4,10 +4,12 @@ import type { BodyDto, ShowBodyResult, SunOrbit } from "@solar/contracts";
 import { orbitsPlanet } from "@solar/body-card";
 import {
   AnimationTime,
+  SUN_HALO_EXTENT,
   disposeObject,
   createBodyObject,
   createOrbitFrame,
   createStarfield,
+  createSunHalo,
   createSunLights,
   createSunMesh,
   createTiltGroup,
@@ -36,6 +38,8 @@ const VIEW_YAW_DEG = 75;
 const VIEW_LIFT = 0.45;
 /** Margin around the body's bounding sphere. */
 const FRAME_MARGIN = 1.1;
+/** The Sun leaves room for its halo, which its framing sphere does not count. */
+const SUN_FRAME_MARGIN = SUN_HALO_EXTENT * FRAME_MARGIN;
 const FOV_DEG = 35;
 /** The widget sits inline in a conversation: cap the pixel ratio to keep it light. */
 const MAX_PIXEL_RATIO = 1.5;
@@ -159,8 +163,9 @@ export class BodyView {
     const textureList = [...textures.values()];
 
     if (body.type === "star" || sunOrbit === null) {
-      // The Sun: its own mesh at the world origin, lit by nothing (basic material).
-      const sunMesh = createSunMesh(textures);
+      // The Sun: its own mesh at the world origin, unlit, with its halo (no bloom here).
+      const sunMesh = createSunMesh(this.animationTime);
+      sunMesh.add(createSunHalo(this.animationTime));
       this.scene.add(sunMesh);
       return {
         root: sunMesh,
@@ -223,7 +228,8 @@ export class BodyView {
     // Fit the narrower of the two fields of view (the view is portrait when side by side).
     const halfV = (FOV_DEG * DEG) / 2;
     const halfH = Math.atan(Math.tan(halfV) * this.camera.aspect);
-    const distance = (radius / Math.sin(Math.min(halfV, halfH))) * FRAME_MARGIN;
+    const margin = this.shown.body.type === "star" ? SUN_FRAME_MARGIN : FRAME_MARGIN;
+    const distance = (radius / Math.sin(Math.min(halfV, halfH))) * margin;
 
     const toSun =
       center.lengthSq() > 0
@@ -300,12 +306,12 @@ export class BodyView {
   }
 }
 
-/** Radius around `center` of the sphere holding every mesh under `root` (rings, clouds, GLB parts). */
+/** Radius around `center` of the sphere holding every mesh of the body (rings, clouds, GLB parts). */
 function boundingRadius(root: THREE.Object3D, center: THREE.Vector3): number {
   let radius = 0;
   const sphere = new THREE.Sphere();
   root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
+    if (!(obj instanceof THREE.Mesh) || obj.userData["isEffect"] === true) return;
     if (obj.geometry.boundingSphere === null) obj.geometry.computeBoundingSphere();
     const local = obj.geometry.boundingSphere;
     if (local === null) return;

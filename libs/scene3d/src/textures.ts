@@ -1,7 +1,6 @@
 import * as THREE from "three";
 
 const TEXTURED_BODY_IDS = [
-  "sun",
   "mercury",
   "venus",
   "earth",

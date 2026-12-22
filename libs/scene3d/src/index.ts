@@ -3,9 +3,16 @@
 // ISS model preparation, texture and model loaders. No react.
 export type { SceneBody } from "./bodyMeshes";
 export {
+  SUN_DISPLAY_RADIUS,
+  SUN_HALO_EXTENT,
+  createSunHalo,
+  createSunMesh,
+  timeUniform,
+} from "./sun";
+export { DITHER_GLSL, SIMPLEX_NOISE_GLSL, SPHERE_VERTEX_GLSL } from "./shaderChunks";
+export {
   STARFIELD_RADIUS,
   createStarfield,
-  createSunMesh,
   createSunLights,
   prepareSatelliteGltf,
 } from "./bodyMeshes";
