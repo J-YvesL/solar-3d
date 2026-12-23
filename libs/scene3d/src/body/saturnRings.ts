@@ -6,7 +6,7 @@ import * as THREE from "three";
  */
 export function createSaturnRings(
   saturnDisplayRadius: number,
-  textures: Map<string, THREE.Texture>,
+  ringTexture: THREE.Texture,
 ): THREE.Mesh {
   const inner = saturnDisplayRadius * 1.25;
   const outer = saturnDisplayRadius * 2.35;
@@ -22,9 +22,8 @@ export function createSaturnRings(
     uv.setXY(i, v.length() < mid ? 0 : 1, 1);
   }
 
-  const ringTex = textures.get("saturn-ring");
   const mat = new THREE.MeshBasicMaterial({
-    map: ringTex,
+    map: ringTexture,
     side: THREE.DoubleSide,
     transparent: true,
     opacity: 0.9,

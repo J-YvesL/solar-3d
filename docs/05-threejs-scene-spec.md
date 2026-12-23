@@ -243,6 +243,8 @@ rings.rotation.x = Math.PI / 2;      // ring plane = equator plane, inside tiltG
 
 `rings` live inside Saturn's `tiltGroup` (so they tilt with the planet), not under `bodyMesh` (so they don't spin with it).
 
+- **Graceful fallback.** Without `"saturn-ring"` in the preload map, the rings are not added.
+
 ### Earth cloud layer — `createEarthClouds()` (`@solar/scene3d`, `earth/clouds.ts`)
 
 Earth — and **only** Earth — carries a translucent cloud layer above its surface: a sphere slightly larger than the body, whose alpha comes from the `earth-clouds` map, a mosaic of satellite clouds (doc 08). The clouds drift and deform on the animation time (see "Animation time"); the site and the widget share the code. The material is a lit `MeshStandardMaterial` (white, `transparent`, `depthWrite: false`, the map as `alphaMap`) whose alpha sampling is replaced with `onBeforeCompile`; the lighting is three's own.

@@ -1,35 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { en } from "./dictionaries/en";
 import type { UiKey } from "./dictionaries/types";
 import { t } from "./strings";
 import { SUPPORTED_LOCALES } from "./locale";
 
-const ALL_KEYS: UiKey[] = [
-  "loading",
-  "errorTitle",
-  "retry",
-  "back",
-  "hint",
-  "localTime",
-  "composition",
-  "radius",
-  "orbitalPeriod",
-  "dayLength",
-  "distanceFromSun",
-  "distanceFromParent",
-  "moons",
-  "hours",
-  "days",
-  "years",
-  "typeStar",
-  "typePlanet",
-  "typeDwarfPlanet",
-  "typeMoon",
-  "typeSatellite",
-  "madeBy",
-  "widgetLoading",
-  "widgetError",
-  "openInSite",
-];
+// `Dict` is `Record<UiKey, string>`: a dictionary's keys are exactly `UiKey`.
+const ALL_KEYS = Object.keys(en) as UiKey[];
 
 describe("t — completeness", () => {
   it("every locale × every key returns a non-empty string", () => {

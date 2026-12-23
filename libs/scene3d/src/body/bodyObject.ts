@@ -29,7 +29,8 @@ export function createBodyObject(
  * Body-specific layers, added after the body object sits in its tilt group:
  * - Earth (S14, S29): city lights on the night hemisphere when the day and night maps are
  *   both present, and the animated cloud layer as a child of the spinning mesh;
- * - Saturn: the rings, in the tilt group (they tilt with the planet but do not spin).
+ * - Saturn: the rings when their map is present, in the tilt group (they tilt with the planet
+ *   but do not spin).
  * Returns the per-frame updater of Earth's night lights (it reads the sun direction from
  * the mesh's world position, the sun being at the world origin), or null.
  */
@@ -55,6 +56,9 @@ export function decorateBody(
     if (cloudsTex !== undefined)
       object.add(createEarthClouds(body.displayRadius, cloudsTex, clock));
   }
-  if (body.id === "saturn") tiltGroup.add(createSaturnRings(body.displayRadius, textures));
+  if (body.id === "saturn") {
+    const ringTex = textures.get("saturn-ring");
+    if (ringTex !== undefined) tiltGroup.add(createSaturnRings(body.displayRadius, ringTex));
+  }
   return nightUpdate;
 }
