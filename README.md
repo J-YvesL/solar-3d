@@ -27,10 +27,11 @@ Tools:
 
 Try: *"Where is the ISS right now?"*, *"Show me Saturn"*.
 
-## Screenshot
+## Screenshots
 
-![solar-3d screenshot](docs/screenshot.png)
-<!-- Placeholder: capture the system view and save it as docs/screenshot.png -->
+![The Sun and the inner planets on their orbits, Jupiter on the right, in front of the Milky Way](docs/screenshot.png)
+
+![Saturn, its rings and some of its moons next to its info card, with Neptune and the Milky Way behind](docs/screenshot-saturn.png)
 
 ## Quick start
 
