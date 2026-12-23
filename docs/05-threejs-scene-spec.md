@@ -288,7 +288,7 @@ The Sun has no texture: its surface is procedural, so it is right from the first
 
 The noise and dither GLSL is shared (`shaderChunks.ts`); `timeUniform()` makes a `uTime` uniform that reads the clock by itself. It is plain GLSL, fine under the widget's CSP. The Picker highlights `MeshStandardMaterial` only, so a hovered Sun shows the pointer cursor and no tint.
 
-### Light shafts — site only (`three/effects/SunRaysPass.ts`, `domain/sunRays.ts`)
+### Light shafts — site only (`three/effects/SunRaysPass.ts`, `three/effects/sunRays.shaders.ts`, `domain/sunRays.ts`)
 
 Straight rays drawn in screen space, between the `RenderPass` and the bloom. Per frame:
 

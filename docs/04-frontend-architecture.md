@@ -52,6 +52,7 @@ apps/web/src/
 │   │   └── pickData.ts               # typed access to the userData used by picking (bodyId, hitbox, highlight target)
 │   └── effects/                      # post-processing
 │       ├── SunRaysPass.ts            # the Sun's light shafts, a post-processing pass (doc 05)
+│       ├── sunRays.shaders.ts        # GLSL of the light shafts and the settings only the shaders read
 │       └── postprocessing.ts         # EffectComposer: scene, light shafts, bloom
 └── react/
     ├── App.tsx                       # assembly: the hooks, then the loading screen, the error screen or the views
