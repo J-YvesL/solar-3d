@@ -26,13 +26,17 @@ apps/mcp/src/
 ├── worker.ts            # Worker entry: export default createApp()
 ├── dev.ts               # local Node entry: :3002, file-backed TLE_CACHE, widget preview, /textures + /models
 ├── app.ts               # createApp(): new Hono(), request logger, /mcp
-├── server/              # serveMcp.ts (Host/Origin checks, rate limit, SDK handler), createServer.ts (createSolarMcpServer(): one McpServer per request)
+├── server/              # serveMcp.ts (Host/Origin checks, per-bindings SDK handler, order of the steps), createServer.ts (createSolarMcpServer(): one McpServer per request)
 ├── tools/               # showBody.ts, whereIsIss.ts
 ├── resources/           # index.ts (registerResources()), widget.ts, bodyViewer.ts, issMap.ts (ui:// resources) + widgets.generated.ts (gitignored)
 ├── types/
 │   └── env.ts           # Bindings = SharedBindings + MCP_RATE_LIMITER
 └── utils/
-    └── claudeClients.ts # isClaudeOutboundIp(): Claude's published outbound ranges
+    ├── claudeClients.ts # isClaudeOutboundIp(): Claude's published outbound ranges
+    ├── rateLimit.ts     # rateLimitResponse(): picks the limiter, 429 once the budget is spent
+    ├── requestBody.ts   # refuseBatch(): bounded POST body read (413), batches refused (400)
+    ├── rpcError.ts      # rpcError(): JSON-RPC error response without request id
+    └── sseToJson.ts     # sseToJson(): a single-message SSE reply re-sent as JSON
 
 libs/ephemeris/src/      # @solar/ephemeris — pure, no runtime API
 ├── julian.ts            # date → Julian Date / centuries since J2000
@@ -72,7 +76,7 @@ Routes today: the API Worker serves `GET /api/health` → `{ "status": "ok" }`, 
 
 ## MCP server (`/mcp`)
 
-Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 2026-07-28 plus the 2025-11-25 fallback, one server instance per request (`serveMcp.ts`, `createServer.ts` in `apps/mcp/src/server/`). Host and Origin are checked before the SDK handler, then the per-client rate limit (`MCP_RATE_LIMITER`, see Rate limits below), answered with a JSON-RPC error body. Then the POST body is read (at most 64 KiB, 413 beyond) and a **JSON-RPC batch** (a JSON array) is refused with a 400 (`-32600`): a single request of 100 `resources/read` would otherwise return ~100 MB while counting once in the rate limit. The 2025-era fallback answers every POST over SSE, which Cloudflare does not compress (the body viewer's `resources/read`: 998 KB); a reply that is a single SSE message is therefore re-sent as `application/json` (`sseToJson` in `serveMcp.ts`; the client accepts both), without the `no-transform` of the SSE `cache-control`, so that Cloudflare compresses it like the 2026 responses (~270 KB). A stream with more or fewer messages passes through unchanged. `tools/list`, `server/discover`, `resources/list` and `resources/read` carry a one-hour public cache hint.
+Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 2026-07-28 plus the 2025-11-25 fallback, one server instance per request (`serveMcp.ts`, `createServer.ts` in `apps/mcp/src/server/`). Host and Origin are checked before the SDK handler, then the per-client rate limit (`MCP_RATE_LIMITER`, see Rate limits below), answered with a JSON-RPC error body. Then the POST body is read (at most 64 KiB, 413 beyond) and a **JSON-RPC batch** (a JSON array) is refused with a 400 (`-32600`): a single request of 100 `resources/read` would otherwise return ~100 MB while counting once in the rate limit. The 2025-era fallback answers every POST over SSE, which Cloudflare does not compress (the body viewer's `resources/read`: 998 KB); a reply that is a single SSE message is therefore re-sent as `application/json` (`sseToJson` in `apps/mcp/src/utils/sseToJson.ts`; the client accepts both), without the `no-transform` of the SSE `cache-control`, so that Cloudflare compresses it like the 2026 responses (~270 KB). A stream with more or fewer messages passes through unchanged. `tools/list`, `server/discover`, `resources/list` and `resources/read` carry a one-hour public cache hint.
 
 | Tool | Input | Result |
 |---|---|---|

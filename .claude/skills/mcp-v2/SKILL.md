@@ -47,12 +47,16 @@ import { z } from "zod"; // zod 4
 
 ```ts
 app.all("/mcp", (c) => serveMcp(c.req.raw, c.env));
-// serveMcp : Host puis Origin, puis handler.fetch(request)
+// serveMcp : Host, Origin, débit, corps, puis SDK
 const rejected =
   hostHeaderValidationResponse(request, [...localhostAllowedHostnames(), "solar.jynfra.com"]) ??
   originValidationResponse(request, [...localhostAllowedOrigins(), "solar.jynfra.com"]);
-return rejected ?? handlerFor(env).fetch(request);
+if (rejected) return rejected;
+// puis utils/rateLimit.ts (429), utils/requestBody.ts (413 ; batch JSON-RPC : 400),
+// handlerFor(env).fetch(…) et utils/sseToJson.ts (réponse SSE à un message → JSON)
 ```
+
+- Un refus avant le SDK passe par `rpcError()` (`utils/rpcError.ts`) : erreur JSON-RPC avec `id: null`.
 
 - Le handler n'applique **aucune** validation : Host et Origin sont à vérifier avant lui.
 - Une requête **sans** Origin passe : c'est le cas de tous les clients MCP hors navigateur. Une requête sans Host est refusée (403).

@@ -7,10 +7,10 @@ Hono app deployed as the Worker `solar-3d-mcp`, routed on `solar.jynfra.com/mcp*
 | Path | What |
 |---|---|
 | `src/worker.ts`, `src/app.ts` | Worker entry, Hono app |
-| `src/server/` | `serveMcp.ts` (Host/Origin + rate limit), `createServer.ts` (one `McpServer` per request) |
+| `src/server/` | `serveMcp.ts` (Host/Origin, SDK handler per bindings, order of the steps), `createServer.ts` (one `McpServer` per request) |
 | `src/tools/` | `showBody.ts`, `whereIsIss.ts` — call the libs directly, never `/api` |
 | `src/resources/` | the `ui://` resources (`index.ts` registers them all, each through `widget.ts`); `widgets.generated.ts` (gitignored) holds the built widgets |
-| `src/types/`, `src/utils/` | Worker bindings (`env.ts`), Claude's outbound IP ranges |
+| `src/types/`, `src/utils/` | Worker bindings (`env.ts`); the steps of `/mcp`, one per file (`rateLimit.ts`, `requestBody.ts`, `sseToJson.ts`, `rpcError.ts`), and Claude's outbound IP ranges |
 | `src/dev.ts`, `preview/` | Node dev server on :3002, fake MCP Apps host at `/mcp/preview` (dev only): `mount.ts` (Node, typechecked with `src/`), `host.ts` (browser, `preview/tsconfig.json`) |
 | `widget/` | the widgets: `src/shared/` (host bridge `startWidget`, footer, status line, guards), body viewer in `src/body-viewer/` (React + Three.js), ISS map in `src/iss-map/` (React + SVG); list in `widgets.json`, one Vite build per widget (`--mode`), `tsconfig.json` with the DOM lib |
 | `scripts/build-widgets.mjs`, `scripts/embed-widget.mjs` | build each widget of `widget/widgets.json`; write the built widgets into `src/resources/` |
