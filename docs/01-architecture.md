@@ -88,6 +88,7 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
 
 ```jsonc
 {
+  "packageManager": "pnpm@12.14.0+sha512.…",
   "engines": { "node": ">=24.22.1" },
   "scripts": {
     "dev": "concurrently -n api,mcp,web … \"pnpm --filter @solar/api dev\" \"pnpm --filter @solar/mcp dev\" \"pnpm --filter @solar/web dev\"",
@@ -112,7 +113,7 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
 | Tool | Version | Notes |
 |---|---|---|
 | Node | ≥ 24.22.1 | `engines` field in the root package.json (24.22.1 is the October 2026 security release, incl. CVE-2026-111497); scripts use the built-in `fetch` |
-| pnpm | ≥ 9 | |
+| pnpm | 12.14.0 | pinned with its hash in the `packageManager` field of the root package.json (see "pnpm and the supply chain") |
 | TypeScript | ~6.0.3 | `strict: true` in every package (doc 07) |
 | Vite | ^6 | site dev server + build, widget build |
 | React | ^18 | |
@@ -122,6 +123,12 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
 | Vitest | ^4 | test runner for every package |
 | tsx + @hono/node-server | ^4 / ^2 | local dev runner of both Workers (`tsx watch src/dev.ts`) |
 | ESLint + Prettier | ^9 / ^3 | config in doc 07 |
+
+## pnpm and the supply chain
+
+- **Version.** `packageManager` is the one place that names it. `setup.sh` reads it and installs that version through corepack, which checks the hash; with another pnpm already there, it only warns. pnpm itself switches to the pinned version inside the project (downloading it), but does not check the field's hash. It records the version and its integrity in the first document of `pnpm-lock.yaml`, so bumping the pin means regenerating the lockfile (`pnpm install`) and committing both; the hash is the hex form of the registry's `dist.integrity`.
+- **Settings** (`pnpm-workspace.yaml`): `minimumReleaseAge: 1440` (a version is installed only a day after its publication; set explicitly, a younger one is refused rather than silently excluded from the rule), `blockExoticSubdeps: true` (no git or tarball-URL sub-dependency), `strictDepBuilds: true` (an install script outside `allowBuilds` fails the install).
+- **nvm.** `setup.sh` runs nvm's installer only if it matches the SHA-256 written next to `NVM_VERSION`.
 
 ## Ports & proxy
 

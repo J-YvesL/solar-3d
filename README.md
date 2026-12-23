@@ -35,6 +35,8 @@ Try: *"Where is the ISS right now?"*, *"Show me Saturn"*.
 
 ## Quick start
 
+Node 24 and the pnpm version pinned in [package.json](package.json) (`./setup.sh` installs both).
+
 ```bash
 pnpm install
 pnpm download-textures   # one-shot: downloads the missing originals and writes apps/web/public/textures

@@ -1,6 +1,17 @@
 packages:
   - "apps/*"
   - "libs/*"
+
+# Supply chain (doc 01): written out, so that a change of pnpm's defaults cannot loosen them.
+
+# Minutes a version must have been published before it can be installed: a hijacked release is
+# usually withdrawn within the day. Set explicitly, it is also strict: a too recent version is
+# refused (or asked about), not silently added to an exclusion list.
+minimumReleaseAge: 1440
+# A dependency of a dependency must come from the registry, not from a git repo or a tarball URL.
+blockExoticSubdeps: true
+# Install scripts run only for the packages of allowBuilds; any other one fails the install.
+strictDepBuilds: true
 allowBuilds:
   esbuild: true
   workerd: true

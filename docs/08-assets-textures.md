@@ -59,10 +59,16 @@ It was made once with a throwaway script and committed. **Do not replace it with
 
 Node 24 (built-in `fetch`) plus `sharp` (root dev dependency) for the encoding:
 
-- The manifest above is hardcoded as `[{ file, url }]`.
-- Download into `apps/web/assets-src/textures/`: for each entry, skips the file if it already exists with size > 10 kB (idempotent); otherwise fetches it, checks `res.ok` and that `content-type` starts with `image/`, and writes it. Exits with code 1 if any download failed.
+- The manifest above is hardcoded as `[{ file, sha256, url }]`.
+- Download into `apps/web/assets-src/textures/`: a file already there is skipped if its SHA-256 matches (idempotent, offline); a missing one is fetched, and written only if `res.ok`, `content-type` starts with `image/`, the body stays under 4 MiB (read is cut off beyond) and its SHA-256 matches. Any mismatch or failed download names the file (and both hashes) and exits with code 1 before encoding.
 - Encode into `apps/web/public/textures/`: every original JPG (manual Pluto/Charon included) to `<name>.webp` and `<name>-1k.webp`, the ring PNG copied; a file newer than its original is skipped.
 - Run via the root script `pnpm download-textures` (doc 01), offline once the originals are there; the originals and the encoded files are then committed.
+
+### Integrity
+
+The hashes are those of the committed originals, so a changed or truncated download, or a damaged local original, stops the script. Only the files of the manifest are hashed; the three hand-committed maps rely on git.
+
+To change a map on purpose (a new version published, a rework): check the new image by eye, put its `sha256sum` in the manifest, and commit the script with the original and the re-encoded files. If the published file changed and the current map must stay, keep the committed original (`git checkout`).
 
 ## Frontend loading — `@solar/scene3d`, `assets/`
 
