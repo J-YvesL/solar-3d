@@ -8,8 +8,9 @@
   "scripts": {
     "dev": "tsx watch src/dev.ts",
     "dev:online": "ISS_TLE_OFFLINE=0 tsx watch src/dev.ts",
+    "generate:openapi": "tsx scripts/generate-openapi.ts",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint src",
+    "lint": "eslint src scripts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

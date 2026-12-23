@@ -4,6 +4,7 @@ dist/
 .wrangler/
 .cache/
 apps/mcp/src/resource/*.generated.ts
+apps/api/openapi.json
 apps/web/public/
 
 # Markdown is hand-formatted prose (aligned tables, wrapped lines): not reformatted

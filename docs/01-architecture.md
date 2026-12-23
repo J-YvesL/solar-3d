@@ -25,7 +25,8 @@ solar-3d/
 │   │   ├── assets-src/       # original textures and ISS model, committed, not deployed — doc 08
 │   │   └── scripts/build-models.mjs  # ISS models for the site and the MCP widget (doc 08)
 │   ├── api/                  # @solar/api — API Worker: /api/* + the site's static assets (doc 02)
-│   │   └── wrangler.jsonc
+│   │   ├── wrangler.jsonc
+│   │   └── scripts/generate-openapi.ts  # writes openapi.json, gitignored (doc 02)
 │   └── mcp/                  # @solar/mcp — MCP Worker: /mcp, tools and the embedded widget (doc 02)
 │       ├── wrangler.jsonc
 │       ├── src/              # the Worker
@@ -102,7 +103,7 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
 }
 ```
 
-`pnpm clean` (`scripts/clean.mjs`) removes everything the workspace rebuilds: every `node_modules`, `apps/web/dist`, `apps/mcp/widget/dist`, the generated `iss-widget.glb` and `widgets.generated.ts`, `.wrangler/` and the dev `.cache/`; never a committed file. `pnpm run clean --dry-run` lists them first (arguments need `run`: pnpm 12 has a built-in `clean`, which the script overrides, and it rejects unknown options). Then `pnpm install`.
+`pnpm clean` (`scripts/clean.mjs`) removes everything the workspace rebuilds: every `node_modules`, `apps/web/dist`, `apps/mcp/widget/dist`, the generated `iss-widget.glb`, `widgets.generated.ts` and `apps/api/openapi.json`, `.wrangler/` and the dev `.cache/`; never a committed file. `pnpm run clean --dry-run` lists them first (arguments need `run`: pnpm 12 has a built-in `clean`, which the script overrides, and it rejects unknown options). Then `pnpm install`.
 
 ## Tooling versions
 

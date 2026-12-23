@@ -8,7 +8,7 @@ Hono app deployed as the Worker `solar-3d` (custom domain `solar.jynfra.com`): `
 - Routes in `src/routes/`, one folder each: `<name>.routes.ts` holds the `createRoute()` description (`@hono/zod-openapi`), `<name>.handlers.ts` the handler, typed by it. `src/routes/index.ts` binds them on the app: a new route is added there. Beside them, when the route needs it: `<name>.schemas.ts` (its query) and `<name>.mappers.ts` (the libs' models into DTOs, field by field). `src/routes/shared/` holds only what several routes use. The descriptions feed the OpenAPI document `GET /api/openapi.json`.
 - Errors: throw Hono's `HTTPException` (`src/utils/router.ts` does it for an invalid request), in the API only: the libs know nothing of HTTP statuses; `src/utils/handleError.ts` answers them all.
 - Bindings in `src/types/env.ts` (`SharedBindings` from `@solar/worker-kit` + `API_RATE_LIMITER`).
-- Commands: `pnpm --filter @solar/api dev`, `dev:online` (fetches a fresh TLE), `test`, `lint`, `typecheck`.
+- Commands: `pnpm --filter @solar/api dev`, `dev:online` (fetches a fresh TLE), `generate:openapi` (writes the OpenAPI document to `openapi.json`, gitignored), `test`, `lint`, `typecheck`.
 - The computation is in libs: positions from `@solar/ephemeris`, texts and `?lang=` from `@solar/body-card`, TLE source and rate limit from `@solar/worker-kit`. A route only validates its query, calls them and maps the result to a DTO.
 - API contract, DTOs, rate limits, tests: doc 02. Deployment and `wrangler.jsonc`: doc 01.
 
