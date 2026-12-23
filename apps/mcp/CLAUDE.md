@@ -8,7 +8,7 @@ Hono app deployed as the Worker `solar-3d-mcp`, routed on `solar.jynfra.com/mcp*
 |---|---|
 | `src/worker.ts`, `src/app.ts` | Worker entry, Hono app |
 | `src/server/` | `serveMcp.ts` (Host/Origin, SDK handler per bindings, order of the steps), `createServer.ts` (one `McpServer` per request) |
-| `src/tools/` | `showBody.ts`, `whereIsIss.ts` — call the libs directly, never `/api` |
+| `src/tools/` | one folder per tool (`showBody/`, `whereIsIss/`), bound in `index.ts` (`registerTools`); `shared/` only for what several tools use — call the libs directly, never `/api` |
 | `src/resources/` | the `ui://` resources (`index.ts` registers them all, each through `widget.ts`); `widgets.generated.ts` (gitignored) holds the built widgets |
 | `src/types/`, `src/utils/` | Worker bindings (`env.ts`); the steps of `/mcp`, one per file (`rateLimit.ts`, `requestBody.ts`, `sseToJson.ts`, `rpcError.ts`), and Claude's outbound IP ranges |
 | `src/dev.ts`, `preview/` | Node dev server on :3002, fake MCP Apps host at `/mcp/preview` (dev only): `mount.ts` (Node, typechecked with `src/`), `host.ts` (browser, `preview/tsconfig.json`) |
@@ -17,7 +17,7 @@ Hono app deployed as the Worker `solar-3d-mcp`, routed on `solar.jynfra.com/mcp*
 
 - The root of `src/` holds only the entries (and `mcp.test.ts`). `#src/*` is the alias of `src/*`, used for imports that go up a folder.
 - Commands: `pnpm --filter @solar/mcp dev` (embeds the widget, then watches it), `build:widget` (rebuilds the ISS model in `apps/web`, then the widget), `embed-widget`, `test`, `lint`, `typecheck`.
-- New tool: a file in `src/tools/` (input/output schemas, text result), registered in `server/createServer.ts`, tested in `mcp.test.ts`; its computation goes in a lib (positions and dates: `@solar/ephemeris`), never in the tool. Document it in doc 02 "MCP server" and in the tool lists of doc 00 and the README.
+- New tool: a folder `src/tools/<name>/` — `<name>.tool.ts` (name, title, description, schemas, annotations, `_meta`), `<name>.handler.ts` (a `ToolHandler`, typed by its schemas), `<name>.schemas.ts`, `<name>.mappers.ts` (pure result), `<name>.text.ts`, `<name>.test.ts` —, bound in `src/tools/index.ts` (timed and logged there), and tested over the protocol in `mcp.test.ts`; its computation goes in a lib (positions and dates: `@solar/ephemeris`), never in the tool. Document it in doc 02 "MCP server" and in the tool lists of doc 00 and the README.
 - New widget: an entry page `widget/src/<name>.html` and its folder (a `main.tsx` calling `startWidget`), a line in `widget/widgets.json`, a resource file in `src/resources/` registered in its `index.ts`, `_meta.ui.resourceUri` on its tool.
 - Server, tools, resource, CSP, preview, rate limit, tests: doc 02 "MCP server". Widget code and behavior: doc 04 "MCP widget".
 - The widget shares the site's card and 3D through `@solar/body-card/react` and `@solar/scene3d`: a visual change belongs in those libs. `widget/src/body-viewer/scene/` holds the WebGL code and no React; `src/` (the Worker) imports neither `three` nor `react` nor `widget/` (lint).

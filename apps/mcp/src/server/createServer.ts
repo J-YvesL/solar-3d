@@ -3,8 +3,7 @@ import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/valida
 import { createLogger, tleSourceFor } from "@solar/worker-kit";
 import pkg from "../../package.json";
 import { PUBLIC_HOSTNAME, type Bindings } from "#src/types/env";
-import { registerShowBody } from "#src/tools/showBody";
-import { registerWhereIsIss } from "#src/tools/whereIsIss";
+import { registerTools } from "#src/tools/index";
 import { registerResources } from "#src/resources/index";
 
 const logger = createLogger("mcp");
@@ -54,9 +53,7 @@ export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestC
   // The widgets' assets come from the origin that serves /mcp: its origin (the Host was
   // validated before the handler) is the asset base and the widgets' only CSP origin.
   const origin = requestOrigin(ctx);
-  const tleSource = tleSourceFor(env);
-  registerShowBody(server, tleSource, origin, onCall);
-  registerWhereIsIss(server, tleSource, origin, onCall);
+  registerTools(server, { tleSource: tleSourceFor(env), assetBaseUrl: origin, onCall });
   registerResources(server, origin);
   return server;
 }

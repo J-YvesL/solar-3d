@@ -3,7 +3,9 @@ import type { Locale } from "@solar/types";
 import { buildPanelContent, panelContextFor } from "@solar/body-card";
 import { localizeBodies } from "@solar/body-card";
 import { computeBodyStates } from "@solar/ephemeris";
-import { panelText, showBody, showBodyInput, showBodyOutput } from "./showBody";
+import { showBody } from "./showBody.mappers";
+import { showBodyInput, showBodyOutput } from "./showBody.schemas";
+import { panelText } from "./showBody.text";
 
 const DATE = new Date("2026-06-12T20:00:00Z");
 const BASE = "https://solar.jynfra.com";

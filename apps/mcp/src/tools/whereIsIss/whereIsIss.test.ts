@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { snapshotTle } from "@solar/ephemeris";
-import { whereIsIss, whereIsIssText } from "./whereIsIss";
+import { whereIsIss } from "./whereIsIss.mappers";
+import { whereIsIssText } from "./whereIsIss.text";
 
 describe("whereIsIss — pure result", () => {
   const ORIGIN = "https://solar.jynfra.com";

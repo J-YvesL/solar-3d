@@ -65,6 +65,10 @@ if (rejected) return rejected;
 
 ## Enregistrer un tool
 
+Dans le projet, un dossier par tool sous `apps/mcp/src/tools/<nom>/` : `<nom>.tool.ts` (description seule, `{ name, config }`), `<nom>.handler.ts` (typé `ToolHandler<typeof input, typeof output>` : un résultat non conforme au schéma de sortie casse `pnpm typecheck`), `<nom>.schemas.ts`, `<nom>.mappers.ts` (résultat pur), `<nom>.text.ts`, `<nom>.test.ts`. `tools/index.ts` (`registerTools`) lie chaque description à son handler avec `registerAppTool` et chronomètre l'appel (`shared/timedCall.ts`) : c'est le seul endroit où ajouter un tool. Ce qui vient de la requête (source TLE, origine des assets, journal d'appel) passe par `ToolContext`.
+
+La forme de base côté SDK :
+
 ```ts
 server.registerTool("where_is_iss", {
   title, description,                          // la description guide le modèle
