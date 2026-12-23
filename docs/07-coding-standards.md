@@ -44,7 +44,7 @@ The conventions the codebase follows today. They exist to keep the code consiste
 Each package has a flat config (`eslint.config.mjs`) built on the root `eslint.base.mjs`.
 
 - Base for every package: `@eslint/js` recommended + `typescript-eslint` recommended + `eslint-config-prettier`; `restrict(files, patterns)` adds a `no-restricted-imports` override.
-- Libs and the Workers encode their "may import" rules (doc 01): no `three`/`react` in the pure libs and the Worker sources, no `react` in `@solar/scene3d` and the widget's `scene/`, the pure entry of `@solar/body-card` never imports its `react/`. An app cannot import another app: no app lists one in its dependencies.
+- Libs and the Workers encode their "may import" rules (doc 01): no `three`/`react` in the pure libs and the Worker sources, no `react` in `@solar/scene3d` and the widget's `scene/`, no file of `@solar/body-card` outside `react/` imports its `react/`. An app cannot import another app: no app lists one in its dependencies.
 - The site and the widget add `eslint-plugin-react-hooks` (recommended rules) and `@typescript-eslint/no-unused-vars` with `_`-prefixed names ignored.
 - The site's layer boundaries (doc 04) are encoded per directory, at any depth, for relative and `#src/` imports alike:
 

@@ -110,14 +110,20 @@ libs/types/src/
 └── dto/                     # BodiesResponse (API → site), ShowBodyResult and WhereIsIssResult (MCP tools → widget); the zod
                              # schemas the DTOs are inferred from are a separate entry, @solar/types/dto, not imported by the site
 libs/body-card/src/          # pure TS (domain-like)
-├── locale.ts                # S20 — SUPPORTED_LOCALES, isLocale(), resolveLocale() (doc 09)
-├── strings.ts               # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
-├── bodyKind.ts              # isPlanetLike() (re-exported by domain/bodies/types.ts)
-├── format.ts                # formatInteger(), humanizeOrbitalPeriod(), humanizeRotation(), typeLabel() (doc 06)
-├── panelContent.ts          # buildPanelContent(body, { parentName, moonNames }, locale) → name, badge, description, facts, fun fact
+├── credits.ts               # TEXTURES_CREDIT (doc 08)
+├── i18n/                    # S20 (doc 09)
+│   ├── locale.ts            # SUPPORTED_LOCALES, isLocale(), resolveLocale()
+│   ├── strings.ts           # t(locale, key, params?)
+│   └── dictionaries/        # UI strings, one file per language; their keys (UiKey) in types.ts
+├── bodies/
+│   └── bodyKind.ts          # isPlanetLike() (re-exported by domain/bodies/types.ts), orbitsPlanet(), planetSystemId(), childrenOf(), moonsOf()
+├── card/                    # doc 06
+│   ├── format.ts            # formatInteger(), humanizeOrbitalPeriod(), humanizeRotation(), typeLabel()
+│   └── panelContent.ts      # buildPanelContent(body, { parentName, moonNames }, locale) → name, badge, description, facts, fun fact
 ├── texts/                   # the bodies' texts and translations (doc 02, doc 09)
 └── react/
     ├── InfoPanel.tsx        # focused-view info card (doc 06); props: body, parentName, moonNames, locale, onMoonSelect?
+    ├── FactRow.tsx, MoonButtons.tsx, LocalTimeRow.tsx   # its rows: a fact, the clickable moon names, Earth's live clock
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
 libs/scene3d/src/            # scene building blocks (no React)
 ├── bodyMeshes.ts        # createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings()

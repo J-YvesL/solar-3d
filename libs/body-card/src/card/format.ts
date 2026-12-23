@@ -1,5 +1,5 @@
 import type { BodyType, Locale } from "@solar/types";
-import { t } from "./strings";
+import { t } from "#src/i18n/strings";
 
 const NARROW_NBSP = "\u202F"; // narrow no-break space
 

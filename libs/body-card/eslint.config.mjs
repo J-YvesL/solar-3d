@@ -6,7 +6,7 @@ import { base, prettier, restrict, THREE, REACT } from "../../eslint.base.mjs";
 // The main entry is pure TypeScript, so the Workers import the texts without react; only
 // react/ (the @solar/body-card/react entry) uses react. Neither uses three.
 const toReact = {
-  group: ["./react", "./react/*", "../react", "../react/*"],
+  regex: "^(#src|\\.\\.?)/(.*/)?react(/|$)",
   message: "the pure entry must not import react/",
 };
 
@@ -17,7 +17,8 @@ export default tseslint.config(
     plugins: { "react-hooks": reactHooks },
     rules: { ...reactHooks.configs.recommended.rules },
   },
-  restrict(["src/*.ts", "src/texts/**/*.ts"], [THREE, REACT, toReact]),
+  // All of src/ is the pure entry, except react/: its own restriction comes after and replaces it.
+  restrict(["src/**/*.{ts,tsx}"], [THREE, REACT, toReact]),
   restrict(["src/react/**/*.{ts,tsx}"], [THREE]),
   prettier,
 );

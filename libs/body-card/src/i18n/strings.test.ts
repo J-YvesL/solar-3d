@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { t, type UiKey } from "./strings";
+import type { UiKey } from "./dictionaries/types";
+import { t } from "./strings";
 import { SUPPORTED_LOCALES } from "./locale";
 
 const ALL_KEYS: UiKey[] = [

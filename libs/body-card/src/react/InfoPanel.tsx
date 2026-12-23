@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
 import type { Body, Locale } from "@solar/types";
-import { t } from "../strings";
-import { buildPanelContent } from "../panelContent";
+import { buildPanelContent } from "#src/card/panelContent";
+import { FactRow } from "./FactRow";
+import { LocalTimeRow } from "./LocalTimeRow";
+import { MoonButtons } from "./MoonButtons";
 import "./infoPanel.css";
 
 interface Props {
@@ -16,55 +17,6 @@ interface Props {
    * index in `moonNames` (the MCP widget uses it; the site does not pass it).
    */
   onMoonSelect?: (index: number) => void;
-}
-
-/** Live clock row in the visitor's own time zone — shown for Earth only. */
-function LocalTimeRow({ locale }: { locale: Locale }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const time = now.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-
-  return <FactRow label={t(locale, "localTime")} value={`${time} (${zone})`} />;
-}
-
-function FactRow({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="fact-row">
-      <span className="fact-label">{label}</span>
-      <span className="fact-value">{value}</span>
-    </div>
-  );
-}
-
-/** The moon names as buttons, separated like the plain row (", "). */
-function MoonButtons({
-  names,
-  onSelect,
-}: {
-  names: readonly string[];
-  onSelect: (index: number) => void;
-}) {
-  return (
-    <>
-      {names.map((name, i) => (
-        <span key={name}>
-          {i > 0 && ", "}
-          <button type="button" className="fact-link" onClick={() => onSelect(i)}>
-            {name}
-          </button>
-        </span>
-      ))}
-    </>
-  );
 }
 
 /**

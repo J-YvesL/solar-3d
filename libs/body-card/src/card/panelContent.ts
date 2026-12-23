@@ -1,6 +1,6 @@
 import type { Body, Fact, Locale, PanelContent } from "@solar/types";
-import { t } from "./strings";
-import { isPlanetLike, moonsOf, orbitsPlanet } from "./bodyKind";
+import { t } from "#src/i18n/strings";
+import { isPlanetLike, moonsOf, orbitsPlanet } from "#src/bodies/bodyKind";
 import {
   formatInteger,
   formatRadius,
