@@ -1,6 +1,6 @@
 ---
 name: mcp-v2
-description: Patterns validés dans solar-3d pour le serveur MCP avec le SDK TypeScript v2 (@modelcontextprotocol/server 2.x, spec 2026-07-28 + repli 2025-11-25, Hono sur Cloudflare Workers). À charger avant d'écrire ou de modifier du code sous apps/mcp/src/, d'ajouter un tool ou une ressource MCP, ou de tester /mcp. Remplace les exemples SDK v1 (@modelcontextprotocol/sdk) du plugin mcp-server-dev.
+description: Patterns validés dans solar-3d pour le serveur MCP avec le SDK TypeScript v2 (@modelcontextprotocol/server 2.x, spec 2026-07-28 + repli 2025-11-25, Hono sur Cloudflare Workers). À charger avant d'écrire ou de modifier du code sous apps/mcp/src/, d'ajouter un tool ou une ressource MCP, ou de tester /mcp. Écarte les exemples SDK v1 (@modelcontextprotocol/sdk).
 ---
 
 # MCP SDK v2 dans solar-3d
@@ -11,7 +11,7 @@ Validé le 2026-11-19 avec `@modelcontextprotocol/server` **2.4.0** et zod **4.6
 
 - Le paquet à utiliser est `@modelcontextprotocol/server` (v2), avec ses dépendances `@modelcontextprotocol/core` et zod 4.
 - **Jamais** `@modelcontextprotocol/sdk`, ni ses imports `.../server/mcp.js` ou `StreamableHTTPServerTransport`. C'est la v1 : elle plafonne à la spec 2025-11-25 et `ext-apps` 2.x ne la supporte plus.
-- Les exemples du plugin `mcp-server-dev` sont en v1. N'en garde que les idées (conception des tools, CSP, sandbox, taille des réponses).
+- Beaucoup d'exemples publiés sont en v1, dont ceux du plugin officiel `mcp-server-dev` (retiré du projet). N'en garde que les idées (conception des tools, CSP, sandbox, taille des réponses).
 - En cas de doute sur l'API, la référence est dans `node_modules/@modelcontextprotocol/server/dist/*.d.mts` (types documentés). Les fichiers utiles :
   - `index.d.mts` ;
   - `createMcpHandler-*.d.mts` ;

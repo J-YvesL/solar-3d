@@ -30,6 +30,9 @@ function handlerFor(env: Bindings | undefined): McpHttpHandler {
   if (handler === undefined) {
     handler = createMcpHandler((ctx) => createSolarMcpServer(env, ctx), {
       maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
+      // The server never notifies: refuse `subscriptions/listen`, whose endless SSE stream
+      // sseToJson() would wait for forever.
+      maxSubscriptions: 0,
       onerror: (err) => logger.warn(`request rejected or failed: ${err.message}`),
     });
     handlers.set(key, handler);

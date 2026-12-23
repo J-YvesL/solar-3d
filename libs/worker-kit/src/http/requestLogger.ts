@@ -4,12 +4,11 @@ import type { SharedBindings } from "#src/bindings";
 
 const logger = createLogger("http");
 
-/** Logs incoming requests and their response status. */
+/** Logs incoming requests (path only: a query holds whatever the client sends) and their status. */
 export const requestLogger: MiddlewareHandler<{ Bindings: SharedBindings }> = async (c, next) => {
   setLogLevel(c.env?.LOG_LEVEL);
   const start = Date.now();
-  const url = new URL(c.req.url);
-  const target = `${c.req.method} ${url.pathname}${url.search}`;
+  const target = `${c.req.method} ${new URL(c.req.url).pathname}`;
   logger.info(`request ${target}`);
 
   await next();

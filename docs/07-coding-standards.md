@@ -84,7 +84,7 @@ logger.debug("verbose detail");   // hidden at default level
 
 Output format: `YYYY-MM-DD HH:mm:ss [component] level: message`.
 
-Default level is `info`; the `LOG_LEVEL` binding (`wrangler.jsonc` `vars`, or the `LOG_LEVEL` env var with `pnpm dev`) set to `debug` shows `debug` lines. Usage: `debug` for per-request cache hits and other high-frequency events, `warn` for degraded-but-safe paths (fallbacks, retries), `error` when the request will fail. `app.ts` logs every `/api/*` request and its response status.
+Default level is `info`; the `LOG_LEVEL` binding (`wrangler.jsonc` `vars`, or the `LOG_LEVEL` env var with `pnpm dev`) set to `debug` shows `debug` lines. Usage: `debug` for per-request cache hits and other high-frequency events, `warn` for degraded-but-safe paths (fallbacks, retries), `error` when the request will fail. `requestLogger` logs every `/api/*` and `/mcp` request (method and path, never the query string) and its response status.
 
 In the frontend, `console.warn` reports missing assets (textures, GLB) on the graceful-fallback path (doc 08).
 

@@ -7,8 +7,8 @@ The runtime pieces that both Workers need: logging, per-client rate limiting, sh
 | Export | Purpose |
 |---|---|
 | `createLogger` | Leveled logger over `console` |
-| `requestLogger` | Hono middleware: logs each request and its status, applies `LOG_LEVEL` |
-| `withinRateLimit`, `RETRY_AFTER_SECONDS`, `RateLimiter` | Per-client-IP budget on a Workers rate limiting binding |
+| `requestLogger` | Hono middleware: logs each request (path only, no query string) and its status, applies `LOG_LEVEL` |
+| `withinRateLimit`, `RETRY_AFTER_SECONDS`, `RateLimiter` | Per-client-IP budget (per /64 network for IPv6) on a Workers rate limiting binding |
 | `SharedBindings`, `tleSourceFor` | Bindings both Workers declare, and the TLE source they describe |
 | `getIssTle`, `getIssTleWithMeta` | The current TLE, alone or with its origin and fetch time |
 | `TleSource`, `TleStore`, `TleWithMeta` | Types of the above |

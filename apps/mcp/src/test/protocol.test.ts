@@ -83,4 +83,13 @@ describe("/mcp — protocol 2026-07-28", () => {
     expect(error).toBeUndefined();
     expect(result?.["isError"]).toBe(true);
   });
+
+  // The SDK would open an endless SSE stream, which sseToJson() would wait for forever.
+  it("subscriptions/listen is refused at once", { timeout: 1000 }, async () => {
+    const { result, error } = await modern("subscriptions/listen", {
+      notifications: { toolsListChanged: true },
+    });
+    expect(result).toBeUndefined();
+    expect(error?.message).toBe("Subscription limit reached");
+  });
 });
