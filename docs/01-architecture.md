@@ -76,7 +76,7 @@ Each index exports only what another package imports; the rest stays internal to
 | App | Name | Deployed as | Dependencies |
 |---|---|---|---|
 | `apps/web` | `@solar/web` | static assets of the API Worker (`apps/web/dist`) | types, body-card, scene3d, `react`, `react-dom`, `three`; dev: `vite`, `@vitejs/plugin-react`, `@gltf-transform/*` + `meshoptimizer` (widget ISS model), `@types/*` |
-| `apps/api` | `@solar/api` | Worker `solar-3d`, custom domain `solar.jynfra.com` | types, body-card, ephemeris, worker-kit, `hono`; dev: `@hono/node-server`, `tsx`, `@types/node` |
+| `apps/api` | `@solar/api` | Worker `solar-3d`, custom domain `solar.jynfra.com` | types, body-card, ephemeris, worker-kit, `hono`, `@hono/zod-openapi`, `zod`; dev: `@hono/node-server`, `tsx`, `@types/node` |
 | `apps/mcp` | `@solar/mcp` | Worker `solar-3d-mcp`, route `solar.jynfra.com/mcp*` | types, body-card, ephemeris, worker-kit, `hono`, `@modelcontextprotocol/server`, `@modelcontextprotocol/ext-apps`, `zod`; dev (widget and preview): scene3d, `react`, `react-dom`, `three`, `vite`, `@vitejs/plugin-react`, `vite-plugin-singlefile`, `@modelcontextprotocol/client` + `core`, `esbuild`, `@hono/node-server`, `tsx` |
 
 Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (React packages add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler` and the ESLint packages `eslint.base.mjs` imports. All packages carry the same version (currently `2.3.0`).

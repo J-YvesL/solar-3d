@@ -8,17 +8,19 @@ The backend is two small Hono apps, each deployed as a Cloudflare Worker on the 
 apps/api/src/
 ├── worker.ts            # Worker entry: export default createApp()
 ├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE (.cache/ at the repo root)
-├── app.ts               # createApp(): new Hono(), request logger + rate limit on /api/*, mounts routes
+├── app.ts               # createApp(): request logger + rate limit on /api/*, registers the routes, error handler, OpenAPI document
 ├── routes/
-│   └── bodies.ts        # GET /api/bodies handler
-├── schemas/
-│   ├── bodies.ts        # bodyDtoSchema, bodiesResponseSchema (zod) + inferred BodyDto, BodiesResponse
-│   └── error.ts         # errorResponseSchema + inferred ErrorResponse
+│   ├── index.ts         # registerRoutes(router): binds each description to its handler
+│   ├── bodies/          # GET /api/bodies: bodies.routes.ts (createRoute() description), bodies.handlers.ts,
+│   │                    # bodies.schemas.ts (bodiesQuerySchema: ?date= → Date, ?lang= → Locale, with their 400 messages),
+│   │                    # bodies.mappers.ts (toBodyDto(): Body model → BodyDto, field by field)
+│   ├── health/          # GET /api/health: health.routes.ts, health.handlers.ts
+│   └── shared/          # responses.ts: the 400 and 429 responses the routes declare
 ├── types/
 │   └── env.ts           # Bindings = SharedBindings + API_RATE_LIMITER
 └── utils/
-    ├── errors.ts        # InvalidParamError: a query parameter the client must fix
-    └── parsers.ts       # parseDate(), parseLang(): query parameters, throw InvalidParamError (→ 400)
+    ├── handleError.ts   # app.onError and app.notFound: every error as { error } (HTTPException → its status, anything else → 500)
+    └── router.ts        # createRouter(): OpenAPIHono whose invalid requests throw a 400 HTTPException
 
 apps/mcp/src/
 ├── worker.ts            # Worker entry: export default createApp()
@@ -38,7 +40,7 @@ libs/ephemeris/src/      # @solar/ephemeris — pure, no runtime API
 ├── issOrbit.ts          # propagateIss() — ISS propagation shared by the scene and the ground point (step E)
 ├── issGroundPoint.ts    # issGroundPoint(), issGroundTrack() — latitude/longitude under the ISS (where_is_iss and its map widget, step E)
 ├── frames.ts            # equatorialToEcliptic() — TLE frame conversion (step E)
-├── state.ts             # computeBodyStates(date, issTle = snapshot): assembles BodyDto[]
+├── state.ts             # computeBodyStates(date, issTle = snapshot): assembles Body[]
 └── data/
     ├── keplerianElements.ts   # Table 1 of doc 03
     ├── bodies.ts              # Tables 2+2b+3+7 of doc 03 (32 records)
@@ -65,7 +67,7 @@ Outside `apps/mcp/src/`: `scripts/embed-widget.mjs` (embeds the widget HTML, see
 
 In each app, `app.ts` / `worker.ts` / `dev.ts` are split so tests can import `createApp()` and call `app.request(path, init, bindings)` — no port, no extra test library. Both `app.ts` install the request logger from `@solar/worker-kit` (doc 07, Logging).
 
-Routes today: the API Worker serves `GET /api/health` → `{ "status": "ok" }` and `GET /api/bodies` below; the MCP Worker serves `/mcp` (next section). New routes mount in the app's `createApp()`; `GET /mcp/preview` exists only under `pnpm dev`.
+Routes today: the API Worker serves `GET /api/health` → `{ "status": "ok" }`, `GET /api/bodies` below and `GET /api/openapi.json`; the MCP Worker serves `/mcp` (next section). New routes are registered in `routes/index.ts` (API) or mounted in `createApp()` (MCP); `GET /mcp/preview` exists only under `pnpm dev`.
 
 ## MCP server (`/mcp`)
 
@@ -89,11 +91,14 @@ Two Workers rate limiting bindings, one per app (`API_RATE_LIMITER` in `apps/api
 
 ## API contract
 
+Every error of `/api/*` is JSON, `{ "error": string }`: 400 (invalid query), 404 `"Not found"` (unknown URL), 429 (rate limit, above), 500 `"Internal server error"` (the real error is logged, never sent).
+
 ### `GET /api/bodies?date=<ISO8601>&lang=<code>`
 
 - `date` optional. Default: server time at the moment of the request.
 - Invalid `date` (NaN after `new Date(date).getTime()`) → `400 { "error": "Invalid date" }`.
-- `lang` optional (S19). Allowed values: `en`, `fr`, `es`, `it`, `de` (doc 09), checked with `isLocale()` from `@solar/body-card` (exact codes, no region suffix). Default: `en`. Any other value → `400 { "error": "Invalid lang" }`.
+- `lang` optional (S19). Allowed values: `en`, `fr`, `es`, `it`, `de` (doc 09), those of `SUPPORTED_LOCALES` from `@solar/body-card` (exact codes, no region suffix). Default: `en`. Any other value → `400 { "error": "Invalid lang" }`.
+- A repeated `date` or `lang` is invalid: same 400 as above.
 - A 200 carries `Cache-Control: max-age=30` (a reload within 30 s may reuse it); errors carry no cache header.
 - `lang` localizes **only** `name` and the three `info` fields of each body (`en` = the canonical data files; other languages = `data/localized/<lang>.ts`, doc 09), applied by `localizeBodies()` (`data/localize.ts`), the same function the MCP tool `show_body` uses. The DTO shape and all numeric/angular fields are identical across languages.
 - Success → `200`, `Content-Type: application/json`:
@@ -105,9 +110,13 @@ Two Workers rate limiting bindings, one per app (`API_RATE_LIMITER` in `apps/api
 }
 ```
 
-### DTO types (`apps/api/src/schemas/bodies.ts`)
+### `GET /api/openapi.json`
 
-The API's zod schemas are the source of its DTO types, inferred with `z.infer` and written out below. The tests parse the responses with them; the route is typed with them but does not validate its output at run time. `@solar/types` exports the body model the libs compute and render, for now also named `BodyDto` and with the same fields: a compile-time check keeps the schema compatible with it, since the site reads the response as that model (`apps/web/src/api/client.ts`).
+The OpenAPI 3.1 document of the API, generated by `@hono/zod-openapi` from the `createRoute()` descriptions and the zod schemas (names and field descriptions come from their `meta()` and `describe()`). A handler is typed by its route's description, so a response that does not match fails `pnpm typecheck`. Its version is the package's. A 200 carries `Cache-Control: max-age=3600`.
+
+### DTO types (`libs/types/src/dto/bodies.ts`)
+
+The zod schemas of `@solar/types/dto` are the source of the DTO types, inferred with `z.infer` and written out below. The API tests parse the responses with them; the route is typed with them but does not validate its output at run time. The libs compute and render the `Body` model (`libs/types/src/models/body.ts`), which has the same fields for now; each boundary has its own mapper: `toBodyDto()` in `apps/api/src/routes/bodies/bodies.mappers.ts` on the way out, `toBody()` in `apps/web/src/api/mappers.ts` on the way in. The MCP tools still return the model as is.
 
 ```ts
 export type BodyType = "star" | "planet" | "dwarfPlanet" | "moon" | "satellite"; // "satellite" added in S23 (ISS); "dwarfPlanet" added in S28 (Pluto)
@@ -323,7 +332,7 @@ The current test suite and its reference values (produced by a reference impleme
 14b. Every body has `rotationAtJ2000Deg` in `[0, 360)` (added by S13).
 14c. Every body has `poleEclipticLonDeg` in `[0, 360)`; spot checks vs doc 03 Table 6: earth exactly 90, venus 210.19, uranus 77.65, pluto 317.35, every moon 0 (S28: pluto, a dwarf planet, has a real non-zero pole).
 
-`routes/bodies.test.ts` (`createApp().request(...)`, no bindings → offline)
+`routes/bodies/bodies.test.ts` (`createApp().request(...)`, no bindings → offline)
 15. `GET /api/bodies` → 200, `bodies.length === 32`, `epochIso` parses to a valid date, every planet/dwarf-planet/moon has `orbitalAngleDeg` in `[0, 360)`.
 16. `GET /api/bodies?date=2000-01-01T12:00:00Z` → Earth's `orbitalAngleDeg` ≈ 100.380.
 17. `GET /api/bodies?date=banana` → 400.
@@ -347,7 +356,7 @@ The current test suite and its reference values (produced by a reference impleme
 `ephemeris/frames.test.ts`
 26. `equatorialToEcliptic`: Ω = 0 tilts the plane by exactly the obliquity with node and u unchanged; an equatorial orbit (i = 0) becomes the ecliptic-vs-equator plane with node at 180°; the reference TLE (i = 51.6416, Ω = 247.4627) gives an ecliptic inclination ≈ 63.26°; every output angle is in `[0, 360)`.
 
-`mcp.test.ts` (MCP app, `createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback and its widget note, tool errors for an unknown id or an invalid date), the widgets (`resources/list` and `resources/read` of both `ui://` resources with MIME `text/html;profile=mcp-app` and their CSP metadata, each tool linked to its widget, the real builds embedded when present; `where_is_iss` returns `live`, the TLE elements and the asset origin), Host/Origin rejection, a JSON-RPC batch refused with a 400 and a body over 64 KiB with a 413, a 2025-era `resources/read` answered as JSON, the `/mcp` rate limit (and the Claude budget for a Claude IP) (429 and its key with a stub limiter, pass-through when allowed or when the limiter fails); `routes/bodies.test.ts` covers the same for `/api`. `tools/showBody.test.ts` checks that the text fallback has the same facts as the site panel. `tools/whereIsIss.test.ts` covers the pure `whereIsIss()` result (accuracy note, hemispheres). The tests parse responses with small zod schemas instead of casting them.
+`mcp.test.ts` (MCP app, `createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback and its widget note, tool errors for an unknown id or an invalid date), the widgets (`resources/list` and `resources/read` of both `ui://` resources with MIME `text/html;profile=mcp-app` and their CSP metadata, each tool linked to its widget, the real builds embedded when present; `where_is_iss` returns `live`, the TLE elements and the asset origin), Host/Origin rejection, a JSON-RPC batch refused with a 400 and a body over 64 KiB with a 413, a 2025-era `resources/read` answered as JSON, the `/mcp` rate limit (and the Claude budget for a Claude IP) (429 and its key with a stub limiter, pass-through when allowed or when the limiter fails); `routes/bodies/bodies.test.ts` covers the same for `/api`, plus the repeated parameters and the OpenAPI document with its cache header. `utils/handleError.test.ts` covers the JSON 404 and 500. `tools/showBody.test.ts` checks that the text fallback has the same facts as the site panel. `tools/whereIsIss.test.ts` covers the pure `whereIsIss()` result (accuracy note, hemispheres). The tests parse responses with small zod schemas instead of casting them.
 
 ## package.json scripts
 
@@ -372,4 +381,4 @@ The current test suite and its reference values (produced by a reference impleme
 }
 ```
 
-Each lib has `typecheck` and `lint` (and `test` except `@solar/types`, which holds types only).
+Each lib has `typecheck` and `lint` (and `test` except `@solar/types`, which has no tests of its own).

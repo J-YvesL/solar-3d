@@ -67,6 +67,11 @@ describe("GET /api/bodies", () => {
     expect(await getBadRequest("/api/bodies?date=banana")).toBe("Invalid date");
   });
 
+  it("a repeated parameter is a 400 with the parameter's message", async () => {
+    expect(await getBadRequest("/api/bodies?date=2026-01-01&date=2027-01-01")).toBe("Invalid date");
+    expect(await getBadRequest("/api/bodies?lang=fr&lang=en")).toBe("Invalid lang");
+  });
+
   it("18: ?lang=fr → Earth name = Terre, French description, same orbitalAngleDeg", async () => {
     const date = "2000-01-01T12:00:00Z";
     const resFr = await getBodies(`/api/bodies?lang=fr&date=${date}`);
@@ -83,6 +88,11 @@ describe("GET /api/bodies", () => {
   it("19: ?lang=pt → 400 Invalid lang; invalid date still wins over invalid lang", async () => {
     expect(await getBadRequest("/api/bodies?lang=pt")).toBe("Invalid lang");
     expect(await getBadRequest("/api/bodies?lang=pt&date=banana")).toBe("Invalid date");
+  });
+
+  it("an empty date or lang counts as absent", async () => {
+    const res = await getBodies("/api/bodies?date=&lang=");
+    expect(byId(res.bodies, "earth").name).toBe("Earth");
   });
 
   it("20: default and ?lang=en return byte-identical bodies for the same date", async () => {
@@ -151,5 +161,47 @@ describe("/api rate limit", () => {
     expect((await app.request("/api/health", init, { API_RATE_LIMITER: ok })).status).toBe(200);
     const broken = { limit: () => Promise.reject(new Error("down")) };
     expect((await app.request("/api/health", init, { API_RATE_LIMITER: broken })).status).toBe(200);
+  });
+});
+
+describe("GET /api/openapi.json", () => {
+  it("documents the routes, their parameters and their responses", async () => {
+    const res = await app.request("/api/openapi.json");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      openapi: "3.1.0",
+      paths: {
+        "/api/health": {
+          get: {
+            operationId: "getHealth",
+            responses: { 200: {}, 429: { headers: { "Retry-After": {} } } },
+          },
+        },
+        "/api/bodies": {
+          get: {
+            operationId: "getBodies",
+            parameters: [
+              { name: "date", in: "query", required: false, schema: { type: "string" } },
+              { name: "lang", in: "query", required: false, schema: { type: "string" } },
+            ],
+            responses: {
+              200: { headers: { "Cache-Control": {} } },
+              400: {},
+              429: { headers: { "Retry-After": {} } },
+            },
+          },
+        },
+      },
+      components: { schemas: { Body: {}, BodiesResponse: {}, ErrorResponse: {} } },
+    });
+  });
+
+  it("may be reused for 1 h; a 429 is not cached", async () => {
+    const res = await app.request("/api/openapi.json");
+    expect(res.headers.get("cache-control")).toBe("max-age=3600");
+    const spent = { limit: () => Promise.resolve({ success: false }) };
+    const refused = await app.request("/api/openapi.json", {}, { API_RATE_LIMITER: spent });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("cache-control")).toBeNull();
   });
 });
