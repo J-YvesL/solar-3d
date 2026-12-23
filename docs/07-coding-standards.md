@@ -22,7 +22,9 @@ The conventions the codebase follows today. They exist to keep the code consiste
 }
 ```
 
-- The backend uses the base settings unchanged (wrangler/esbuild bundle the Worker, tsx runs `src/dev.ts`). Backend code runs on Cloudflare Workers, so `node:*` imports are confined to `src/dev.ts` (the Node-only local entry).
+- TypeScript is pinned to `~6.0.3`: `typescript-eslint` 8 supports versions below 6.1 only.
+- TypeScript 6 no longer loads installed `@types/*` packages by itself: a package that needs global types lists them in `types` (`node` for `apps/api` and `apps/mcp`, `vite/client` for the site and the widget, which also covers CSS imports). `libs/body-card` has no Vite and declares its CSS imports in `src/css.d.ts`.
+- Apart from `types`, the backend uses the base settings unchanged (wrangler/esbuild bundle the Worker, tsx runs `src/dev.ts`). Backend code runs on Cloudflare Workers, so `node:*` imports are confined to `src/dev.ts` (the Node-only local entry).
 - The code has no `any`, no `as unknown as`, no `@ts-ignore`/`@ts-expect-error`; types are modeled instead.
 - Non-null assertions (`!`) are avoided; the one current use is `containerRef.current!` in `CanvasHost` right after mount.
 - Public functions/classes of `domain/` and `ephemeris/` carry JSDoc with units in the description (`/** Orbital angle in degrees, [0, 360). */`).
