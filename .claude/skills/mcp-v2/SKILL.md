@@ -60,7 +60,7 @@ if (rejected) return rejected;
 
 - Le handler n'applique **aucune** validation : Host et Origin sont à vérifier avant lui.
 - Une requête **sans** Origin passe : c'est le cas de tous les clients MCP hors navigateur. Une requête sans Host est refusée (403).
-- `wrangler.jsonc` : `/mcp` doit figurer dans `assets.run_worker_first`, sinon le repli SPA renvoie `index.html`.
+- `apps/mcp/wrangler.jsonc` : `/mcp` est servi par la route `solar.jynfra.com/mcp*`, qui prime sur le domaine du Worker de l'API ; ce Worker n'a pas d'assets.
 - En dev Node (`pnpm dev`), la route est servie telle quelle sur `http://localhost:3002/mcp`.
 
 ## Enregistrer un tool
@@ -82,9 +82,9 @@ server.registerTool("where_is_iss", {
 ```
 
 - Une entrée invalide donne un **résultat d'outil** `isError: true` (« Input validation error… »), pas une erreur JSON-RPC.
-- Enum construite depuis les données (`show_body`) : `z.enum(BODIES.map((b) => b.id) as [string, ...string[]])`. Pour les locales : `SUPPORTED_LOCALES as unknown as [Locale, ...Locale[]]`, avec `.default(DEFAULT_LOCALE)`.
+- Enum construite depuis les données (`show_body`) : `z.enum(BODIES.map((b) => b.id) as [string, ...string[]])`. Pour les locales : `z.enum(SUPPORTED_LOCALES)`, avec `.default(DEFAULT_LOCALE)`.
 - Pour un objet du `outputSchema` qui doit laisser passer des champs non listés (un DTO complet, par exemple), utiliser `z.looseObject({...})` (zod 4).
-- Textes vus par l'utilisateur : ne jamais les reformater dans le tool. Ils viennent de `@solar/body-card` (`buildPanelContent`, `panelContextFor`, `isLocale`), importé par le Worker MCP sans `three` ni `react`. La localisation des données passe par `data/localize.ts` (`localizeBodies`), comme dans `/api/bodies`.
+- Textes vus par l'utilisateur : ne jamais les reformater dans le tool. Ils viennent de `@solar/body-card` (`buildPanelContent`, `panelContextFor`, `isLocale`), importé par le Worker MCP sans `three` ni `react`. La localisation des données passe par `localizeBodies` (`libs/body-card/src/texts/localize.ts`), comme dans `/api/bodies`.
 - Le callback reçoit `(args, ctx: ServerContext)`. `ctx.mcpReq.envelope` contient l'envelope 2026, et `ctx.http?.req` la requête.
 - Version de protocole pour les logs : `ctx.era` dans la fabrique, plus l'en-tête `mcp-protocol-version` de `ctx.requestInfo`.
 - Dépréciés en 2026-07-28 : logging MCP (`ctx.mcpReq.log`), sampling, elicitation poussée par le serveur. Pour demander une saisie, utiliser `inputRequired(...)` (MRTR).
@@ -98,7 +98,7 @@ server.registerTool("where_is_iss", {
 - CSP de la ressource : toute origine réseau doit être déclarée. Ici, l'unique origine est celle de la requête `/mcp` (`new URL(ctx.requestInfo.url).origin` dans la fabrique), passée à la CSP (`resourceDomains` pour les images, `connectDomains` pour `fetch`) et au résultat du tool (`assetBaseUrl`). Comme le serveur est construit à chaque requête, la CSP est juste en prod comme sur localhost, sans configuration. Les tests (`app.request`) voient l'origine `http://localhost`.
 - La CSP d'un hôte MCP Apps n'a ni `unsafe-eval` ni `wasm-unsafe-eval`, et aucun champ de `McpUiResourceCsp` ne les ouvre. Donc pas de `new Function` (zod : `zodJitless.ts`), pas de WebAssembly (le décodeur meshopt de three : le widget charge `iss-widget.glb`, décompressé et simplifié au build, ≤ 1 Mio car Cloudflare ne compresse pas `model/gltf-binary`), pas de `fetch` sur `blob:` ou `data:` (les images internes d'un GLB : `preloadSandboxedModels()` les décode via `<img>`). Avec `vite-plugin-singlefile`, un `import()` dynamique est inliné et exécuté au chargement : un module qui instancie du WASM casse la CSP même s'il n'est jamais appelé.
 - Assets chargés par le widget : l'iframe a une origine opaque (`null`), il faut `Access-Control-Allow-Origin: *` sur les fichiers (WebGL refuse une image cross-origin sans CORS). Sur Workers : `apps/web/public/_headers`. En dev Node : `dev.ts` sert `/textures` et `/models` avec l'en-tête.
-- Le HTML du widget est embarqué par un module TS généré (`scripts/embed-widget.mjs` → `src/resources/widgets.generated.ts`, gitignoré) : c'est le seul import qui marche tel quel avec wrangler, tsx et vitest. Les scripts `dev`, `test` et `typecheck` du backend le régénèrent ; `deploy` exige le vrai widget (`--require`).
+- Le HTML du widget est embarqué par un module TS généré (`scripts/embed-widget.mjs` → `src/resources/widgets.generated.ts`, gitignoré) : c'est le seul import qui marche tel quel avec wrangler, tsx et vitest. Les scripts `dev`, `test` et `typecheck` de l'app MCP le régénèrent ; `deploy` exige le vrai widget (`--require`).
 - Widget → serveur : `app.callServerTool({ name, arguments })` passe par l'hôte (clic sur une lune). Pour que le modèle sache ce que l'utilisateur voit ensuite, `app.updateModelContext({ content })` (l'hôte le transmet avec le prochain message utilisateur). Le texte destiné au modèle (« ne recopie pas la fiche ») va dans un **second** bloc `text` du résultat, pas dans le texte de repli, qui reste la fiche seule.
 - Contexte d'hôte côté widget : `applyDocumentTheme(ctx.theme)` (pose `data-theme` et `color-scheme`) et `applyHostStyleVariables(ctx.styles.variables)` ; page transparente, sinon un bloc noir en thème clair. Pas de bouton plein écran à nous : Claude dessine le sien et change `displayMode` (événement `hostcontextchanged`).
 - Faux hôte : `pnpm dev` puis `http://localhost:3002/mcp/preview?body=mars&lang=fr&width=wide|narrow&theme=dark|light&date=<ISO>` (bouton « fullscreen » = changement de `displayMode` par l'hôte ; date invalide = état d'erreur) (`preview/mount.ts` + `preview/host.ts`, jamais dans le Worker). Il suit le vrai cycle (client MCP → `tools/call` → `resources/read` → iframe `sandbox="allow-scripts"` sous la CSP déclarée → `AppBridge`). `document.body.dataset.ready === "true"` quand le premier résultat est affiché ; dans l'iframe (session CDP enfant), `document.body.dataset.view` vaut l'id de l'astre une fois rendu en 3D.
@@ -115,15 +115,15 @@ server.registerTool("where_is_iss", {
   Le corps porte l'envelope `params._meta` : `{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{...}}`.
 
   La réponse est un JSON simple, avec `resultType: "complete"`. `server/discover` renvoie `supportedVersions`, `capabilities`, `instructions`, ainsi que `_meta["io.modelcontextprotocol/serverInfo"]`.
-- **2025-11-25** : JSON-RPC classique (`initialize`, `tools/list`, `tools/call`) avec `mcp-protocol-version: 2025-11-25`, sans session. La réponse arrive en **SSE** (`event: message` / `data: {...}`).
-- Tests vitest (`apps/mcp/src/mcp.test.ts`) : passer par `app.request("/mcp", …)` sans réseau, en mettant un en-tête **`host`** (une `Request` construite à la main n'en a pas, d'où un 403). Le helper `rpcBody` lit indifféremment JSON ou SSE.
+- **2025-11-25** : JSON-RPC classique (`initialize`, `tools/list`, `tools/call`) avec `mcp-protocol-version: 2025-11-25`, sans session. Le SDK répond en **SSE** (`event: message` / `data: {...}`), que `sseToJson` renvoie en JSON simple quand il n'y a qu'un message.
+- Tests vitest (`apps/mcp/src/test/`, un fichier par sujet) : passer par `app.request("/mcp", …)` sans réseau, en mettant un en-tête **`host`** (une `Request` construite à la main n'en a pas, d'où un 403). Les helpers de `test/helpers.ts` (`modern`, `legacy`, `rpcBody`, qui lit indifféremment JSON ou SSE) sont à réutiliser.
 
 ## Vérifications locales qui marchent sur le Pi
 
 - `curl` avec les en-têtes ci-dessus.
 - `npx -y @modelcontextprotocol/inspector@latest --cli http://localhost:3002/mcp --transport http --method tools/list` (ou `--method tools/call --tool-name where_is_iss`). L'Inspector 2.16 parle encore 2025-11-25.
 - Agent : `claude -p "..." --mcp-config <json {"mcpServers":{"solar":{"type":"http","url":"http://localhost:3002/mcp"}}}> --strict-mcp-config --allowedTools "mcp__solar__where_is_iss" --output-format stream-json --verbose`. Claude Code parle 2025-11-25, et le modèle reçoit le `structuredContent`.
-- Bundle Worker : `npx wrangler deploy --dry-run --outdir <scratch>`. Vérifier qu'il ne contient ni ajv ni `new Function` (environ 260 Ko compressé).
+- Bundle Worker : `npx wrangler deploy --dry-run --outdir <scratch>`. Vérifier qu'il ne contient ni ajv ni `new Function` (environ 630 Ko compressé, les deux widgets compris).
 
 ## Pièges rencontrés
 

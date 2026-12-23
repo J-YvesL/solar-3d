@@ -1,6 +1,9 @@
 import type { PanelContent } from "@solar/types";
 
-/** The info card as plain text: the same name, type, description, facts and fun fact as the site. */
+/**
+ * The info card as plain text: the same name, type, description, facts and fun fact as the
+ * site.
+ */
 export function panelText(
   panel: Pick<PanelContent, "name" | "typeLabel" | "description" | "funFact"> & {
     facts: readonly { label: string; value: string }[];

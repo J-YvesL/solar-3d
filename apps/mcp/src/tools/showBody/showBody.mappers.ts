@@ -38,8 +38,9 @@ function sunOrbitOf(body: Body, bodies: readonly Body[]): SunOrbit | null {
 }
 
 /**
- * The body as `/api/bodies` serves it, what the result carries. Fields are copied one by one, never spread: a field
- * added to the model stays internal until it is added here and to the DTO.
+ * The body as `/api/bodies` serves it, what the result carries. Fields are copied one by
+ * one, never spread: a field added to the model stays internal until it is added here and
+ * to the DTO.
  */
 function toBodyDto(body: Body): BodyDto {
   return {

@@ -32,8 +32,9 @@ apps/mcp/src/
 │   ├── whereIsIss/      # the same five files
 │   └── shared/          # types.ts (ToolContext, ToolHandler), timedCall.ts (duration of a successful call)
 ├── resources/           # index.ts (registerResources()), widget.ts, bodyViewer.ts, issMap.ts (ui:// resources) + widgets.generated.ts (gitignored)
+├── test/                # integration tests of /mcp by subject (*.test.ts), helpers.ts shared by them only
 ├── types/
-│   └── env.ts           # Bindings = SharedBindings + MCP_RATE_LIMITER
+│   └── env.ts           # Bindings = SharedBindings + MCP_RATE_LIMITER, MCP_CLAUDE_RATE_LIMITER; PUBLIC_HOSTNAME
 └── utils/
     ├── claudeClients.ts # isClaudeOutboundIp(): Claude's published outbound ranges
     ├── rateLimit.ts     # rateLimitResponse(): picks the limiter, 429 once the budget is spent
@@ -317,7 +318,7 @@ All `mod 360` operations return values in `[0, 360)` **including for negative in
 
 ## Unit tests (Vitest)
 
-The current test suite and its reference values (produced by a reference implementation of the algorithms above; tolerances are generous on purpose). Paths are relative to the package's `src/`: `ephemeris/…` and `data/…` tests live in `libs/ephemeris`, the TLE source tests in `libs/worker-kit`, `routes/…` in `apps/api`, the MCP tests in `apps/mcp`.
+The current test suite and its reference values (produced by a reference implementation of the algorithms above; tolerances are generous on purpose). Paths are relative to the package's `src/`: `ephemeris/…` and `data/…` tests live in `libs/ephemeris`, the TLE source tests in `libs/worker-kit`, `routes/…` in `apps/api`, the MCP tests in `apps/mcp` (`test/…`, `tools/…`, `utils/…`).
 
 `ephemeris/julian.test.ts`
 1. `JD(2000-01-01T12:00:00Z)` = 2451545.0 exactly; `T` = 0.
@@ -368,7 +369,17 @@ The current test suite and its reference values (produced by a reference impleme
 `ephemeris/frames.test.ts`
 26. `equatorialToEcliptic`: Ω = 0 tilts the plane by exactly the obliquity with node and u unchanged; an equatorial orbit (i = 0) becomes the ecliptic-vs-equator plane with node at 180°; the reference TLE (i = 51.6416, Ω = 247.4627) gives an ecliptic inclination ≈ 63.26°; every output angle is in `[0, 360)`.
 
-`mcp.test.ts` (MCP app, `createApp().request("/mcp", …)` with a `host` header, both protocol eras) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback and its widget note, tool errors for an unknown id or an invalid date), the widgets (`resources/list` and `resources/read` of both `ui://` resources with MIME `text/html;profile=mcp-app` and their CSP metadata, each tool linked to its widget, the real builds embedded when present; `where_is_iss` returns `live`, the TLE elements and the asset origin), Host/Origin rejection, a JSON-RPC batch refused with a 400 and a body over 64 KiB with a 413, a 2025-era `resources/read` answered as JSON, the `/mcp` rate limit (and the Claude budget for a Claude IP) (429 and its key with a stub limiter, pass-through when allowed or when the limiter fails); `routes/bodies/bodies.test.ts` covers the same for `/api`, plus the repeated parameters and the OpenAPI document with its cache header. `utils/handleError.test.ts` covers the JSON 404 and 500. `tools/showBody/showBody.test.ts` checks that the text fallback has the same facts as the site panel. `tools/whereIsIss/whereIsIss.test.ts` covers the pure `whereIsIss()` result (accuracy note, hemispheres). The tests parse responses with small zod schemas instead of casting them.
+`test/` (MCP app, integration tests: `createApp().request("/mcp", …)` with a `host` header; `test/helpers.ts` holds what they share):
+
+- `test/protocol.test.ts` (2026-07-28) — `server/discover`, `tools/list` (annotations, output schemas, cache hints), `tools/call` of both tools (structured content valid against the output schema, text fallback, `where_is_iss` returning `live`, the TLE elements and the asset origin), tool errors for an unknown id or an invalid date.
+- `test/widgets.test.ts` — `resources/list` and `resources/read` of both `ui://` resources (MIME `text/html;profile=mcp-app`, CSP metadata), each tool linked to its widget, the widget note of `show_body`, the real builds embedded when present.
+- `test/legacy.test.ts` (2025-11-25) — `initialize`, tools and the widget resource without a session, a single-message reply answered as JSON.
+- `test/validation.test.ts` — Host and Origin rejection, a JSON-RPC batch refused with a 400, a body over 64 KiB with a 413.
+- `test/rateLimit.test.ts` — 429, `Retry-After` and key with a stub limiter, the Claude budget for a Claude IP, pass-through when allowed or when the limiter fails.
+
+`utils/rpcError.test.ts`, `utils/rateLimit.test.ts`, `utils/requestBody.test.ts` and `utils/sseToJson.test.ts` cover the steps of `/mcp` on their own: the JSON-RPC error body and extra headers, a Claude IP never counted against the other clients' budget, the exact body size limit and the bounded read of a stream, the request handed to the SDK, multi-message and CRLF SSE streams. `utils/claudeClients.test.ts` covers the published ranges. `tools/showBody/showBody.test.ts` checks the input schema, the result and that the text fallback has the same facts as the site panel; `tools/whereIsIss/whereIsIss.test.ts` the pure `whereIsIss()` result (accuracy note, hemispheres). The widget parsers are tested in `apps/mcp/widget/src/` (doc 04).
+
+`routes/bodies/bodies.test.ts` covers `/api` (its query errors and rate limit), plus the repeated parameters and the OpenAPI document with its cache header; `utils/handleError.test.ts` (API) the JSON 404 and 500. The tests parse responses with small zod schemas instead of casting them.
 
 ## package.json scripts
 

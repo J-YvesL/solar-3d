@@ -32,7 +32,7 @@ solar-3d/
 │       ├── src/              # the Worker
 │       ├── widget/           # the MCP App view (React + Three.js), its own Vite build → widget/dist/ (doc 04)
 │       ├── preview/          # the fake MCP Apps host of /mcp/preview (dev only)
-│       └── scripts/embed-widget.mjs
+│       └── scripts/          # build-widgets.mjs, embed-widget.mjs
 └── libs/
     ├── types/                # @solar/types — shared types: models and DTOs (+ zod schemas)
     ├── body-card/            # @solar/body-card — everything a body's card says, + the React card
@@ -80,7 +80,7 @@ Each index exports only what another package imports; the rest stays internal to
 | `apps/api` | `@solar/api` | Worker `solar-3d`, custom domain `solar.jynfra.com` | types, body-card, ephemeris, worker-kit, `hono`, `@hono/zod-openapi`, `zod`; dev: `@hono/node-server`, `tsx`, `@types/node` |
 | `apps/mcp` | `@solar/mcp` | Worker `solar-3d-mcp`, route `solar.jynfra.com/mcp*` | types, body-card, ephemeris, worker-kit, `hono`, `@modelcontextprotocol/server`, `@modelcontextprotocol/ext-apps`, `zod`; dev (widget and preview): scene3d, `react`, `react-dom`, `three`, `vite`, `@vitejs/plugin-react`, `vite-plugin-singlefile`, `@modelcontextprotocol/client` + `core`, `esbuild`, `@hono/node-server`, `tsx` |
 
-Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (React packages add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler` and the ESLint packages `eslint.base.mjs` imports. All packages carry the same version (currently `2.3.0`).
+Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (React packages add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler` and the ESLint packages `eslint.base.mjs` imports. All packages carry the same version (currently `2.4.3`).
 
 ## Root package.json scripts
 
@@ -111,7 +111,7 @@ Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@esli
 |---|---|---|
 | Node | ≥ 24.22.1 | `engines` field in the root package.json (24.22.1 is the October 2026 security release, incl. CVE-2026-111497); scripts use the built-in `fetch` |
 | pnpm | ≥ 9 | |
-| TypeScript | ^5 | `strict: true` in every package (doc 07) |
+| TypeScript | ~6.0.3 | `strict: true` in every package (doc 07) |
 | Vite | ^6 | site dev server + build, widget build |
 | React | ^18 | |
 | three | ^0.160.0 | addons imported from `three/examples/jsm/...` |

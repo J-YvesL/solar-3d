@@ -8,7 +8,7 @@
 Entries: `.` (`src/index.ts`) exports every type and no runtime code; `./dto` (`src/dto/index.ts`) exports the zod schemas.
 
 - Fields and their meaning: doc 02 "DTO types" and "MCP server".
-- A DTO change is an API change: edit the schema, then update the producer, the consumers (`apps/web/src/api/`, the widget's `showBodyResult.ts` parser) and doc 02 together.
+- A DTO change is an API change: edit the schema, then update the producer, the consumers (`apps/web/src/api/`, the widget's `showBodyResult.ts` and `issMapResult.ts` parsers) and doc 02 together.
 - Commands: `pnpm --filter @solar/types typecheck`, `lint` (no tests: the schemas are exercised by the `apps/api` and `apps/mcp` tests).
 
 ## Pitfalls
