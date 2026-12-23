@@ -12,5 +12,5 @@ Vite + React + Three.js single-page app: the whole solar system in 3D, a focused
 
 - `public/` is also served to the MCP widget: textures and models need the CORS header of `public/_headers` (doc 08). Keep file names stable — the widget asks for them by name.
 - Originals live in `assets-src/` (committed, not deployed). The WebP textures in `public/textures/` are committed and re-encoded by `pnpm download-textures`; both ISS models in `public/models/` are generated and gitignored (doc 08).
-- Textures and the ISS model load after the first frame (`three/AssetStreamer.ts`, doc 05 "Boot sequence"): a scene change must keep working on the flat-color placeholders.
+- Textures and the ISS model load after the first frame (`three/scene/AssetStreamer.ts`, doc 05 "Boot sequence"): a scene change must keep working on the flat-color placeholders.
 - Tests run in the `node` environment: only `domain/` is unit-tested; check `three/` and `react/` changes in a real browser (doc 07).

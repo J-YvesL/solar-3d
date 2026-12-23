@@ -1,15 +1,15 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { SimulationClock, SIM_DAYS_PER_REAL_SECOND } from "#src/domain/simulationClock";
-import type { SolarSystemModel } from "#src/domain/solarSystemModel";
+import { SimulationClock, SIM_DAYS_PER_REAL_SECOND } from "#src/domain/time/simulationClock";
+import type { SolarSystemModel } from "#src/domain/bodies/solarSystemModel";
 import {
   isPlanetLike,
   orbitsPlanet,
   planetSystemId,
   type DisplayBody,
   type Layout,
-} from "#src/domain/types";
+} from "#src/domain/bodies/types";
 import {
   AnimationTime,
   createBodyObject,
@@ -25,24 +25,24 @@ import {
   setOrbitPosition,
   spinRadians,
 } from "@solar/scene3d";
-import { ORBIT_SPREAD } from "#src/domain/scaling";
-import { AssetStreamer } from "./AssetStreamer";
+import { ORBIT_SPREAD } from "#src/domain/bodies/scaling";
+import { AssetStreamer } from "#src/three/scene/AssetStreamer";
 import {
   MOON_ORBIT_OPACITY,
   PLANET_ORBIT_OPACITY,
   createHitbox,
   createOrbitLine,
-} from "./buildScene";
+} from "#src/three/scene/buildScene";
 import {
   CameraDirector,
   SYSTEM_CAMERA_POSITION,
   SYSTEM_MAX_DISTANCE,
   SYSTEM_MIN_DISTANCE,
-} from "./CameraDirector";
-import { visitorLongitudeDeg } from "#src/domain/visitorLongitude";
-import { createComposer } from "./postprocessing";
-import { setPickTarget } from "./pickData";
-import { Picker } from "./Picker";
+} from "#src/three/camera/CameraDirector";
+import { visitorLongitudeDeg } from "#src/domain/time/visitorLongitude";
+import { createComposer } from "#src/three/effects/postprocessing";
+import { setPickTarget } from "#src/three/picking/pickData";
+import { Picker } from "#src/three/picking/Picker";
 
 /** Device pixel ratio cap: 1.5 keeps the scene sharp at 44 % of the fill rate of a 2× ratio. */
 const MAX_PIXEL_RATIO = 1.5;

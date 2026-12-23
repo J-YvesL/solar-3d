@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchBodies } from "#src/api/client";
-import { toSceneBodies } from "#src/domain/sceneBodies";
+import { toSceneBodies } from "#src/domain/bodies/sceneBodies";
 import type { Locale } from "@solar/types";
 import { resolveLocale, t, panelContextFor } from "@solar/body-card";
-import { SolarSystemModel } from "#src/domain/solarSystemModel";
+import { SolarSystemModel } from "#src/domain/bodies/solarSystemModel";
 import { InfoPanel } from "@solar/body-card/react";
-import { CanvasHost } from "./CanvasHost";
-import { Hud } from "./Hud";
-import { NavMenu } from "./NavMenu";
-import { useLayout } from "./useLayout";
-import { useRoute } from "./useRoute";
-import { useSolarSystemScene } from "./useSolarSystemScene";
-import "./styles.css";
+import { CanvasHost } from "./components/CanvasHost/CanvasHost";
+import { Hud } from "./components/Hud/Hud";
+import { NavMenu } from "./components/NavMenu/NavMenu";
+import { useLayout } from "#src/react/hooks/useLayout";
+import { useRoute } from "#src/react/hooks/useRoute";
+import { useSolarSystemScene } from "#src/react/hooks/useSolarSystemScene";
+import "./styles/styles.css";
 
 type AppState =
   | { phase: "loading" }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { hitboxRadius } from "#src/domain/scaling";
-import { markHitbox } from "./pickData";
+import { hitboxRadius } from "#src/domain/bodies/scaling";
+import { markHitbox } from "#src/three/picking/pickData";
 
 // Site-only scene helpers (picking hitboxes, orbit lines). The body meshes, rings,
 // clouds, sky and loaders shared with the MCP widget live in @solar/scene3d.

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { SolarSystemModel } from "#src/domain/solarSystemModel";
-import { ORBIT_SPREAD } from "#src/domain/scaling";
-import { isPlanetLike, type Layout } from "#src/domain/types";
+import type { SolarSystemModel } from "#src/domain/bodies/solarSystemModel";
+import { ORBIT_SPREAD } from "#src/domain/bodies/scaling";
+import { isPlanetLike, type Layout } from "#src/domain/bodies/types";
 
 /** Camera position of the system view (doc 05), looking at the Sun. */
 export const SYSTEM_CAMERA_POSITION: Readonly<THREE.Vector3> = new THREE.Vector3(

@@ -2,7 +2,7 @@
 
 > **i18n (v2, S20).** Every user-visible string quoted in this doc is the **English** version; in the app each one comes from its doc 09 key via `t(locale, key)` (e.g. the hint line is `t(locale, "hint")`). Exceptions that stay identical in all languages: the texture attribution, the version chip, the name `Jynfra` (doc 09 notes).
 
-## Picking (`three/Picker.ts`)
+## Picking (`three/picking/Picker.ts`)
 
 - Raycast on **`pointerup`**, and only if the pointer moved less than 5 px since `pointerdown` (so orbit-dragging never selects).
 - `THREE.Raycaster` against the array of body meshes **plus their invisible hitbox spheres** (S26, doc 05) only (a flat `pickables: Mesh[]` list rather than the whole scene; orbit lines, sky and rings are not pickable).
@@ -40,7 +40,7 @@ stateDiagram-v2
 - Focusing **Earth** additionally aims the camera at the visitor's own timezone meridian (doc 05, "Earth focus direction", S15) — the same timezone the panel shows as local time. React still just calls `focusBody("earth", layout)`; the meridian math is internal to the three layer.
 - Escape key listener: `window.addEventListener("keydown", …)` in a React effect, active only when focused.
 
-## Top navigation bar (`react/NavMenu.tsx`) — story S21
+## Top navigation bar (`react/components/NavMenu/NavMenu.tsx`) — story S21
 
 A slim fixed bar along the top edge, visible in **both** view modes (system and focused), above the canvas.
 
@@ -54,7 +54,7 @@ A slim fixed bar along the top edge, visible in **both** view modes (system and 
 
 ## URL routing — story S21
 
-The URL pathname always mirrors the focused body — all **32** bodies, moons included (incl. `/pluto` and `/charon`, S28). Implemented with the History API (no router library); the mapping is pure in `domain/routes.ts`, browser access is in `react/useRoute.ts` (doc 04).
+The URL pathname always mirrors the focused body — all **32** bodies, moons included (incl. `/pluto` and `/charon`, S28). Implemented with the History API (no router library); the mapping is pure in `domain/routes.ts`, browser access is in `react/hooks/useRoute.ts` (doc 04).
 
 | URL | State |
 |---|---|
@@ -73,7 +73,7 @@ Behavior:
 
 ## Layout & responsiveness
 
-Single breakpoint rule, defined once in `react/useLayout.ts`:
+Single breakpoint rule, defined once in `react/hooks/useLayout.ts`:
 
 ```ts
 const isVertical = useMediaQuery("(max-width: 768px), (orientation: portrait)");
@@ -107,7 +107,7 @@ Panel mount/unmount animation: fade + 12 px slide (CSS transition, 200 ms).
 
 ## InfoPanel content (`@solar/body-card/react`, `InfoPanel.tsx`)
 
-The component and its card look (`infoPanel.css`) live in `@solar/body-card` (React entry) so the MCP widget shows the same panel; the texts come from `buildPanelContent()` in `@solar/body-card`, which the `show_body` text uses too. The site adds only the placement and card sizing (`react/styles.css`).
+The component and its card look (`infoPanel.css`) live in `@solar/body-card` (React entry) so the MCP widget shows the same panel; the texts come from `buildPanelContent()` in `@solar/body-card`, which the `show_body` text uses too. The site adds only the placement and card sizing (`react/styles/styles.css`).
 
 Card style: `background: rgba(10, 14, 24, 0.82); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; color: #E8EDF4; padding: 24px;`.
 
@@ -127,7 +127,7 @@ Content, top to bottom (all data comes from the `DisplayBody` object — no extr
 
 Number formatting helper (domain or react util): integer grouping with narrow no-break spaces (`Intl.NumberFormat("en-US")` then replace `,` — or `useGrouping` with `" "`).
 
-## HUD (`react/Hud.tsx`)
+## HUD (`react/components/Hud/Hud.tsx`)
 
 - **Back button**: visible only when focused. Fixed top-left **below the nav bar** (top offset = bar height + 8 px, S21), `← Back`, same glassy style as the card, `z-index` above canvas. Click → clear selection.
 - **Hint line**: in system view only, fixed bottom-center, 32 px from the bottom (above the footer, which it would otherwise cross in windows under about 1265 px), small faded text: `Click a planet to explore — drag to rotate, scroll to zoom`.

@@ -23,35 +23,46 @@ flowchart LR
 
 ```
 apps/web/src/
-├── main.tsx                 # ReactDOM.createRoot(...).render(<App />)
+├── main.tsx                          # ReactDOM.createRoot(...).render(<App />)
 ├── api/
-│   ├── mappers.ts           # toBody(dto): BodyDto → Body; the other layers never see a DTO
-│   └── client.ts            # fetchBodies(lang): Promise<BodiesSnapshot> (epochIso, Body[]) ; throws ApiError on !ok (lang: doc 09)
-├── domain/                  # pure business logic — unit-testable without a browser
-│   ├── types.ts             # DisplayBody (domain model), Layout = "horizontal" | "vertical"; re-exports the body-kind rules of @solar/body-card
-│   ├── sceneBodies.ts       # toSceneBodies(bodies): Body[] → DisplayBody[] with display and orbit radii (doc 05)
-│   ├── solarSystemModel.ts  # SolarSystemModel class (see below)
-│   ├── scaling.ts           # displayRadius(), orbitDisplayRadius(), moonOrbitDisplayRadius(), satelliteOrbitDisplayRadius() (S23), ORBIT_SPREAD — formulas in doc 05
-│   ├── simulationClock.ts   # SimulationClock class (see below)
-│   ├── visitorLongitude.ts  # S15 — visitorLongitudeDeg(): visitor timezone meridian (doc 05)
-│   └── routes.ts            # S21 — pathForBody(), bodyIdFromPath() (pure URL ↔ body mapping, doc 06)
-├── three/                   # everything that touches WebGL
-│   ├── SceneManager.ts      # façade — the class React talks to
-│   ├── AssetStreamer.ts     # progressive textures + ISS model after the first frame (doc 05, boot sequence)
-│   ├── buildScene.ts        # site-only helpers: createHitbox(), createOrbitLine()
-│   ├── CameraDirector.ts    # OrbitControls wrapper + animated focus/reset transitions
-│   ├── Picker.ts            # raycasting: pointer → body id (or null)
-│   ├── SunRaysPass.ts       # the Sun's light shafts, a post-processing pass (doc 05)
-│   └── postprocessing.ts    # EffectComposer: scene, light shafts, bloom
+│   ├── mappers.ts                    # toBody(dto): BodyDto → Body; the other layers never see a DTO
+│   └── client.ts                     # fetchBodies(lang): Promise<BodiesSnapshot> (epochIso, Body[]) ; throws ApiError on !ok (lang: doc 09)
+├── domain/                           # pure business logic — unit-testable without a browser
+│   ├── bodies/                       # the body model and its sizes
+│   │   ├── types.ts                  # DisplayBody (domain model), Layout = "horizontal" | "vertical"; re-exports the body-kind rules of @solar/body-card
+│   │   ├── sceneBodies.ts            # toSceneBodies(bodies): Body[] → DisplayBody[] with display and orbit radii (doc 05)
+│   │   ├── solarSystemModel.ts       # SolarSystemModel class (see below)
+│   │   └── scaling.ts                # displayRadius(), orbitDisplayRadius(), moonOrbitDisplayRadius(), satelliteOrbitDisplayRadius() (S23), ORBIT_SPREAD — formulas in doc 05
+│   ├── time/                         # simulated time
+│   │   ├── simulationClock.ts        # SimulationClock class (see below)
+│   │   └── visitorLongitude.ts       # S15 — visitorLongitudeDeg(): visitor timezone meridian (doc 05)
+│   ├── routes.ts                     # S21 — pathForBody(), bodyIdFromPath() (pure URL ↔ body mapping, doc 06)
+│   └── sunRays.ts                    # light-shaft quantities: how much of the Sun shows, strength of the shafts (doc 05)
+├── three/                            # everything that touches WebGL
+│   ├── SceneManager.ts               # façade — the class React talks to
+│   ├── scene/                        # what the scene holds
+│   │   ├── AssetStreamer.ts          # progressive textures + ISS model after the first frame (doc 05, boot sequence)
+│   │   └── buildScene.ts             # site-only helpers: createHitbox(), createOrbitLine()
+│   ├── camera/                       # camera moves
+│   │   └── CameraDirector.ts         # OrbitControls wrapper + animated focus/reset transitions
+│   ├── picking/                      # pointer → body
+│   │   ├── Picker.ts                 # raycasting: pointer → body id (or null)
+│   │   └── pickData.ts               # typed access to the userData used by picking (bodyId, hitbox, highlight target)
+│   └── effects/                      # post-processing
+│       ├── SunRaysPass.ts            # the Sun's light shafts, a post-processing pass (doc 05)
+│       └── postprocessing.ts         # EffectComposer: scene, light shafts, bloom
 └── react/
-    ├── App.tsx              # state machine: loading | error | ready
-    ├── CanvasHost.tsx       # owns the SceneManager lifecycle (see below)
-    ├── Hud.tsx              # back button, footer (version + credit + attribution), hints
-    ├── NavMenu.tsx          # S21 — top navigation bar: Sun + 8 planets (doc 06)
-    ├── useRoute.ts          # S21 — History API ↔ selectedBodyId sync (doc 06; uses domain/routes)
-    ├── useSolarSystemScene.ts # the React ↔ Three bridge hook (see below)
-    ├── useLayout.ts         # "horizontal" | "vertical" from matchMedia (doc 06)
-    └── styles.css           # plain CSS, no framework (doc 06 has the layout rules); info-panel placement + card sizing
+    ├── App.tsx                       # state machine: loading | error | ready
+    ├── components/                   # one folder per component
+    │   ├── CanvasHost/CanvasHost.tsx # owns the SceneManager lifecycle (see below)
+    │   ├── Hud/Hud.tsx               # back button, footer (version + credit + attribution), hints
+    │   └── NavMenu/NavMenu.tsx       # S21 — top navigation bar: Sun + 8 planets (doc 06)
+    ├── hooks/
+    │   ├── useRoute.ts               # S21 — History API ↔ selectedBodyId sync (doc 06; uses domain/routes)
+    │   ├── useSolarSystemScene.ts    # the React ↔ Three bridge hook (see below)
+    │   └── useLayout.ts              # "horizontal" | "vertical" from matchMedia (doc 06)
+    └── styles/
+        └── styles.css                # plain CSS, no framework (doc 06 has the layout rules); info-panel placement + card sizing
 apps/web/assets-src/         # committed originals, not deployed: textures/ (JPG/PNG) and models/iss.glb (doc 08)
 apps/web/scripts/
 └── build-models.mjs         # assets-src iss.glb → public/models/iss.glb (site) + iss-widget.glb (widget), doc 08; run by dev, build and the widget build
@@ -93,7 +104,7 @@ libs/types/src/
 libs/body-card/src/          # pure TS (domain-like)
 ├── locale.ts                # S20 — SUPPORTED_LOCALES, isLocale(), resolveLocale() (doc 09)
 ├── strings.ts               # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
-├── bodyKind.ts              # isPlanetLike() (re-exported by domain/types.ts)
+├── bodyKind.ts              # isPlanetLike() (re-exported by domain/bodies/types.ts)
 ├── format.ts                # formatInteger(), humanizeOrbitalPeriod(), humanizeRotation(), typeLabel() (doc 06)
 ├── panelContent.ts          # buildPanelContent(body, { parentName, moonNames }, locale) → name, badge, description, facts, fun fact
 ├── texts/                   # the bodies' texts and translations (doc 02, doc 09)
@@ -119,7 +130,7 @@ libs/scene3d/src/            # scene building blocks (no React)
 
 ## Domain layer contracts
 
-### `DisplayBody` (domain/types.ts)
+### `DisplayBody` (domain/bodies/types.ts)
 
 Same shape as the `Body` model of `@solar/types` (import field semantics from doc 02) **plus** precomputed display values filled in by the API mapper:
 
@@ -130,7 +141,7 @@ export interface DisplayBody extends Body {
 }
 ```
 
-### `SolarSystemModel` (domain/solarSystemModel.ts)
+### `SolarSystemModel` (domain/bodies/solarSystemModel.ts)
 
 ```ts
 class SolarSystemModel {
@@ -150,7 +161,7 @@ orbitalAngleDeg  = (angle0 + 360 · simDays / orbitalPeriodDays) mod 360     // 
 rotationAngleDeg = (rot0   + 360 · simDays·24 / rotationPeriodHours) mod 360
 ```
 
-### `SimulationClock` (domain/simulationClock.ts)
+### `SimulationClock` (domain/time/simulationClock.ts)
 
 ```ts
 class SimulationClock {
@@ -167,7 +178,7 @@ class SimulationClock {
 Same layering, applied to these modules:
 
 - `domain/routes.ts` and `@solar/body-card` are pure: no `window`, `navigator`, `history` or React. Strings in, strings out — unit-tested in the node environment.
-- Browser-API access lives in `react/`: `useRoute.ts` is the file touching `history`/`popstate`/`location`; the locale is resolved once at boot via `resolveLocale(navigator.language)` in the react layer and passed down as a plain value.
+- Browser-API access lives in `react/`: `hooks/useRoute.ts` is the file touching `history`/`popstate`/`location`; the locale is resolved once at boot via `resolveLocale(navigator.language)` in the react layer and passed down as a plain value.
 - The nav bar and the router reuse the `focus(bodyId)` / `reset()` path of `useSolarSystemScene` — to the three layer, a menu click is indistinguishable from a canvas click.
 - URL state is *derived from* `selectedBodyId` (the selection's single source of truth): `useRoute` pushes when the selection changes and sets the selection on `popstate`/initial load, with a loop guard (it does not push what popstate just applied).
 
@@ -236,7 +247,7 @@ sequenceDiagram
     B-->>api: BodiesResponse
     Note over api: toBody(): BodyDto → Body
     alt resolved
-        Note over App,api: domain/sceneBodies: Body[] → DisplayBody[]<br/>(adds displayRadius, orbitDisplayRadius via domain/scaling)<br/>new SolarSystemModel(bodies, epochIso)
+        Note over App,api: domain/bodies/sceneBodies: Body[] → DisplayBody[]<br/>(adds displayRadius, orbitDisplayRadius via domain/bodies/scaling)<br/>new SolarSystemModel(bodies, epochIso)
         App->>SM: loadState = "ready" → render CanvasHost → new SceneManager(...)
         Note over SM: builds scene on flat-color texture slots (doc 05) and starts setAnimationLoop
         SM->>AS: start(): 1k maps, then in idle time the ISS model and the 2k maps

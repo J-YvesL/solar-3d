@@ -1,6 +1,6 @@
 # 05 — Three.js Scene Specification
 
-The scene's visual and numeric parameters as currently implemented in `apps/web/src/three/` and `domain/scaling.ts`. The "expected values" tables mirror `scaling.test.ts` and are handy sanity checks when a formula is tuned.
+The scene's visual and numeric parameters as currently implemented in `apps/web/src/three/` and `domain/bodies/scaling.ts`. The "expected values" tables mirror `scaling.test.ts` and are handy sanity checks when a formula is tuned.
 
 ## Renderer & global setup
 
@@ -38,7 +38,7 @@ camera.position.set(0, 160, 320).multiplyScalar(ORBIT_SPREAD);   // (0, 240, 480
   ```
   The spin compensation `+ 180 − poleEclipticLonDeg` cancels the yaw so the sub-solar-longitude invariant of doc 02 (step D, test 11b) is preserved (within the ~2–3° projection error of spinning around a tilted axis — accepted). For the tilt-0 moons (`poleEclipticLonDeg = 0`) the −180° yaw and the +180° spin compensation cancel exactly — nothing changes for them. The sun has **no** tilt group: its mesh keeps plain `rotation.y = degToRad(rotationAngleDeg)`. Sanity check: near a June solstice, Earth's north pole leans toward the Sun and the arctic is entirely on the lit side.
 
-## Scaling formulas (`domain/scaling.ts`) — the "not to scale but proportional" core
+## Scaling formulas (`domain/bodies/scaling.ts`) — the "not to scale but proportional" core
 
 ```ts
 export const EARTH_RADIUS_KM = 6371;
@@ -155,8 +155,8 @@ Two nested groups (yaw first, then inclination) rather than one Euler, which kee
 
 Every body (sun, planets, moons, ISS) gets an **invisible spherical hitbox** so a near-miss still selects it — the ISS GLB is mostly thin trusses and small planets are hard to tap on mobile.
 
-- `createHitbox(bodyId, displayRadius)` in `three/buildScene.ts`: `SphereGeometry(hitboxRadius(displayRadius), 12, 12)` + `MeshBasicMaterial({ visible: false })` — an invisible material is **not rendered but still raycastable** (the Three.js raycaster ignores visibility), so there is zero render cost.
-- `userData`, read and written only through `three/pickData.ts`: `bodyId` (selection), `isHitbox = true` (hit-priority rule, doc 06), `pickTarget` = the body's visual `Object3D` (hover highlight, doc 06).
+- `createHitbox(bodyId, displayRadius)` in `three/scene/buildScene.ts`: `SphereGeometry(hitboxRadius(displayRadius), 12, 12)` + `MeshBasicMaterial({ visible: false })` — an invisible material is **not rendered but still raycastable** (the Three.js raycaster ignores visibility), so there is zero render cost.
+- `userData`, read and written only through `three/picking/pickData.ts`: `bodyId` (selection), `isHitbox = true` (hit-priority rule, doc 06), `pickTarget` = the body's visual `Object3D` (hover highlight, doc 06).
 - Scene-graph placement: child of the body's **anchor** (planets/moons/ISS) or the scene root for the sun — outside the tilt group and the mesh, so GLB normalization scaling and spin don't distort it.
 - Pickability follows the body: `updatePickables()` adds the hitbox exactly when the body's own meshes are pickable (moon/satellite hitboxes only in their parent's focused view).
 
@@ -288,7 +288,7 @@ The Sun has no texture: its surface is procedural, so it is right from the first
 
 The noise and dither GLSL is shared (`shaderChunks.ts`); `timeUniform()` makes a `uTime` uniform that reads the clock by itself. It is plain GLSL, fine under the widget's CSP. The Picker highlights `MeshStandardMaterial` only, so a hovered Sun shows the pointer cursor and no tint.
 
-### Light shafts — site only (`three/SunRaysPass.ts`, `domain/sunRays.ts`)
+### Light shafts — site only (`three/effects/SunRaysPass.ts`, `domain/sunRays.ts`)
 
 Straight rays drawn in screen space, between the `RenderPass` and the bloom. Per frame:
 
@@ -304,11 +304,11 @@ Without post-processing, the widget draws a camera-facing quad through the Sun's
 
 ### Bloom
 
-`UnrealBloomPass(resolution, strength 0.7, radius 0.45, threshold 0.85)`, last pass of the composer (`three/postprocessing.ts`); render via `composer.render()`. The Sun's surface and the foot of the shafts exceed the threshold and glow; textured planets stay mostly below it. If planets visibly glow, raise the threshold to 0.9. `SceneManager.dispose()` disposes each pass, which the composer does not do itself.
+`UnrealBloomPass(resolution, strength 0.7, radius 0.45, threshold 0.85)`, last pass of the composer (`three/effects/postprocessing.ts`); render via `composer.render()`. The Sun's surface and the foot of the shafts exceed the threshold and glow; textured planets stay mostly below it. If planets visibly glow, raise the threshold to 0.9. `SceneManager.dispose()` disposes each pass, which the composer does not do itself.
 
 ## Boot sequence (site)
 
-The site draws its first frame as soon as `/api/bodies` answers; no asset is waited for (doc 04, "App boot"). `SceneManager` builds the scene on **texture slots** (`createTextureSlots()`, doc 08): one texture per name, a 1×1 pixel of the body's flat `color` until its image arrives (transparent black for Saturn's ring, the night lights and the clouds, which therefore show nothing yet). The ISS starts as its S23 sphere. Its `AssetStreamer` (`three/AssetStreamer.ts`) then:
+The site draws its first frame as soon as `/api/bodies` answers; no asset is waited for (doc 04, "App boot"). `SceneManager` builds the scene on **texture slots** (`createTextureSlots()`, doc 08): one texture per name, a 1×1 pixel of the body's flat `color` until its image arrives (transparent black for Saturn's ring, the night lights and the clouds, which therefore show nothing yet). The ISS starts as its S23 sphere. Its `AssetStreamer` (`three/scene/AssetStreamer.ts`) then:
 
 1. loads the **1k** maps of every textured body (`<name>-1k.webp`) and the ring, in parallel — `moon`, `charon`, `earth-night` and `earth-clouds` are deferred (only seen up close);
 2. in idle time (`requestIdleCallback`, `setTimeout` where it is missing): the ISS model (`GLTFLoader` and the meshopt decoder are separate chunks), swapped for the sphere (same tilt group, spin and hitbox), then every map at **2k**, two at a time;
@@ -402,7 +402,7 @@ Shader effects cannot run on the simulated time, which is real time: far too slo
 
 For the **focused body = Earth only**, step 1's direction `normalize(currentCamPos − targetPos)` is replaced with the outward direction of the visitor's own timezone meridian, so clicking Earth lands the camera in front of *their* region (and, when it is night for them, in front of their S14 city lights). Everything else in the transition — `dist`, the 1.2 s ease, the half-screen view offset (step 3), the moving-target tracking (step 4) — is unchanged; only the direction differs, and only for Earth.
 
-1. **Visitor longitude** (degrees east), from the same browser timezone the InfoPanel surfaces as local time (doc 06): `Lv = −(new Date().getTimezoneOffset()) / 60 × 15`. (`getTimezoneOffset()` is minutes *west* of UTC, hence the minus; Paris in summer → +30°.) Implemented as the pure `domain/visitorLongitude.ts` function `visitorLongitudeDeg()`, unit-tested.
+1. **Visitor longitude** (degrees east), from the same browser timezone the InfoPanel surfaces as local time (doc 06): `Lv = −(new Date().getTimezoneOffset()) / 60 × 15`. (`getTimezoneOffset()` is minutes *west* of UTC, hence the minus; Paris in summer → +30°.) Implemented as the pure `domain/time/visitorLongitude.ts` function `visitorLongitudeDeg()`, unit-tested.
 2. **Sub-solar longitude** at focus time, from the API state (doc 02 step D, test 11b): `Lss = (orbitalAngleDeg + 180 − rotationAngleDeg) mod 360`, via `model.stateAt('earth', simDays)`. Its meridian faces the Sun — i.e. world direction `dSun = normalize(−P)`, where `P` is Earth's world position (the Sun sits at the origin).
 3. **Rotate** `dSun` around world **+Y** by `Δ = Lv − Lss` to get the visitor meridian's outward direction: `dV = makeRotationY(Δ·π/180) · dSun`. Axial tilt is ignored here (simplification: it shifts the framed meridian by a few degrees at most).
 4. `endCamPos = P + dV · dist` — the `y ≥ 0.25·dist` clamp is **skipped** when a `focusDirection` is provided. The clamp keeps the generic path from going below the ecliptic, whereas applied to a near-horizontal meridian direction it would push the camera toward the north pole instead of facing the equator.

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { MutableRefObject } from "react";
-import type { SolarSystemModel } from "#src/domain/solarSystemModel";
+import type { SolarSystemModel } from "#src/domain/bodies/solarSystemModel";
 import { SceneManager } from "#src/three/SceneManager";
 
 interface Props {
