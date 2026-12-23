@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { pathForBody, bodyIdFromPath } from "../domain/routes";
+import { pathForBody, bodyIdFromPath } from "#src/domain/routes";
 
 interface Params {
   validIds: ReadonlySet<string>;

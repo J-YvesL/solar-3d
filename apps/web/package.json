@@ -3,6 +3,9 @@
   "version": "2.4.3",
   "private": true,
   "type": "module",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
   "scripts": {
     "dev": "node scripts/build-models.mjs && vite",
     "build": "node scripts/build-models.mjs && vite build",

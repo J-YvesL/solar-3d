@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchBodies } from "../api/client";
-import { toSceneBodies } from "../domain/sceneBodies";
+import { fetchBodies } from "#src/api/client";
+import { toSceneBodies } from "#src/domain/sceneBodies";
 import type { Locale } from "@solar/types";
 import { resolveLocale, t, panelContextFor } from "@solar/body-card";
-import { SolarSystemModel } from "../domain/solarSystemModel";
+import { SolarSystemModel } from "#src/domain/solarSystemModel";
 import { InfoPanel } from "@solar/body-card/react";
 import { CanvasHost } from "./CanvasHost";
 import { Hud } from "./Hud";

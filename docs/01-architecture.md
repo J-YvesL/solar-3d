@@ -41,7 +41,7 @@ solar-3d/
     └── worker-kit/           # @solar/worker-kit — runtime pieces of both Workers (logger, rate limit, ISS TLE source)
 ```
 
-Each package has its own `package.json`, `tsconfig.json` and `eslint.config.mjs` (`eslint.config.js` for the site), built on the root `eslint.base.mjs`. `apps/mcp/widget/` and `apps/mcp/preview/` have their own `tsconfig.json` (DOM code beside the Worker).
+Each package has its own `package.json`, `tsconfig.json` and `eslint.config.mjs`, built on the root `eslint.base.mjs`. `apps/mcp/widget/` and `apps/mcp/preview/` have their own `tsconfig.json` (DOM code beside the Worker).
 
 ### pnpm-workspace.yaml
 

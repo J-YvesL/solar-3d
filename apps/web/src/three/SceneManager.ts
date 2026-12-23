@@ -1,15 +1,15 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { SimulationClock, SIM_DAYS_PER_REAL_SECOND } from "../domain/simulationClock";
-import type { SolarSystemModel } from "../domain/solarSystemModel";
+import { SimulationClock, SIM_DAYS_PER_REAL_SECOND } from "#src/domain/simulationClock";
+import type { SolarSystemModel } from "#src/domain/solarSystemModel";
 import {
   isPlanetLike,
   orbitsPlanet,
   planetSystemId,
   type DisplayBody,
   type Layout,
-} from "../domain/types";
+} from "#src/domain/types";
 import {
   AnimationTime,
   createBodyObject,
@@ -25,7 +25,7 @@ import {
   setOrbitPosition,
   spinRadians,
 } from "@solar/scene3d";
-import { ORBIT_SPREAD } from "../domain/scaling";
+import { ORBIT_SPREAD } from "#src/domain/scaling";
 import { AssetStreamer } from "./AssetStreamer";
 import {
   MOON_ORBIT_OPACITY,
@@ -39,7 +39,7 @@ import {
   SYSTEM_MAX_DISTANCE,
   SYSTEM_MIN_DISTANCE,
 } from "./CameraDirector";
-import { visitorLongitudeDeg } from "../domain/visitorLongitude";
+import { visitorLongitudeDeg } from "#src/domain/visitorLongitude";
 import { createComposer } from "./postprocessing";
 import { setPickTarget } from "./pickData";
 import { Picker } from "./Picker";

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SolarSystemModel } from "../domain/solarSystemModel";
-import type { SceneManager } from "../three/SceneManager";
-import { orbitsPlanet, type Layout } from "../domain/types";
+import type { SolarSystemModel } from "#src/domain/solarSystemModel";
+import type { SceneManager } from "#src/three/SceneManager";
+import { orbitsPlanet, type Layout } from "#src/domain/types";
 
 export function useSolarSystemScene(model: SolarSystemModel | null, layout: Layout) {
   const sceneRef = useRef<SceneManager | null>(null);

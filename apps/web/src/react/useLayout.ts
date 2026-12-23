@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Layout } from "../domain/types";
+import type { Layout } from "#src/domain/types";
 
 /** Subscribe to a media query and return its current match (doc 06). */
 function useMediaQuery(query: string): boolean {

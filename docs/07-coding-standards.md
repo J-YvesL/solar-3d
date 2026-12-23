@@ -25,7 +25,7 @@ The conventions the codebase follows today. They exist to keep the code consiste
 - TypeScript is pinned to `~6.0.3`: `typescript-eslint` 8 supports versions below 6.1 only.
 - TypeScript 6 no longer loads installed `@types/*` packages by itself: a package that needs global types lists them in `types` (`node` for `apps/api` and `apps/mcp`, `vite/client` for the site and the widget, which also covers CSS imports). `libs/body-card` has no Vite and declares its CSS imports in `src/css.d.ts`.
 - Apart from `types`, the backend uses the base settings unchanged (wrangler/esbuild bundle the Worker, tsx runs `src/dev.ts`). Backend code runs on Cloudflare Workers, so `node:*` imports are confined to `src/dev.ts` (the Node-only local entry).
-- In `apps/api`, a file of another folder is imported through the `#src/*` alias (`#src/utils/router`), a file of the same folder with `./`. The alias is the `imports` field of `package.json`, which TypeScript, tsx, Vitest and wrangler all resolve without further configuration. Imports go from the most general to the most specific: `node:*`, npm packages, `@solar/*`, then the app's own files.
+- In the apps (`web`, `api`, `mcp`), a file of another folder is imported through the `#src/*` alias (`#src/utils/router`), a file of the same folder with `./`. The alias is the `imports` field of `package.json`, which TypeScript, tsx, Vite, Vitest and wrangler all resolve without further configuration. It only resolves `.ts` files: the site imports `.tsx` and CSS files by relative path. Imports go from the most general to the most specific: `node:*`, npm packages, `@solar/*`, then the app's own files.
 - The code has no `any`, no `as unknown as`, no `@ts-ignore`/`@ts-expect-error`; types are modeled instead.
 - Non-null assertions (`!`) are avoided; the one current use is `containerRef.current!` in `CanvasHost` right after mount.
 - Public functions/classes of `domain/` and `ephemeris/` carry JSDoc with units in the description (`/** Orbital angle in degrees, [0, 360). */`).
@@ -40,18 +40,20 @@ The conventions the codebase follows today. They exist to keep the code consiste
 
 ## ESLint
 
-Each package has a flat config (`eslint.config.mjs`, `eslint.config.js` for the site) built on the root `eslint.base.mjs`.
+Each package has a flat config (`eslint.config.mjs`) built on the root `eslint.base.mjs`.
 
 - Base for every package: `@eslint/js` recommended + `typescript-eslint` recommended + `eslint-config-prettier`; `restrict(files, patterns)` adds a `no-restricted-imports` override.
 - Libs and the Workers encode their "may import" rules (doc 01): no `three`/`react` in the pure libs and the Worker sources, no `react` in `@solar/scene3d` and the widget's `scene/`, the pure entry of `@solar/body-card` never imports its `react/`. An app cannot import another app: no app lists one in its dependencies.
 - The site and the widget add `eslint-plugin-react-hooks` (recommended rules) and `@typescript-eslint/no-unused-vars` with `_`-prefixed names ignored.
-- The site's layer boundaries (doc 04) are encoded as `no-restricted-imports` overrides per directory:
+- The site's layer boundaries (doc 04) are encoded per directory, at any depth, for relative and `#src/` imports alike:
 
 | Files | Restricted imports |
 |---|---|
-| `src/domain/**` | `three`, `react`, `react-dom`, `../three/*`, `../react/*`, `../api/*` |
-| `src/three/**` | `react`, `react-dom`, `../react/*` |
-| `src/api/**` | `three`, `react`, `react-dom`, `../three/*`, `../react/*` |
+| `src/domain/**` | `three`, `react`, `react-dom`, the `three/`, `react/` and `api/` layers |
+| `src/three/**` | `react`, `react-dom`, the `react/` layer |
+| `src/api/**` | `three`, `react`, `react-dom`, the `three/` and `react/` layers |
+
+The shared `THREE` and `REACT` presets match any path segment of that name, so they cover the `three/` and `react/` folders as well as the npm packages (`REACT` also refuses `@solar/body-card/react` in these three folders); only `api/` needs its own pattern, in `domain/`.
 
 ## Prettier
 

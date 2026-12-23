@@ -1,5 +1,5 @@
-import type { SolarSystemModel } from "../domain/solarSystemModel";
-import { isPlanetLike, planetSystemId } from "../domain/types";
+import type { SolarSystemModel } from "#src/domain/solarSystemModel";
+import { isPlanetLike, planetSystemId } from "#src/domain/types";
 
 interface Props {
   model: SolarSystemModel;

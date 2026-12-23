@@ -4,7 +4,8 @@ Vite + React + Three.js single-page app: the whole solar system in 3D, a focused
 
 - Entry: `src/main.tsx` → `src/react/App.tsx`. Data: one `GET /api/bodies?lang=` per page load (`src/api/client.ts`).
 - Commands: `pnpm --filter @solar/web dev` (:5173, proxies `/api` to :3001 — run the API too, or `pnpm dev` at the root), `build`, `test`, `lint`, `typecheck`. `build:models` regenerates `public/models/iss.glb` (site) and `iss-widget.glb` (MCP widget) from `assets-src/models/iss.glb` (run by `dev`, `build` and the widget build).
-- Layers `domain/` → `three/` / `api/` → `react/`, enforced by `eslint.config.js`: rules and contracts in doc 04 (also the `SceneManager` API and the React ↔ Three bridge). Scene parameters: doc 05. Interactions, CSS, routing: doc 06.
+- Layers `domain/` → `three/` / `api/` → `react/`, enforced by `eslint.config.mjs`: rules and contracts in doc 04 (also the `SceneManager` API and the React ↔ Three bridge). Scene parameters: doc 05. Interactions, CSS, routing: doc 06.
+- `#src/*` is the alias of `src/*`, used for imports of a `.ts` file that go up a folder; `.tsx` and CSS imports stay relative (doc 07).
 - Shared with the MCP widget through libs only: card texts and `InfoPanel` from `@solar/body-card`, meshes and loaders from `@solar/scene3d`. Change those in the lib, not here, so the site and the widget never diverge.
 
 ## Pitfalls

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { hitboxRadius } from "../domain/scaling";
+import { hitboxRadius } from "#src/domain/scaling";
 import { markHitbox } from "./pickData";
 
 // Site-only scene helpers (picking hitboxes, orbit lines). The body meshes, rings,

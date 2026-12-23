@@ -15,7 +15,7 @@ import {
   shaftRect,
   shaftStrength,
   type PixelRect,
-} from "../domain/sunRays";
+} from "#src/domain/sunRays";
 
 /** Brightness of the shafts (doc 05, "Light shafts"). */
 const SHAFT_INTENSITY = 2;
