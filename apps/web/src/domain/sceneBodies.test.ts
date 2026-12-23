@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BodyDto } from "@solar/types";
+import type { Body } from "@solar/types";
 import {
   displayRadius,
   moonOrbitDisplayRadius,
@@ -8,7 +8,7 @@ import {
 } from "./scaling";
 import { toSceneBodies } from "./sceneBodies";
 
-function dto(id: string, overrides: Partial<BodyDto> = {}): BodyDto {
+function body(id: string, overrides: Partial<Body> = {}): Body {
   return {
     id,
     name: id,
@@ -32,21 +32,21 @@ function dto(id: string, overrides: Partial<BodyDto> = {}): BodyDto {
 }
 
 const moon = (id: string, parentId: string, semiMajorAxisKm: number) =>
-  dto(id, { type: "moon", parentId, semiMajorAxisKm, radiusKm: 1000 });
+  body(id, { type: "moon", parentId, semiMajorAxisKm, radiusKm: 1000 });
 
 describe("toSceneBodies", () => {
   const bodies = toSceneBodies([
-    dto("sun", { type: "star", radiusKm: 695_700, semiMajorAxisKm: null }),
-    dto("earth"),
+    body("sun", { type: "star", radiusKm: 695_700, semiMajorAxisKm: null }),
+    body("earth"),
     moon("moon", "earth", 384_400),
-    dto("iss", { type: "satellite", parentId: "earth", semiMajorAxisKm: 6_796, radiusKm: 0.055 }),
-    dto("mars", { semiMajorAxisKm: 227_939_200, radiusKm: 3390 }),
+    body("iss", { type: "satellite", parentId: "earth", semiMajorAxisKm: 6_796, radiusKm: 0.055 }),
+    body("mars", { semiMajorAxisKm: 227_939_200, radiusKm: 3390 }),
     moon("deimos", "mars", 23_460),
     moon("phobos", "mars", 9_376),
   ]);
   const byId = (id: string) => bodies.find((b) => b.id === id)!;
 
-  it("keeps the DTO fields and adds the display radius of each body", () => {
+  it("keeps the body fields and adds the display radius of each body", () => {
     expect(byId("mars").name).toBe("mars");
     expect(byId("earth").displayRadius).toBe(displayRadius(6371, "planet", "earth"));
   });

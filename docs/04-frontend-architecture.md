@@ -12,7 +12,7 @@ flowchart LR
 
 - `domain/` is pure TypeScript + `@solar/types` types and `@solar/body-card`; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
 - `three/` imports `domain/`, `@solar/scene3d` and the `three` npm package, and no React.
-- `api/` imports `@solar/types`, `@solar/body-card` and `domain/` (to build domain objects from DTOs).
+- `api/` imports `@solar/types`, `@solar/body-card` and `domain/`; its `mappers.ts` turns the DTOs into the `Body` model, so no other layer handles a DTO.
 - `react/` imports everything else, including `@solar/body-card/react`; it is the only site layer that uses `react` / `react-dom`.
 - The widget is not part of the site: it lives in the MCP app (`apps/mcp/widget/`), so it can only share code with the site through the libs (`@solar/types`, `@solar/body-card`, `@solar/body-card/react`, `@solar/scene3d`), plus the `three` npm package and `@modelcontextprotocol/ext-apps`. Inside it, `scene/` holds the WebGL code and no React, like the site's `three/`.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
@@ -25,10 +25,11 @@ flowchart LR
 apps/web/src/
 ├── main.tsx                 # ReactDOM.createRoot(...).render(<App />)
 ├── api/
-│   └── client.ts            # fetchBodies(lang): Promise<BodiesResponse> ; throws ApiError on !ok (lang: doc 09)
+│   ├── mappers.ts           # toBody(dto): BodyDto → Body; the other layers never see a DTO
+│   └── client.ts            # fetchBodies(lang): Promise<BodiesSnapshot> (epochIso, Body[]) ; throws ApiError on !ok (lang: doc 09)
 ├── domain/                  # pure business logic — unit-testable without a browser
-│   ├── types.ts             # Body (domain model), Layout = "horizontal" | "vertical"; re-exports the body-kind rules of @solar/body-card
-│   ├── sceneBodies.ts       # toSceneBodies(dtos): BodyDto[] → Body[] with display and orbit radii (doc 05)
+│   ├── types.ts             # DisplayBody (domain model), Layout = "horizontal" | "vertical"; re-exports the body-kind rules of @solar/body-card
+│   ├── sceneBodies.ts       # toSceneBodies(bodies): Body[] → DisplayBody[] with display and orbit radii (doc 05)
 │   ├── solarSystemModel.ts  # SolarSystemModel class (see below)
 │   ├── scaling.ts           # displayRadius(), orbitDisplayRadius(), moonOrbitDisplayRadius(), satelliteOrbitDisplayRadius() (S23), ORBIT_SPREAD — formulas in doc 05
 │   ├── simulationClock.ts   # SimulationClock class (see below)
@@ -86,8 +87,9 @@ From the libs (doc 01), shared with the MCP side:
 
 ```
 libs/types/src/
-├── showBody.ts              # ShowBodyResult — the show_body structuredContent (MCP tool → widget)
-└── panel.ts, locale.ts      # PanelContent / Fact, Locale
+├── models/                  # Body, Locale, PanelContent / Fact
+└── dto/                     # BodiesResponse (API → site), ShowBodyResult and WhereIsIssResult (MCP tools → widget); the zod
+                             # schemas beside the /api DTOs are a separate entry, @solar/types/dto, not imported by the site
 libs/body-card/src/          # pure TS (domain-like)
 ├── locale.ts                # S20 — SUPPORTED_LOCALES, isLocale(), resolveLocale() (doc 09)
 ├── strings.ts               # S20 — UI dictionaries + t(locale, key, params?) (doc 09)
@@ -117,12 +119,12 @@ libs/scene3d/src/            # scene building blocks (no React)
 
 ## Domain layer contracts
 
-### `Body` (domain/types.ts)
+### `DisplayBody` (domain/types.ts)
 
-Same shape as `BodyDto` (import field semantics from doc 02) **plus** precomputed display values filled in by the API mapper:
+Same shape as the `Body` model of `@solar/types` (import field semantics from doc 02) **plus** precomputed display values filled in by the API mapper:
 
 ```ts
-export interface Body extends BodyDto {
+export interface DisplayBody extends Body {
   displayRadius: number;       // scaling.displayRadius(radiusKm, type)
   orbitDisplayRadius: number | null; // planets: orbitDisplayRadius(a); moons: moonOrbitDisplayRadius(parent, index)
 }
@@ -132,10 +134,10 @@ export interface Body extends BodyDto {
 
 ```ts
 class SolarSystemModel {
-  constructor(bodies: Body[], epochIso: string)
-  get bodies(): readonly Body[]
-  byId(id: string): Body | undefined
-  childrenOf(id: string): Body[]              // moons of a planet, ordered by semiMajorAxisKm
+  constructor(bodies: DisplayBody[], epochIso: string)
+  get bodies(): readonly DisplayBody[]
+  byId(id: string): DisplayBody | undefined
+  childrenOf(id: string): DisplayBody[]       // moons of a planet, ordered by semiMajorAxisKm
   /** Angular state extrapolated to `simDaysSinceEpoch` after the API epoch. */
   stateAt(id: string, simDaysSinceEpoch: number): { orbitalAngleDeg: number; rotationAngleDeg: number }
 }
@@ -232,8 +234,9 @@ sequenceDiagram
     App->>api: fetchBodies(locale)
     api->>B: GET /api/bodies?lang=
     B-->>api: BodiesResponse
+    Note over api: toBody(): BodyDto → Body
     alt resolved
-        Note over App,api: domain/sceneBodies: BodyDto[] → Body[]<br/>(adds displayRadius, orbitDisplayRadius via domain/scaling)<br/>new SolarSystemModel(bodies, epochIso)
+        Note over App,api: domain/sceneBodies: Body[] → DisplayBody[]<br/>(adds displayRadius, orbitDisplayRadius via domain/scaling)<br/>new SolarSystemModel(bodies, epochIso)
         App->>SM: loadState = "ready" → render CanvasHost → new SceneManager(...)
         Note over SM: builds scene on flat-color texture slots (doc 05) and starts setAnimationLoop
         SM->>AS: start(): 1k maps, then in idle time the ISS model and the 2k maps

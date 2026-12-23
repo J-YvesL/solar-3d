@@ -1,9 +1,10 @@
-import type { BodyDto, Locale } from "@solar/types";
+import type { BodiesResponse, Body, Locale } from "@solar/types";
+import { toBody } from "./mappers";
 
-/** What the site reads of `GET /api/bodies` (schema: apps/api/src/schemas/bodies.ts). */
-export interface BodiesResponse {
+/** The bodies at an instant. */
+export interface BodiesSnapshot {
   epochIso: string;
-  bodies: BodyDto[];
+  bodies: Body[];
 }
 
 export class ApiError extends Error {
@@ -17,8 +18,9 @@ export class ApiError extends Error {
 }
 
 /** Fetches the current bodies snapshot from the API. Throws ApiError on non-OK response. */
-export async function fetchBodies(lang: Locale): Promise<BodiesResponse> {
+export async function fetchBodies(lang: Locale): Promise<BodiesSnapshot> {
   const response = await fetch(`/api/bodies?lang=${lang}`);
   if (!response.ok) throw new ApiError(`HTTP ${response.status}`, response.status);
-  return response.json() as Promise<BodiesResponse>;
+  const dto = (await response.json()) as BodiesResponse;
+  return { epochIso: dto.epochIso, bodies: dto.bodies.map(toBody) };
 }

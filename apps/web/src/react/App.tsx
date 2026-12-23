@@ -47,10 +47,10 @@ export function App() {
     // The scene starts as soon as the API answers; textures and the ISS model stream in
     // afterwards (SceneManager's AssetStreamer, doc 05).
     fetchBodies(locale)
-      .then((response) => {
+      .then((snapshot) => {
         if (cancelled) return;
-        const bodies = toSceneBodies(response.bodies);
-        const model = new SolarSystemModel(bodies, response.epochIso);
+        const bodies = toSceneBodies(snapshot.bodies);
+        const model = new SolarSystemModel(bodies, snapshot.epochIso);
         setState({ phase: "ready", model });
       })
       .catch((err: unknown) => {
