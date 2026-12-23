@@ -52,17 +52,22 @@ apps/web/src/
 │       ├── SunRaysPass.ts            # the Sun's light shafts, a post-processing pass (doc 05)
 │       └── postprocessing.ts         # EffectComposer: scene, light shafts, bloom
 └── react/
-    ├── App.tsx                       # state machine: loading | error | ready
-    ├── components/                   # one folder per component
-    │   ├── CanvasHost/CanvasHost.tsx # owns the SceneManager lifecycle (see below)
-    │   ├── Hud/Hud.tsx               # back button, footer (version + credit + attribution), hints
-    │   └── NavMenu/NavMenu.tsx       # S21 — top navigation bar: Sun + 8 planets (doc 06)
+    ├── App.tsx                       # assembly: the hooks, then the loading screen, the error screen or the views
+    ├── components/                   # one folder per component, each .tsx importing its own CSS
+    │   ├── BodyPanel/                # BodyPanel.tsx: InfoPanel (@solar/body-card/react) for a body; bodyPanel.css: its placement and card sizing
+    │   ├── CanvasHost/               # CanvasHost.tsx: owns the SceneManager lifecycle (see below); canvasHost.css
+    │   ├── ErrorScreen/              # ErrorScreen.tsx: load failure with the retry button; errorScreen.css
+    │   ├── Hud/                      # Hud.tsx: back button, footer (version + credit + attribution), hints; hud.css
+    │   ├── LoadingScreen/            # LoadingScreen.tsx: pulsing loading line; loadingScreen.css
+    │   └── NavMenu/                  # NavMenu.tsx: S21 — top navigation bar: Sun + 8 planets (doc 06); navMenu.css
     ├── hooks/
+    │   ├── useBodies.ts              # loads the bodies into the SolarSystemModel: loading | error | ready, retry
     │   ├── useRoute.ts               # S21 — History API ↔ selectedBodyId sync (doc 06; uses domain/routes)
     │   ├── useSolarSystemScene.ts    # the React ↔ Three bridge hook (see below)
     │   └── useLayout.ts              # "horizontal" | "vertical" from matchMedia (doc 06)
-    └── styles/
-        └── styles.css                # plain CSS, no framework (doc 06 has the layout rules); info-panel placement + card sizing
+    └── styles/                       # plain CSS, no framework (doc 06 has the layout rules)
+        ├── base.css                  # reset, html and body; imported first by App.tsx
+        └── screenCenter.css          # centered column shared by the loading and error screens
 apps/web/assets-src/         # committed originals, not deployed: textures/ (JPG/PNG) and models/iss.glb (doc 08)
 apps/web/scripts/
 └── build-models.mjs         # assets-src iss.glb → public/models/iss.glb (site) + iss-widget.glb (widget), doc 08; run by dev, build and the widget build
@@ -235,7 +240,7 @@ function CanvasHost({ sceneRef, model, onSelect, onClear, onSceneReady }: Props)
 
 ```mermaid
 sequenceDiagram
-    participant App as App.tsx (react)
+    participant App as App.tsx + useBodies (react)
     participant api as api/client
     participant B as API Worker
     participant SM as SceneManager (three)

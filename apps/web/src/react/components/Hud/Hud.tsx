@@ -1,5 +1,6 @@
 import type { Locale } from "@solar/types";
 import { TEXTURES_CREDIT, t } from "@solar/body-card";
+import "./hud.css";
 
 interface Props {
   focused: boolean;

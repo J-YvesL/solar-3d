@@ -1,5 +1,5 @@
 /* Body viewer page (MCP App view of show_body). The card look comes from @solar/body-card
-   (infoPanel.css); this file places the 3D view and the card, as styles.css does on the site.
+   (infoPanel.css); this file places the 3D view and the card, as bodyPanel.css does for the card on the site.
    Page, status line and footer: ../shared/widget.css. */
 
 .widget {
@@ -38,7 +38,7 @@
   inset: 0;
 }
 
-/* Card sizing, same bounds as the site (styles.css). */
+/* Card sizing, same bounds as the site (bodyPanel.css). */
 .info-panel {
   width: 100%;
   max-width: 480px;

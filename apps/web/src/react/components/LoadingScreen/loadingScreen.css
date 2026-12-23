@@ -1,0 +1,16 @@
+/* ── Loading screen ──────────────────────────────── */
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.loading-text {
+  font-size: 1.2rem;
+  animation: pulse 1.6s ease-in-out infinite;
+}

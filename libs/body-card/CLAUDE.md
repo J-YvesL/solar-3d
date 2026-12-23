@@ -14,4 +14,4 @@ The single source of the texts shown about a body, on the site, in the MCP widge
 ## Pitfalls
 
 - Never import `./react` from the pure entry: the Workers would bundle React (lint blocks it).
-- Placement and size of the card belong to the host page (site `styles.css`, widget `widget.css`), not to `infoPanel.css`.
+- Placement and size of the card belong to the host page (site `bodyPanel.css`, widget `bodyViewer.css`), not to `infoPanel.css`.

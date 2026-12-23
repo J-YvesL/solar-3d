@@ -1,0 +1,53 @@
+/* ── Info panel (focused view) ───────────────────── */
+
+/* Horizontal (desktop) — default. */
+.info-panel {
+  position: fixed;
+  top: 44px; /* below nav bar */
+  right: 0;
+  bottom: 0;
+  width: 50vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Card sizing on the site; the card look itself is in @solar/body-card (react/infoPanel.css). */
+.info-card {
+  max-width: 480px;
+  width: 85%;
+  max-height: min(85vh, calc(100vh - 92px)); /* above the footer, even in a short window */
+}
+
+/* Vertical (mobile / portrait). */
+@media (max-width: 768px), (orientation: portrait) {
+  .info-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 50vh;
+    align-items: flex-start;
+  }
+
+  .info-card {
+    width: 92%;
+    max-width: none;
+    max-height: min(46vh, calc(50vh - 48px)); /* leaves room for the two-line footer */
+    margin-top: 8px;
+  }
+}
+
+/* A phone held sideways, wide enough for the side-by-side layout: card above the footer.
+   Narrower ones use the vertical layout above, which already clears it. */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 769px) {
+  .info-panel {
+    bottom: 28px;
+  }
+
+  .info-card {
+    max-height: calc(100vh - 88px);
+  }
+}

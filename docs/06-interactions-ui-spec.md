@@ -19,7 +19,7 @@ On `pointermove` (throttled to one raycast per frame max): if over a pickable bo
 
 > The Picker owns `material.emissive` for every pickable `MeshStandardMaterial`, writing `0x222222`/`0x000000` for hover and resetting to `0x000000` on focus. Earth's night lights (doc 05, story S14) are therefore **not** carried by `material.emissive`/`emissiveMap` — they are added to `totalEmissiveRadiance` through a separate `uNightMap` sampler so the two never collide (focusing Earth, which blacks out `emissive`, leaves the city lights on).
 
-## Selection state machine (React, `App.tsx`)
+## Selection state machine (React: `App.tsx`, loading states from `hooks/useBodies.ts`)
 
 ```mermaid
 stateDiagram-v2
@@ -107,7 +107,7 @@ Panel mount/unmount animation: fade + 12 px slide (CSS transition, 200 ms).
 
 ## InfoPanel content (`@solar/body-card/react`, `InfoPanel.tsx`)
 
-The component and its card look (`infoPanel.css`) live in `@solar/body-card` (React entry) so the MCP widget shows the same panel; the texts come from `buildPanelContent()` in `@solar/body-card`, which the `show_body` text uses too. The site adds only the placement and card sizing (`react/styles/styles.css`).
+The component and its card look (`infoPanel.css`) live in `@solar/body-card` (React entry) so the MCP widget shows the same panel; the texts come from `buildPanelContent()` in `@solar/body-card`, which the `show_body` text uses too. The site adds only the placement and card sizing (`react/components/BodyPanel/bodyPanel.css`).
 
 Card style: `background: rgba(10, 14, 24, 0.82); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; color: #E8EDF4; padding: 24px;`.
 

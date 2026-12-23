@@ -1,0 +1,21 @@
+/* ── Error screen ────────────────────────────────── */
+
+.error-detail {
+  font-size: 0.85rem;
+  color: #888;
+}
+
+.retry-btn {
+  margin-top: 8px;
+  padding: 8px 20px;
+  background: transparent;
+  border: 1px solid #555;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.retry-btn:hover {
+  border-color: #aaa;
+}

@@ -1,5 +1,6 @@
 import type { SolarSystemModel } from "#src/domain/bodies/solarSystemModel";
 import { isPlanetLike, planetSystemId } from "#src/domain/bodies/types";
+import "./navMenu.css";
 
 interface Props {
   model: SolarSystemModel;

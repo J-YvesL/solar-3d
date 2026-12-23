@@ -1,0 +1,6 @@
+/* ── Canvas host ─────────────────────────────────── */
+
+.canvas-host {
+  position: fixed;
+  inset: 0;
+}

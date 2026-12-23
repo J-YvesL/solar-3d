@@ -32,7 +32,7 @@ The conventions the codebase follows today. They exist to keep the code consiste
 
 ## Naming
 
-- Files: `camelCase.ts` for modules, `PascalCase.ts(x)` for a file exporting a single class/component.
+- Files: `camelCase.ts` for modules, `PascalCase.ts(x)` for a file exporting a single class/component; a component's CSS sits next to it in camelCase (`navMenu.css`).
 - In the API's route folders (`apps/api/src/routes/<name>/`), files are `<name>.<role>.ts`: `bodies.routes.ts`, `bodies.handlers.ts`, `bodies.schemas.ts`, `bodies.mappers.ts`.
 - Body ids: lowercase ASCII (`"earth"`, `"io"`) — the ids of doc 03; the UI displays `name`, not the id.
 - Constants: `SCREAMING_SNAKE_CASE`, defined next to their domain (`SIM_DAYS_PER_REAL_SECOND` lives in `domain/time/simulationClock.ts`).
