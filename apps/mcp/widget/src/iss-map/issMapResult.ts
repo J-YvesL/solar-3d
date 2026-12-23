@@ -1,4 +1,4 @@
-import type { TleElements, WhereIsIssResult } from "@solar/contracts";
+import type { TleElements, WhereIsIssResult } from "@solar/types";
 import {
   issGroundPoint,
   issGroundTrack,

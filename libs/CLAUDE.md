@@ -4,7 +4,7 @@ A lib is only a dependency: never deployed, never importing an app. Libs are con
 
 | Lib | Package | In one line |
 |---|---|---|
-| `contracts/` | `@solar/contracts` | Data shapes exchanged between the apps; types only |
+| `types/` | `@solar/types` | Shared types: the models and the DTOs; the DTOs' zod schemas in `/dto` |
 | `body-card/` | `@solar/body-card` | Everything a body's card says (texts, translations, formatters, card content); React card in `/react` |
 | `scene3d/` | `@solar/scene3d` | Three.js building blocks shared by the site and the widget |
 | `ephemeris/` | `@solar/ephemeris` | Where the bodies are at an instant: body tables, Kepler, rotation, ISS TLE math; pure |
@@ -13,8 +13,8 @@ A lib is only a dependency: never deployed, never importing an app. Libs are con
 Dependency graph (arrow = "depends on"), acyclic — keep it so:
 
 ```
-contracts ← body-card ← ephemeris ← worker-kit
-contracts ← scene3d
+types ← body-card ← ephemeris ← worker-kit
+types ← scene3d
 ```
 
 What each lib exports and may import: doc 01, "Libs" (the table there is the reference; each lib's `eslint.config.mjs` enforces its column).

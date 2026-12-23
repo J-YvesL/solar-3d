@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import type { BodyDto, ShowBodyResult, SunOrbit, Locale, PanelContent } from "@solar/contracts";
+import type { BodyDto, ShowBodyResult, SunOrbit, Locale, PanelContent } from "@solar/types";
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,

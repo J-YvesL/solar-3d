@@ -1,4 +1,4 @@
-import type { BodyInfo } from "@solar/contracts";
+import type { BodyInfo } from "@solar/types";
 
 export const localizedBodies: Record<string, { name: string; info: BodyInfo }> = {
   sun: {

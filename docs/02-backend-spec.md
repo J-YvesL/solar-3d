@@ -73,8 +73,8 @@ Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 20
 
 | Tool | Input | Result |
 |---|---|---|
-| `where_is_iss` | `date?` (ISO 8601) | `structuredContent` = `WhereIsIssResult` (`@solar/contracts`): ISS ground point (latitude, longitude, altitude, speed, period) and TLE provenance, `live` (no date asked), the TLE `elements` (epoch, i, Ω, e, ω, M, n — the map widget propagates them itself) and `assetBaseUrl`; text = the position for the model, which names the country or ocean |
-| `show_body` | `bodyId` (enum from the data), `lang` (5 locales, default `en`), `date?` | `structuredContent` = `ShowBodyResult` (`@solar/contracts`): the localized `BodyDto`, parent, moons, epoch, `panel` (`buildPanelContent()`), `sunOrbit` (`orbitalAngleDeg` and `inclinationDeg` of the body, or of its parent planet for a moon or the ISS; `null` for the Sun — the widget's light direction), `assetBaseUrl` (origin of the request, where the widget loads textures and the ISS model); text fallback = the same card as plain text, then a second text block (`WIDGET_NOTE`) telling the model that hosts with MCP Apps already show the card in the widget, so it should answer the question instead of repeating the card (the tool description says the same) |
+| `where_is_iss` | `date?` (ISO 8601) | `structuredContent` = `WhereIsIssResult` (`@solar/types`): ISS ground point (latitude, longitude, altitude, speed, period) and TLE provenance, `live` (no date asked), the TLE `elements` (epoch, i, Ω, e, ω, M, n — the map widget propagates them itself) and `assetBaseUrl`; text = the position for the model, which names the country or ocean |
+| `show_body` | `bodyId` (enum from the data), `lang` (5 locales, default `en`), `date?` | `structuredContent` = `ShowBodyResult` (`@solar/types`): the localized `BodyDto`, parent, moons, epoch, `panel` (`buildPanelContent()`), `sunOrbit` (`orbitalAngleDeg` and `inclinationDeg` of the body, or of its parent planet for a moon or the ISS; `null` for the Sun — the widget's light direction), `assetBaseUrl` (origin of the request, where the widget loads textures and the ISS model); text fallback = the same card as plain text, then a second text block (`WIDGET_NOTE`) telling the model that hosts with MCP Apps already show the card in the widget, so it should answer the question instead of repeating the card (the tool description says the same) |
 
 **Widgets (MCP Apps, extension `io.modelcontextprotocol/ui`).** Both tools are registered with `registerAppTool` (`@modelcontextprotocol/ext-apps/server`) and declare `_meta.ui.resourceUri` (plus the legacy `_meta["ui/resourceUri"]`): `ui://solar-3d/body-viewer.html` for `show_body` (3D view + card), `ui://solar-3d/iss-map.html` for `where_is_iss` (world map with the ISS and its ground track, followed live; doc 04). Hosts that support MCP Apps read that resource and render it in a sandboxed iframe, then pass it the tool input and result; others use the text content.
 
@@ -107,7 +107,7 @@ Two Workers rate limiting bindings, one per app (`API_RATE_LIMITER` in `apps/api
 
 ### DTO types (`apps/api/src/schemas/bodies.ts`)
 
-The API's zod schemas are the source of its DTO types, inferred with `z.infer` and written out below. The tests parse the responses with them; the route is typed with them but does not validate its output at run time. `@solar/contracts` exports the body model the libs compute and render, for now also named `BodyDto` and with the same fields: a compile-time check keeps the schema compatible with it, since the site reads the response as that model (`apps/web/src/api/client.ts`).
+The API's zod schemas are the source of its DTO types, inferred with `z.infer` and written out below. The tests parse the responses with them; the route is typed with them but does not validate its output at run time. `@solar/types` exports the body model the libs compute and render, for now also named `BodyDto` and with the same fields: a compile-time check keeps the schema compatible with it, since the site reads the response as that model (`apps/web/src/api/client.ts`).
 
 ```ts
 export type BodyType = "star" | "planet" | "dwarfPlanet" | "moon" | "satellite"; // "satellite" added in S23 (ISS); "dwarfPlanet" added in S28 (Pluto)
@@ -372,4 +372,4 @@ The current test suite and its reference values (produced by a reference impleme
 }
 ```
 
-Each lib has `typecheck` and `lint` (and `test` except `@solar/contracts`, which holds types only).
+Each lib has `typecheck` and `lint` (and `test` except `@solar/types`, which holds types only).

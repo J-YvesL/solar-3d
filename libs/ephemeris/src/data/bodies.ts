@@ -1,4 +1,4 @@
-import type { BodyType } from "@solar/contracts";
+import type { BodyType } from "@solar/types";
 
 export interface StaticBody {
   id: string;

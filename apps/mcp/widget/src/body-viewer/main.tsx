@@ -1,4 +1,4 @@
-import type { NamedBody } from "@solar/contracts";
+import type { NamedBody } from "@solar/types";
 import { DEFAULT_LOCALE, isLocale } from "@solar/body-card";
 import { firstText, startWidget, type WidgetHost } from "../shared/startWidget";
 import { BodyViewer, type BodyViewerState } from "./BodyViewer";

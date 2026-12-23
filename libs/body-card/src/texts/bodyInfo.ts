@@ -1,4 +1,4 @@
-import type { BodyInfo } from "@solar/contracts";
+import type { BodyInfo } from "@solar/types";
 
 /** Info-panel texts for all 32 bodies (Table 4, doc 03). */
 export const bodyInfo: Record<string, BodyInfo> = {

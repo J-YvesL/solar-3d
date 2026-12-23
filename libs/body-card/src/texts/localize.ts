@@ -1,4 +1,4 @@
-import type { BodyDto, BodyInfo, Locale } from "@solar/contracts";
+import type { Body, BodyInfo, Locale } from "@solar/types";
 import { localizedBodies as fr } from "./localized/fr";
 import { localizedBodies as es } from "./localized/es";
 import { localizedBodies as it } from "./localized/it";
@@ -20,7 +20,7 @@ export function localizedTexts(locale: Exclude<Locale, "en">): LocalizedTable {
  * `/api/bodies` and the MCP tools alike. English returns the bodies unchanged; a body missing
  * from a translation table keeps its English texts.
  */
-export function localizeBodies(bodies: BodyDto[], locale: Locale): BodyDto[] {
+export function localizeBodies(bodies: Body[], locale: Locale): Body[] {
   if (locale === "en") return bodies;
   const table = LOCALIZED[locale];
   return bodies.map((body) => {

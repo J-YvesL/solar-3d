@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import type { BodyDto } from "@solar/contracts";
+import type { Body } from "@solar/types";
 
 /** What a body mesh needs: the DTO identity/look plus its scaled display radius (doc 05). */
-export type SceneBody = Pick<BodyDto, "id" | "type" | "color"> & { displayRadius: number };
+export type SceneBody = Pick<Body, "id" | "type" | "color"> & { displayRadius: number };
 
 /** The Sun's light at the world origin plus a faint ambient, so night sides are not pitch black. */
 export function createSunLights(): { sunLight: THREE.PointLight; ambient: THREE.AmbientLight } {

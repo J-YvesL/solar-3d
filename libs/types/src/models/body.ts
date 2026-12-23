@@ -6,7 +6,8 @@ export interface BodyInfo {
   funFact: string;
 }
 
-export interface BodyDto {
+/** A body at an instant, as the libs compute and render it (fields and units: doc 02). */
+export interface Body {
   id: string;
   name: string;
   type: BodyType;

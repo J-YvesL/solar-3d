@@ -1,5 +1,5 @@
 import { childrenOf } from "@solar/body-card";
-import type { Body } from "./types";
+import type { DisplayBody } from "./types";
 
 /** Normalize degrees to [0, 360). Works correctly for negative inputs. */
 function mod360(x: number): number {
@@ -7,26 +7,26 @@ function mod360(x: number): number {
 }
 
 export class SolarSystemModel {
-  private readonly _bodies: readonly Body[];
-  private readonly _byId: ReadonlyMap<string, Body>;
+  private readonly _bodies: readonly DisplayBody[];
+  private readonly _byId: ReadonlyMap<string, DisplayBody>;
   readonly epochIso: string;
 
-  constructor(bodies: Body[], epochIso: string) {
+  constructor(bodies: DisplayBody[], epochIso: string) {
     this._bodies = bodies;
     this._byId = new Map(bodies.map((b) => [b.id, b]));
     this.epochIso = epochIso;
   }
 
-  get bodies(): readonly Body[] {
+  get bodies(): readonly DisplayBody[] {
     return this._bodies;
   }
 
-  byId(id: string): Body | undefined {
+  byId(id: string): DisplayBody | undefined {
     return this._byId.get(id);
   }
 
   /** Moons and satellites of the given body, nearest first. */
-  childrenOf(id: string): Body[] {
+  childrenOf(id: string): DisplayBody[] {
     return childrenOf(id, this._bodies);
   }
 

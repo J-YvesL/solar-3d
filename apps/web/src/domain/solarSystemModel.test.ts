@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Body } from "./types";
+import type { DisplayBody } from "./types";
 import { SolarSystemModel } from "./solarSystemModel";
 
-function makeBody(id: string, overrides: Partial<Body> = {}): Body {
+function makeBody(id: string, overrides: Partial<DisplayBody> = {}): DisplayBody {
   return {
     id,
     name: id,

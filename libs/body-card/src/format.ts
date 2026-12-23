@@ -1,4 +1,4 @@
-import type { BodyType, Locale } from "@solar/contracts";
+import type { BodyType, Locale } from "@solar/types";
 import { t } from "./strings";
 
 const NARROW_NBSP = "\u202F"; // narrow no-break space

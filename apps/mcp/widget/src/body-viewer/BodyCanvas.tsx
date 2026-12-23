@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { ShowBodyResult } from "@solar/contracts";
+import type { ShowBodyResult } from "@solar/types";
 import { BodyView } from "./scene/BodyView";
 
 interface Props {

@@ -15,7 +15,7 @@
     "@modelcontextprotocol/ext-apps": "2.1.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@solar/body-card": "workspace:*",
-    "@solar/contracts": "workspace:*",
+    "@solar/types": "workspace:*",
     "@solar/ephemeris": "workspace:*",
     "@solar/worker-kit": "workspace:*",
     "hono": "^4.13.19",

@@ -10,11 +10,11 @@ flowchart LR
     api -- "maps DTOs into domain types" --> domain
 ```
 
-- `domain/` is pure TypeScript + `@solar/contracts` types and `@solar/body-card`; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
+- `domain/` is pure TypeScript + `@solar/types` types and `@solar/body-card`; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
 - `three/` imports `domain/`, `@solar/scene3d` and the `three` npm package, and no React.
-- `api/` imports `@solar/contracts`, `@solar/body-card` and `domain/` (to build domain objects from DTOs).
+- `api/` imports `@solar/types`, `@solar/body-card` and `domain/` (to build domain objects from DTOs).
 - `react/` imports everything else, including `@solar/body-card/react`; it is the only site layer that uses `react` / `react-dom`.
-- The widget is not part of the site: it lives in the MCP app (`apps/mcp/widget/`), so it can only share code with the site through the libs (`@solar/contracts`, `@solar/body-card`, `@solar/body-card/react`, `@solar/scene3d`), plus the `three` npm package and `@modelcontextprotocol/ext-apps`. Inside it, `scene/` holds the WebGL code and no React, like the site's `three/`.
+- The widget is not part of the site: it lives in the MCP app (`apps/mcp/widget/`), so it can only share code with the site through the libs (`@solar/types`, `@solar/body-card`, `@solar/body-card/react`, `@solar/scene3d`), plus the `three` npm package and `@modelcontextprotocol/ext-apps`. Inside it, `scene/` holds the WebGL code and no React, like the site's `three/`.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
 
 **What lives in the libs (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in libs that follow the same layering: `@solar/body-card` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`) with its React entry `@solar/body-card/react` (the `InfoPanel` component and its card styles), and `@solar/scene3d` (scene building blocks and asset loaders — no React). The site keeps what is specific to the site: the domain model and scaling, `SceneManager` with its camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
@@ -85,7 +85,7 @@ apps/mcp/widget/             # the MCP App views — one Vite build per widget (
 From the libs (doc 01), shared with the MCP side:
 
 ```
-libs/contracts/src/
+libs/types/src/
 ├── showBody.ts              # ShowBodyResult — the show_body structuredContent (MCP tool → widget)
 └── panel.ts, locale.ts      # PanelContent / Fact, Locale
 libs/body-card/src/          # pure TS (domain-like)

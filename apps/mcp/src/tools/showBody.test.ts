@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Locale } from "@solar/contracts";
+import type { Locale } from "@solar/types";
 import { buildPanelContent, panelContextFor } from "@solar/body-card";
 import { localizeBodies } from "@solar/body-card";
 import { computeBodyStates } from "@solar/ephemeris";

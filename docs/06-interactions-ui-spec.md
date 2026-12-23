@@ -111,7 +111,7 @@ The component and its card look (`infoPanel.css`) live in `@solar/body-card` (Re
 
 Card style: `background: rgba(10, 14, 24, 0.82); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; color: #E8EDF4; padding: 24px;`.
 
-Content, top to bottom (all data comes from the `Body` object — no extra fetch):
+Content, top to bottom (all data comes from the `DisplayBody` object — no extra fetch):
 
 1. **Name** (h1) + type badge (`star` / `planet` / `dwarf planet` (S28) / `moon` / `satellite` (S23) — small uppercase chip in the body's `color`, localized via the doc 09 type keys).
 2. `description` (from `info`).

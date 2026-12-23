@@ -33,7 +33,7 @@ solar-3d/
 │       ├── preview/          # the fake MCP Apps host of /mcp/preview (dev only)
 │       └── scripts/embed-widget.mjs
 └── libs/
-    ├── contracts/            # @solar/contracts — data shapes exchanged between apps (types only)
+    ├── types/                # @solar/types — shared types: models and DTOs (+ zod schemas)
     ├── body-card/            # @solar/body-card — everything a body's card says, + the React card
     ├── scene3d/              # @solar/scene3d — Three.js building blocks of the site and the widget
     ├── ephemeris/            # @solar/ephemeris — where the bodies are (Kepler, rotation, ISS TLE math), body tables
@@ -55,17 +55,18 @@ packages:
 Libs are consumed **as TypeScript source**: no build step, each app's bundler or runtime compiles them. Dependency graph (an arrow reads "depends on"):
 
 ```
-contracts ← body-card ← ephemeris ← worker-kit
-contracts ← scene3d
+types ← body-card ← ephemeris ← worker-kit
+types ← scene3d
 ```
 
 | Lib | Entry | Contents | Dependencies | May import |
 |---|---|---|---|---|
-| `@solar/contracts` | `.` | the body model `BodyDto` (doc 02), `ShowBodyResult` (the `show_body` result), `Locale`, the card content types (`PanelContent`, `Fact`) | — | types only, no runtime code |
-| `@solar/body-card` | `.` | languages (`SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`), UI dictionaries + `t()` (doc 09), body-kind rules (`isPlanetLike`, `orbitsPlanet`, `planetSystemId`, `childrenOf`, `moonsOf`), `typeLabel`, `buildPanelContent()` and `panelContextFor()` (doc 06), `TEXTURES_CREDIT` (doc 08), the bodies' English texts (`bodyInfo`) and translations (`localizeBodies()`, `localizedTexts()`) | contracts | no `three`, no `react` |
+| `@solar/types` | `.` | models (`Body`, `Locale`, the card content types `PanelContent` and `Fact`) and DTOs (`BodyDto`, `BodiesResponse`, `ErrorResponse`, `ShowBodyResult`, `WhereIsIssResult`; doc 02) | — | types only, no runtime code |
+| | `./dto` | the zod schemas the `/api` DTOs are inferred from | `zod` | no `three`, no `react` |
+| `@solar/body-card` | `.` | languages (`SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`), UI dictionaries + `t()` (doc 09), body-kind rules (`isPlanetLike`, `orbitsPlanet`, `planetSystemId`, `childrenOf`, `moonsOf`), `typeLabel`, `buildPanelContent()` and `panelContextFor()` (doc 06), `TEXTURES_CREDIT` (doc 08), the bodies' English texts (`bodyInfo`) and translations (`localizeBodies()`, `localizedTexts()`) | types | no `three`, no `react` |
 | | `./react` | `InfoPanel` and `infoPanel.css` (the card look; placement and card sizing stay with the host page) | peer `react` (optional) | `react`, no `three` |
-| `@solar/scene3d` | `.` | `createSky` (Milky Way and stars), `createSunLights`, `prepareSatelliteGltf`; the Sun (`createSunMesh`, `createSunHalo`, `timeUniform`, GLSL chunks); body frame (`createOrbitFrame`, `setOrbitPosition`, `createTiltGroup`, `spinRadians`, `createBodyObject`, `decorateBody` — which add the body mesh, Saturn's rings, Earth's animated clouds and night lights); loaders `preloadTextures` (optional `only`, `textureNamesFor`), `preloadModels`, `preloadSandboxedModels` (optional `baseUrl`), the site's texture slots (`TEXTURE_NAMES`, `createTextureSlots`, `loadTextureImage`, `setTextureImage`); `disposeObject`; `AnimationTime` (clock of the visual effects) | contracts, peer `three` | `three`, no `react` |
-| `@solar/ephemeris` | `.` | `BODIES` (static table), `computeBodyStates(date, issTle)`, Kepler and circular motion, rotation, TLE parsing, validation and J2 propagation (`parseTle`, `issTleProblem`, `snapshotTle`), `issGroundPoint` and `issGroundTrack` — pure functions (doc 02) | contracts, body-card (English texts of the DTOs) | no `three`, no `react`, no runtime API |
+| `@solar/scene3d` | `.` | `createSky` (Milky Way and stars), `createSunLights`, `prepareSatelliteGltf`; the Sun (`createSunMesh`, `createSunHalo`, `timeUniform`, GLSL chunks); body frame (`createOrbitFrame`, `setOrbitPosition`, `createTiltGroup`, `spinRadians`, `createBodyObject`, `decorateBody` — which add the body mesh, Saturn's rings, Earth's animated clouds and night lights); loaders `preloadTextures` (optional `only`, `textureNamesFor`), `preloadModels`, `preloadSandboxedModels` (optional `baseUrl`), the site's texture slots (`TEXTURE_NAMES`, `createTextureSlots`, `loadTextureImage`, `setTextureImage`); `disposeObject`; `AnimationTime` (clock of the visual effects) | types, peer `three` | `three`, no `react` |
+| `@solar/ephemeris` | `.` | `BODIES` (static table), `computeBodyStates(date, issTle)`, Kepler and circular motion, rotation, TLE parsing, validation and J2 propagation (`parseTle`, `issTleProblem`, `snapshotTle`), `issGroundPoint` and `issGroundTrack` — pure functions (doc 02) | types, body-card (English texts of the bodies) | no `three`, no `react`, no runtime API |
 | `@solar/worker-kit` | `.` | `createLogger`, `requestLogger` (Hono middleware), `withinRateLimit`, `SharedBindings` + `tleSourceFor`, the ISS TLE source `getIssTle` / `getIssTleWithMeta` (fetch chain, in-memory + KV cache, snapshot fallback — doc 02 step E) | ephemeris, `hono` | no `three`, no `react` |
 
 Each index exports only what another package imports; the rest stays internal to the lib. The separate `./react` entry keeps the Workers free of `react`: they import `@solar/body-card` only. `three` and `react` are peer dependencies resolved from the consuming app, so each bundle keeps a single copy. Each lib's `eslint.config.mjs` encodes the "May import" column with `no-restricted-imports`.
@@ -74,9 +75,9 @@ Each index exports only what another package imports; the rest stays internal to
 
 | App | Name | Deployed as | Dependencies |
 |---|---|---|---|
-| `apps/web` | `@solar/web` | static assets of the API Worker (`apps/web/dist`) | contracts, body-card, scene3d, `react`, `react-dom`, `three`; dev: `vite`, `@vitejs/plugin-react`, `@gltf-transform/*` + `meshoptimizer` (widget ISS model), `@types/*` |
-| `apps/api` | `@solar/api` | Worker `solar-3d`, custom domain `solar.jynfra.com` | contracts, body-card, ephemeris, worker-kit, `hono`, `zod`; dev: `@hono/node-server`, `tsx`, `@types/node` |
-| `apps/mcp` | `@solar/mcp` | Worker `solar-3d-mcp`, route `solar.jynfra.com/mcp*` | contracts, body-card, ephemeris, worker-kit, `hono`, `@modelcontextprotocol/server`, `@modelcontextprotocol/ext-apps`, `zod`; dev (widget and preview): scene3d, `react`, `react-dom`, `three`, `vite`, `@vitejs/plugin-react`, `vite-plugin-singlefile`, `@modelcontextprotocol/client` + `core`, `esbuild`, `@hono/node-server`, `tsx` |
+| `apps/web` | `@solar/web` | static assets of the API Worker (`apps/web/dist`) | types, body-card, scene3d, `react`, `react-dom`, `three`; dev: `vite`, `@vitejs/plugin-react`, `@gltf-transform/*` + `meshoptimizer` (widget ISS model), `@types/*` |
+| `apps/api` | `@solar/api` | Worker `solar-3d`, custom domain `solar.jynfra.com` | types, body-card, ephemeris, worker-kit, `hono`; dev: `@hono/node-server`, `tsx`, `@types/node` |
+| `apps/mcp` | `@solar/mcp` | Worker `solar-3d-mcp`, route `solar.jynfra.com/mcp*` | types, body-card, ephemeris, worker-kit, `hono`, `@modelcontextprotocol/server`, `@modelcontextprotocol/ext-apps`, `zod`; dev (widget and preview): scene3d, `react`, `react-dom`, `three`, `vite`, `@vitejs/plugin-react`, `vite-plugin-singlefile`, `@modelcontextprotocol/client` + `core`, `esbuild`, `@hono/node-server`, `tsx` |
 
 Every package shares the dev toolchain: `typescript`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` (React packages add `eslint-plugin-react-hooks`). Root devDependencies: `concurrently`, `prettier`, `wrangler` and the ESLint packages `eslint.base.mjs` imports. All packages carry the same version (currently `2.3.0`).
 

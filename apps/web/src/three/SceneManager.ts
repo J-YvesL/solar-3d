@@ -7,7 +7,7 @@ import {
   isPlanetLike,
   orbitsPlanet,
   planetSystemId,
-  type Body,
+  type DisplayBody,
   type Layout,
 } from "../domain/types";
 import {
@@ -215,7 +215,7 @@ export class SceneManager {
    * A planet (or Pluto, S28) on its orbit around the Sun, with its layers (Earth's night
    * lights and clouds, Saturn's rings) and the hidden group of its moons and satellites.
    */
-  private buildPlanetSystem(planet: Body): THREE.Group {
+  private buildPlanetSystem(planet: DisplayBody): THREE.Group {
     const system = new THREE.Group();
     const { anchor, tiltGroup, object } = this.addBodyNode(planet, system, PLANET_ORBIT_OPACITY);
     const nightUpdate = decorateBody(planet, object, tiltGroup, this.textures, this.animationTime);
@@ -239,7 +239,7 @@ export class SceneManager {
    * spun to its rotation angle, and its hitbox on the anchor.
    */
   private addBodyNode(
-    body: Body,
+    body: DisplayBody,
     parent: THREE.Object3D,
     orbitOpacity: number,
   ): { anchor: THREE.Object3D; tiltGroup: THREE.Group; object: THREE.Object3D } {

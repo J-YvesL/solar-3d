@@ -1,4 +1,4 @@
-import type { Locale } from "@solar/contracts";
+import type { Locale } from "@solar/types";
 
 export const SUPPORTED_LOCALES = [
   "en",

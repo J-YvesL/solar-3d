@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BodyDto } from "@solar/contracts";
+import type { Body } from "@solar/types";
 import { buildPanelContent, panelContextFor } from "./panelContent";
 import {
   formatInteger,
@@ -11,7 +11,7 @@ import {
 
 const NNBSP = "\u202F";
 
-function body(overrides: Partial<BodyDto>): BodyDto {
+function body(overrides: Partial<Body>): Body {
   return {
     id: "x",
     name: "X",

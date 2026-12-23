@@ -4,7 +4,7 @@ Hono app deployed as the Worker `solar-3d` (custom domain `solar.jynfra.com`): `
 
 - Entries: `src/worker.ts` (Worker), `src/dev.ts` (Node dev server on :3001, file TLE cache in the repo-root `.cache/`), `src/app.ts` (`createApp()`, used by tests through `app.request()`).
 - The root of `src/` holds only the entries above.
-- Response schemas (zod) and the DTO types inferred from them in `src/schemas/`.
+- DTO types come from `@solar/types`, their zod schemas from `@solar/types/dto`.
 - Routes in `src/routes/`; query parameter parsers in `src/utils/parsers.ts` (they throw `InvalidParamError` from `src/utils/errors.ts`, which the route turns into a 400); bindings in `src/types/env.ts` (`SharedBindings` from `@solar/worker-kit` + `API_RATE_LIMITER`).
 - Commands: `pnpm --filter @solar/api dev`, `dev:online` (fetches a fresh TLE), `test`, `lint`, `typecheck`.
 - The computation is in libs: positions from `@solar/ephemeris`, texts and `?lang=` from `@solar/body-card`, TLE source and rate limit from `@solar/worker-kit`. A route only parses, calls them and shapes the response.

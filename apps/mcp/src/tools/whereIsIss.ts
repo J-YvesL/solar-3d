@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import type { WhereIsIssResult } from "@solar/contracts";
+import type { WhereIsIssResult } from "@solar/types";
 import { issGroundPoint } from "@solar/ephemeris";
 import { getIssTleWithMeta, type TleSource, type TleWithMeta } from "@solar/worker-kit";
 import { ISS_MAP_URI } from "../resource/issMap";

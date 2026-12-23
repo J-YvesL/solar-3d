@@ -14,11 +14,10 @@
   },
   "dependencies": {
     "@solar/body-card": "workspace:*",
-    "@solar/contracts": "workspace:*",
+    "@solar/types": "workspace:*",
     "@solar/ephemeris": "workspace:*",
     "@solar/worker-kit": "workspace:*",
-    "hono": "^4.13.19",
-    "zod": "^4.6.7"
+    "hono": "^4.13.19"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

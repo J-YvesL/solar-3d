@@ -12,7 +12,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@solar/contracts": "workspace:*"
+    "@solar/types": "workspace:*"
   },
   "peerDependencies": {
     "three": "^0.160.0"

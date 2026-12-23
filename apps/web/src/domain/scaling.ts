@@ -1,4 +1,4 @@
-import type { BodyType } from "@solar/contracts";
+import type { BodyType } from "@solar/types";
 
 export const EARTH_RADIUS_KM = 6371;
 export const MERCURY_SMA_AU = 0.38709927;

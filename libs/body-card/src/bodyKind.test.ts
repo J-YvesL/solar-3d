@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BodyType } from "@solar/contracts";
+import type { BodyType } from "@solar/types";
 import { childrenOf, isPlanetLike, moonsOf, orbitsPlanet, planetSystemId } from "./bodyKind";
 
 const body = (

@@ -1,4 +1,4 @@
-import type { BodyDto, Fact, Locale, PanelContent } from "@solar/contracts";
+import type { Body, Fact, Locale, PanelContent } from "@solar/types";
 import { t } from "./strings";
 import { isPlanetLike, moonsOf, orbitsPlanet } from "./bodyKind";
 import {
@@ -20,7 +20,7 @@ export interface PanelContext {
  * The panel context of a body among all bodies: localized parent name, and for planets and
  * dwarf planets the names of their moons (type "moon" only — the ISS is not listed), nearest first.
  */
-export function panelContextFor(body: BodyDto, bodies: readonly BodyDto[]): PanelContext {
+export function panelContextFor(body: Body, bodies: readonly Body[]): PanelContext {
   const parentName =
     body.parentId !== null ? (bodies.find((b) => b.id === body.parentId)?.name ?? null) : null;
   const moonNames = isPlanetLike(body.type) ? moonsOf(body.id, bodies).map((b) => b.name) : [];
@@ -33,7 +33,7 @@ export function panelContextFor(body: BodyDto, bodies: readonly BodyDto[]): Pane
  * Facts in display order; rows that do not apply to the body are omitted.
  */
 export function buildPanelContent(
-  body: BodyDto,
+  body: Body,
   { parentName, moonNames }: PanelContext,
   locale: Locale,
 ): PanelContent {

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { BodyDto } from "@solar/contracts";
+import type { Body } from "@solar/types";
 import { applyEarthNightLights } from "./earthNightLights";
 import {
   createBodyMesh,
@@ -19,7 +19,7 @@ const DEG = Math.PI / 180;
 
 /** What orienting a body needs from its DTO. */
 export type OrientedBody = Pick<
-  BodyDto,
+  Body,
   "type" | "axialTiltDeg" | "poleEclipticLonDeg" | "inclinationDeg" | "nodeLonDeg"
 >;
 

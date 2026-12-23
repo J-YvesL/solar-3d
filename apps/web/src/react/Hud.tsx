@@ -1,4 +1,4 @@
-import type { Locale } from "@solar/contracts";
+import type { Locale } from "@solar/types";
 import { TEXTURES_CREDIT, t } from "@solar/body-card";
 
 interface Props {

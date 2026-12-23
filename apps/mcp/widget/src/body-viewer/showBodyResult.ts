@@ -6,7 +6,7 @@ import type {
   PanelContent,
   ShowBodyResult,
   SunOrbit,
-} from "@solar/contracts";
+} from "@solar/types";
 import { isLocale } from "@solar/body-card";
 import { hasFields, isRecord } from "../shared/guards";
 

@@ -7,7 +7,7 @@ import {
   applyHostStyleVariables,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import type { Locale } from "@solar/contracts";
+import type { Locale } from "@solar/types";
 import { resolveLocale } from "@solar/body-card";
 
 /** What every widget keeps, whatever its tool. */

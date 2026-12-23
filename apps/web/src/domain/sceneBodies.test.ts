@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BodyDto } from "@solar/contracts";
+import type { BodyDto } from "@solar/types";
 import {
   displayRadius,
   moonOrbitDisplayRadius,

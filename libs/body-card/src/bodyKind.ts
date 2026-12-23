@@ -1,4 +1,4 @@
-import type { BodyDto, BodyType } from "@solar/contracts";
+import type { Body, BodyType } from "@solar/types";
 
 // Rules about the kinds of bodies, shared by the site, the MCP tools and the widget so they
 // group and order the bodies the same way (doc 03 for the body types).
@@ -21,12 +21,12 @@ export function orbitsPlanet(type: BodyType): boolean {
  * The planet whose system a body belongs to: the body itself for a planet or a dwarf planet,
  * its parent for a moon or a satellite, null for the Sun.
  */
-export function planetSystemId(body: Pick<BodyDto, "id" | "type" | "parentId">): string | null {
+export function planetSystemId(body: Pick<Body, "id" | "type" | "parentId">): string | null {
   if (isPlanetLike(body.type)) return body.id;
   return orbitsPlanet(body.type) ? body.parentId : null;
 }
 
-type Orbiting = Pick<BodyDto, "type" | "parentId" | "semiMajorAxisKm">;
+type Orbiting = Pick<Body, "type" | "parentId" | "semiMajorAxisKm">;
 
 /** The bodies orbiting `parentId` (moons and satellites), nearest first. */
 export function childrenOf<T extends Orbiting>(parentId: string, bodies: readonly T[]): T[] {

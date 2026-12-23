@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@solar/body-card": "workspace:*",
-    "@solar/contracts": "workspace:*"
+    "@solar/types": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { BodyDto, Locale } from "@solar/contracts";
+import type { Body, Locale } from "@solar/types";
 import { t } from "../strings";
 import { buildPanelContent } from "../panelContent";
 import "./infoPanel.css";
 
 interface Props {
-  body: BodyDto;
+  body: Body;
   /** Localized name of the parent body (moons and satellites). */
   parentName: string | null;
   /** Localized names of the body's moons, nearest first. */

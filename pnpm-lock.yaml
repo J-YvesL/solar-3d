@@ -38,21 +38,18 @@ importers:
       '@solar/body-card':
         specifier: workspace:*
         version: link:../../libs/body-card
-      '@solar/contracts':
-        specifier: workspace:*
-        version: link:../../libs/contracts
       '@solar/ephemeris':
         specifier: workspace:*
         version: link:../../libs/ephemeris
+      '@solar/types':
+        specifier: workspace:*
+        version: link:../../libs/types
       '@solar/worker-kit':
         specifier: workspace:*
         version: link:../../libs/worker-kit
       hono:
         specifier: ^4.13.19
         version: 4.13.27
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       '@eslint/js':
         specifier: ^9.0.0
@@ -93,12 +90,12 @@ importers:
       '@solar/body-card':
         specifier: workspace:*
         version: link:../../libs/body-card
-      '@solar/contracts':
-        specifier: workspace:*
-        version: link:../../libs/contracts
       '@solar/ephemeris':
         specifier: workspace:*
         version: link:../../libs/ephemeris
+      '@solar/types':
+        specifier: workspace:*
+        version: link:../../libs/types
       '@solar/worker-kit':
         specifier: workspace:*
         version: link:../../libs/worker-kit
@@ -184,12 +181,12 @@ importers:
       '@solar/body-card':
         specifier: workspace:*
         version: link:../../libs/body-card
-      '@solar/contracts':
-        specifier: workspace:*
-        version: link:../../libs/contracts
       '@solar/scene3d':
         specifier: workspace:*
         version: link:../../libs/scene3d
+      '@solar/types':
+        specifier: workspace:*
+        version: link:../../libs/types
       react:
         specifier: ^18.2.0
         version: 18.3.1
@@ -251,9 +248,9 @@ importers:
 
   libs/body-card:
     dependencies:
-      '@solar/contracts':
+      '@solar/types':
         specifier: workspace:*
-        version: link:../contracts
+        version: link:../types
     devDependencies:
       '@eslint/js':
         specifier: ^9.0.0
@@ -283,32 +280,14 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@24.19.5)(vite@6.4.6(@types/node@24.19.5)(tsx@4.23.16))
 
-  libs/contracts:
-    devDependencies:
-      '@eslint/js':
-        specifier: ^9.0.0
-        version: 9.39.5
-      eslint:
-        specifier: ^9.0.0
-        version: 9.39.5(supports-color@10.2.2)
-      eslint-config-prettier:
-        specifier: ^9.0.0
-        version: 9.1.2(eslint@9.39.5(supports-color@10.2.2))
-      typescript:
-        specifier: ~6.0.3
-        version: 6.0.3
-      typescript-eslint:
-        specifier: ^8.0.0
-        version: 8.77.0(eslint@9.39.5(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
-
   libs/ephemeris:
     dependencies:
       '@solar/body-card':
         specifier: workspace:*
         version: link:../body-card
-      '@solar/contracts':
+      '@solar/types':
         specifier: workspace:*
-        version: link:../contracts
+        version: link:../types
     devDependencies:
       '@eslint/js':
         specifier: ^9.0.0
@@ -331,9 +310,9 @@ importers:
 
   libs/scene3d:
     dependencies:
-      '@solar/contracts':
+      '@solar/types':
         specifier: workspace:*
-        version: link:../contracts
+        version: link:../types
     devDependencies:
       '@eslint/js':
         specifier: ^9.0.0
@@ -359,6 +338,28 @@ importers:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@24.19.5)(vite@6.4.6(@types/node@24.19.5)(tsx@4.23.16))
+
+  libs/types:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@eslint/js':
+        specifier: ^9.0.0
+        version: 9.39.5
+      eslint:
+        specifier: ^9.0.0
+        version: 9.39.5(supports-color@10.2.2)
+      eslint-config-prettier:
+        specifier: ^9.0.0
+        version: 9.1.2(eslint@9.39.5(supports-color@10.2.2))
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: ^8.0.0
+        version: 8.77.0(eslint@9.39.5(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
 
   libs/worker-kit:
     dependencies:

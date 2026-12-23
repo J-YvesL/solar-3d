@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BodiesResponse, BodyDto } from "@solar/types";
+import { bodiesResponseSchema, errorResponseSchema } from "@solar/types/dto";
 import { resetTleCache } from "@solar/worker-kit";
 import type { Bindings } from "#src/types/env";
-import { bodiesResponseSchema, type BodiesResponse, type BodyDto } from "#src/schemas/bodies";
-import { errorResponseSchema } from "#src/schemas/error";
 import { createApp } from "#src/app";
 
 const app = createApp();

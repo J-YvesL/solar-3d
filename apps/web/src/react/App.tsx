@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchBodies } from "../api/client";
 import { toSceneBodies } from "../domain/sceneBodies";
-import type { Locale } from "@solar/contracts";
+import type { Locale } from "@solar/types";
 import { resolveLocale, t, panelContextFor } from "@solar/body-card";
 import { SolarSystemModel } from "../domain/solarSystemModel";
 import { InfoPanel } from "@solar/body-card/react";

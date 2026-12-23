@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Locale, WhereIsIssResult } from "@solar/contracts";
+import type { Locale, WhereIsIssResult } from "@solar/types";
 import { t } from "@solar/body-card";
 import type { BaseWidgetState } from "../shared/startWidget";
 import { StatusLine, WidgetFooter } from "../shared/WidgetChrome";

@@ -14,7 +14,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@solar/contracts": "workspace:*"
+    "@solar/types": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.2.0"

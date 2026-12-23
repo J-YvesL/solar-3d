@@ -1,4 +1,4 @@
-import type { BodyDto, BodyInfo } from "@solar/contracts";
+import type { Body, BodyInfo } from "@solar/types";
 import { bodyInfo } from "@solar/body-card";
 import { BODIES, type StaticBody } from "./data/bodies";
 import { type PlanetId } from "./data/keplerianElements";
@@ -19,11 +19,11 @@ function earthAxialTiltDeg(): number {
 }
 
 /**
- * Assemble the full BodyDto array for 32 bodies at the given date.
+ * Assemble the full Body array for 32 bodies at the given date.
  * `issTle` places the ISS (the committed snapshot by default); the Workers fetch the live
  * one through @solar/worker-kit.
  */
-export function computeBodyStates(date: Date, issTle: ParsedTle = snapshotTle()): BodyDto[] {
+export function computeBodyStates(date: Date, issTle: ParsedTle = snapshotTle()): Body[] {
   const deltaDays = daysSinceJ2000(date);
   const regularBodies = BODIES.filter((b) => b.type !== "satellite").map((body) =>
     regularBodyState(body, date, deltaDays),
@@ -39,7 +39,7 @@ function infoOf(id: string): BodyInfo {
 }
 
 /** A body of the static table (all but the ISS) at `date`, `deltaDays` after J2000. */
-function regularBodyState(body: StaticBody, date: Date, deltaDays: number): BodyDto {
+function regularBodyState(body: StaticBody, date: Date, deltaDays: number): Body {
   let orbitalAngleDeg: number | null = null;
   if (body.type === "planet") {
     orbitalAngleDeg = planetOrbitalAngle(body.id as PlanetId, date);
@@ -82,7 +82,7 @@ function regularBodyState(body: StaticBody, date: Date, deltaDays: number): Body
  * propagated from the TLE epoch, then the equatorial elements turned into the scene's
  * ecliptic frame. It keeps the same face toward Earth (LVLH): it turns once per orbit.
  */
-function issState(date: Date, tle: ParsedTle): BodyDto {
+function issState(date: Date, tle: ParsedTle): Body {
   const orbit = propagateIss(tle, date);
   const ecliptic = equatorialToEcliptic(
     orbit.inclinationDeg,

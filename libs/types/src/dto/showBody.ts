@@ -1,6 +1,6 @@
 import type { BodyDto } from "./bodies";
-import type { Locale } from "./locale";
-import type { PanelContent } from "./panel";
+import type { Locale } from "../models/locale";
+import type { PanelContent } from "../models/panel";
 
 /** A body named in a show_body result (parent or moon), name in the result's language. */
 export interface NamedBody {

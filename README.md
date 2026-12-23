@@ -72,7 +72,7 @@ An app is deployed, a lib is only a dependency.
 | `apps/web` | `@solar/web` | The site: Vite + React + Three.js (layers: domain / three / api / react) |
 | `apps/api` | `@solar/api` | API Worker (Hono): `/api/bodies`, `/api/health`, serves the site |
 | `apps/mcp` | `@solar/mcp` | MCP Worker (Hono): MCP server `/mcp` and its 3D widget |
-| `libs/contracts` | `@solar/contracts` | Data shapes exchanged between the apps (types only) |
+| `libs/types` | `@solar/types` | Shared types: models and DTOs, with the zod schemas of the DTOs |
 | `libs/body-card` | `@solar/body-card` | Everything a body's card says (texts, translations, formatters) + the React card |
 | `libs/scene3d` | `@solar/scene3d` | Three.js building blocks of the site and the widget |
 | `libs/ephemeris` | `@solar/ephemeris` | Where the bodies are: Kepler, rotation, ISS TLE propagation, body tables |

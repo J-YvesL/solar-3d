@@ -1,5 +1,5 @@
 import { InfoPanel } from "@solar/body-card/react";
-import type { NamedBody, ShowBodyResult } from "@solar/contracts";
+import type { NamedBody, ShowBodyResult } from "@solar/types";
 import { orbitsPlanet, t } from "@solar/body-card";
 import type { BaseWidgetState } from "../shared/startWidget";
 import { StatusLine, WidgetFooter } from "../shared/WidgetChrome";

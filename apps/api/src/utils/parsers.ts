@@ -1,4 +1,4 @@
-import type { Locale } from "@solar/contracts";
+import type { Locale } from "@solar/types";
 import { DEFAULT_LOCALE, isLocale } from "@solar/body-card";
 import { InvalidParamError } from "./errors";
 
