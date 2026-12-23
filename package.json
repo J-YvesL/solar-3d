@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "concurrently -n api,mcp,web -c blue,magenta,green \"pnpm --filter @solar/api dev\" \"pnpm --filter @solar/mcp dev\" \"pnpm --filter @solar/web dev\"",
     "build": "pnpm --filter @solar/web build && pnpm --filter @solar/mcp build:widget",
-    "deploy": "pnpm run build && pnpm --filter @solar/mcp embed-widget --require && wrangler deploy -c apps/mcp/wrangler.jsonc && wrangler deploy -c apps/api/wrangler.jsonc",
+    "deploy": "node scripts/check-deploy.mjs && pnpm run build && pnpm --filter @solar/mcp embed-widget --require && node scripts/check-dist.mjs && wrangler deploy -c apps/mcp/wrangler.jsonc && wrangler deploy -c apps/api/wrangler.jsonc",
     "dev:worker": "pnpm --filter @solar/mcp embed-widget && concurrently -n api,mcp -c blue,magenta \"wrangler dev -c apps/api/wrangler.jsonc --port 3001 --var ISS_TLE_OFFLINE:1\" \"wrangler dev -c apps/mcp/wrangler.jsonc --port 3002 --var ISS_TLE_OFFLINE:1\"",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",

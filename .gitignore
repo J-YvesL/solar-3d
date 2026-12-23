@@ -1,12 +1,21 @@
 node_modules/
 dist/
 
-.env
 *.local
 .cache/
 .wrangler/
-.dev.vars
 todo.md
+
+# Secrets and local settings (the .example files stay committable)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+.claude/settings.local.json
 
 # MCP widget HTML embedded into the MCP Worker (apps/mcp/scripts/embed-widget.mjs)
 apps/mcp/src/resources/*.generated.ts

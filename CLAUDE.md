@@ -26,7 +26,7 @@ pnpm format              # prettier --write (pnpm format:check in the definition
 pnpm build               # site + MCP widget
 pnpm download-textures   # one-shot asset download
 pnpm clean               # remove node_modules, builds, generated files, caches (pnpm run clean --dry-run to list)
-pnpm run deploy          # build, embed the widget, deploy the MCP Worker then the API Worker
+pnpm run deploy          # check (clean master, lint, types, tests, format), build, check dist, deploy MCP then API
 ```
 
 ## Where to look

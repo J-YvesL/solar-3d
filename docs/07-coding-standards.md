@@ -91,7 +91,7 @@ In the frontend, `console.warn` reports missing assets (textures, GLB) on the gr
 ## Git
 
 - Commit messages use conventional prefixes, all lowercase, no dashes: `feat: s<n> <summary>` for a backlog story (e.g. `feat: s29 earth cloud layer`), otherwise `feat:` / `fix:` / `docs:` / `chore:` / `refactor:` + a short summary.
-- Committed: source, docs, `apps/web/public/textures/` and `public/models/` (doc 08), the TLE snapshot. Ignored: `node_modules`, `dist` (including `apps/mcp/widget/dist`, the MCP widget build), the generated `iss-widget.glb` and widget module, `.env`, `*.local`, `.cache/`, `.wrangler/`, `.dev.vars`, `todo.md` (local planning notes).
+- Committed: source, docs, `apps/web/public/textures/` and `public/models/` (doc 08), the TLE snapshot. Ignored: `node_modules`, `dist` (including `apps/mcp/widget/dist`, the MCP widget build), the generated `iss-widget.glb` and widget module, `.env*` and `.dev.vars*` (but their `.example` files), `*.pem`, `*.key`, `*.local`, `.claude/settings.local.json`, `.cache/`, `.wrangler/`, `todo.md` (local planning notes).
 
 ## Definition of done
 

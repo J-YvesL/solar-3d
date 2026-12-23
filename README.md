@@ -47,8 +47,12 @@ Open http://localhost:5173.
 
 ```bash
 pnpm exec wrangler login   # once
-pnpm run deploy          # builds the site and the MCP widget, embeds the widget, deploys both Workers
+pnpm run deploy          # checks, builds the site and the MCP widget, deploys both Workers
 ```
+
+The deploy is manual and refuses to send anything unless the git tree is clean, the branch is `master`,
+format, lint, types and tests pass, and the built site holds only expected files
+([doc 01](docs/01-architecture.md#deployment-cloudflare-workers)).
 
 Two Workers share https://solar.jynfra.com (the only public URL — `workers.dev` is disabled): the API
 Worker serves the built site as static assets and the API on `/api/*`
