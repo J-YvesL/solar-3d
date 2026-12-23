@@ -112,6 +112,8 @@ Workers rate limiting bindings (`API_RATE_LIMITER` in `apps/api/wrangler.jsonc`,
 
 Every error of `/api/*` is JSON, `{ "error": string }`: 400 (invalid query), 404 `"Not found"` (unknown URL), 429 (rate limit, above), 500 `"Internal server error"` (the real error is logged, never sent).
 
+Every `/api/*` response, errors included, carries `X-Content-Type-Options: nosniff` and `Strict-Transport-Security: max-age=31536000` (`securityHeaders` in `apps/api/src/app.ts`). The site's files get their headers from `_headers` (doc 08).
+
 ### `GET /api/bodies?date=<ISO8601>&lang=<code>`
 
 - `date` optional. Default: server time at the moment of the request.

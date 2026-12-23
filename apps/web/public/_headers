@@ -2,15 +2,21 @@
 # /api/* and /mcp* are Worker responses and set their own headers.
 
 # Every page and file. The CSP allows WebAssembly (meshopt decoder of the ISS model) and
-# blob:/data: images and fetches (images embedded in a GLB); the site is never framed.
+# blob: images and fetches (images embedded in a GLB); the site is never framed. HSTS is per
+# host, so it also covers /mcp; no includeSubDomains: the zone's other hosts are not ours.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
-# Vite build output: fingerprinted file names, never change once published.
+# Vite build output. The file names are fingerprinted, but no long cache: a missing file is
+# answered with index.html and a 200 (SPA fallback) and these headers, so a request made
+# during a deploy or from an old tab would keep HTML in place of a script. Revalidated by
+# ETag instead (a cheap 304), and a wrong answer is never kept.
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 # The MCP widget runs in a sandboxed iframe (opaque origin) and loads the textures and the
 # ISS model cross-origin — WebGL needs CORS. Stable names (the widget asks for them by

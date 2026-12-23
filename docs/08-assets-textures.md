@@ -75,8 +75,11 @@ Shared with the MCP widget; an optional `baseUrl` (default `""`, same origin) le
 - `assets-src/` and `public/textures/` are committed; `public/models/` holds only the two generated models, gitignored (see "ISS model"); `public/textures/.gitkeep` keeps the folder in git.
 - **ISS map widget**: `where_is_iss`'s map (doc 04) draws `earth-1k.webp` as an SVG `<image>` from the same origin, under the same CSP (`img-src`), and shows the same credit.
 - **`public/_headers`** (copied to `dist/` and read by Cloudflare for the Workers static assets, not served):
-  - every file: the site's CSP (`script-src 'self' 'wasm-unsafe-eval'` for the meshopt decoder, `img-src`/`connect-src` with `data:` and `blob:` for the images embedded in a GLB, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`;
-  - `/assets/*` (fingerprinted Vite output): `Cache-Control: public, max-age=31536000, immutable`;
+  - every file:
+    - the site's CSP: `script-src 'self' 'wasm-unsafe-eval'` for the meshopt decoder; `img-src 'self' data: blob:` and `connect-src 'self' blob:` for the images embedded in a GLB (`GLTFLoader` reads them through `blob:` URLs, with `fetch` or `<img>` depending on the browser; its WebP test is a `data:` image); `style-src 'self'` and `worker-src 'self'`, since styles are only set from scripts through the CSSOM and no `blob:` worker is started (`MeshoptDecoder.useWorkers` would need one); `frame-ancestors 'none'`;
+    - `Strict-Transport-Security: max-age=31536000`, without `includeSubDomains` or `preload` (the zone's other hosts are not concerned); HSTS is per host, so it also covers `/mcp`. HTTP is redirected to HTTPS by the zone;
+    - `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`;
+  - `/assets/*` (fingerprinted Vite output): `Cache-Control: public, max-age=0, must-revalidate`, revalidated by ETag (304). No long or `immutable` cache: a missing file gets `index.html` with a 200 (SPA fallback) and the headers of this rule, so a request made during a deploy or from an old tab would keep HTML in place of a script;
   - `/textures/*` and `/models/*`: one day of cache plus a week of `stale-while-revalidate` (stable names, so not immutable), and **CORS** `Access-Control-Allow-Origin: *` for the MCP widget, whose sandboxed iframe has an opaque origin and needs CORS to use an image as a WebGL texture.
   `/api/*` and `/mcp*` are Worker responses: `/api/bodies` sets its own `Cache-Control: max-age=30`. The Node dev server (`pnpm dev`, doc 02) serves the same two folders from `public/` with the same header.
 

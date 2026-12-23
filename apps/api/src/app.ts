@@ -7,6 +7,13 @@ import { registerRoutes } from "./routes";
 import { handleError, handleNotFound } from "./utils/handleError";
 import { createRouter } from "./utils/router";
 
+/** On every /api/* response, errors included (doc 02). HSTS is per host: the site sends it too. */
+const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
+  await next();
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Strict-Transport-Security", "max-age=31536000");
+};
+
 /** 429 once the client's /api budget is spent (`API_RATE_LIMITER`, doc 02). */
 const apiRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (await withinRateLimit(c.env?.API_RATE_LIMITER, c.req.raw)) return next();
@@ -25,6 +32,7 @@ export function createApp() {
   const app = createRouter();
   app.onError(handleError);
   app.notFound(handleNotFound);
+  app.use("/api/*", securityHeaders);
   app.use("/api/*", requestLogger);
   app.use("/api/*", apiRateLimit);
   app.use("/api/openapi.json", openApiCache);
