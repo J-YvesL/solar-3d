@@ -1,17 +1,17 @@
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import type { Hono } from "hono";
-import type { AppEnv } from "./env";
+import type { AppEnv } from "#src/types/env";
 
 // Development only: mounted by src/dev.ts (Node), never by the Worker entry, so the
 // preview is absent from the deployed bundle. GET /mcp/preview serves a fake MCP Apps
-// host (preview/host.ts, bundled on each request so edits show on reload) that loads
+// host (./host.ts, bundled on each request so edits show on reload) that loads
 // a tool's widget through /mcp. Query: ?tool=show_body|where_is_iss (default show_body)
 // &body=<id>&lang=<locale>&width=wide|narrow
 // &theme=dark|light&date=<ISO 8601> (optional; empty = now; an invalid date shows the
 // widget's error state). The "fullscreen" button plays the host's display-mode switch.
 
-const HOST_ENTRY = fileURLToPath(new URL("../preview/host.ts", import.meta.url));
+const HOST_ENTRY = fileURLToPath(new URL("./host.ts", import.meta.url));
 
 const PAGE = `<!doctype html>
 <html lang="en">

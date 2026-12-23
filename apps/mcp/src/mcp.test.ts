@@ -4,14 +4,14 @@ import { createApp } from "./app";
 import { resetTleCache } from "@solar/worker-kit";
 import { whereIsIssOutput } from "./tools/whereIsIss";
 import { WIDGET_NOTE, showBodyOutput } from "./tools/showBody";
-import { BODY_VIEWER_URI } from "./resource/bodyViewer";
-import { ISS_MAP_URI } from "./resource/issMap";
+import { BODY_VIEWER_URI } from "./resources/bodyViewer";
+import { ISS_MAP_URI } from "./resources/issMap";
 import {
   BODY_VIEWER_BUILT,
   BODY_VIEWER_HTML,
   ISS_MAP_BUILT,
   ISS_MAP_HTML,
-} from "./resource/widgets.generated";
+} from "./resources/widgets.generated";
 
 // Integration tests of /mcp through the Hono app (no port, no network; no bindings → TLE offline).
 // Hand-built requests carry no Host header, so each sets one as a real HTTP client would.

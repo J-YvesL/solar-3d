@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { requestLogger } from "@solar/worker-kit";
-import type { AppEnv } from "./env";
-import { serveMcp } from "./handler";
+import type { AppEnv } from "./types/env";
+import { serveMcp } from "./server/serveMcp";
 
 /** The MCP Worker: /mcp (Streamable HTTP, stateless) — tools for AI agents (doc 02). */
 export function createApp() {

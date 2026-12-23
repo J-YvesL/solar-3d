@@ -9,7 +9,7 @@ dist/
 todo.md
 
 # MCP widget HTML embedded into the MCP Worker (apps/mcp/scripts/embed-widget.mjs)
-apps/mcp/src/resource/*.generated.ts
+apps/mcp/src/resources/*.generated.ts
 
 # OpenAPI document written by apps/api/scripts/generate-openapi.ts
 apps/api/openapi.json

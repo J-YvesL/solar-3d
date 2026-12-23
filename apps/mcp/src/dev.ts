@@ -5,8 +5,8 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createLogger, type TleStore } from "@solar/worker-kit";
 import { createApp } from "./app";
-import type { Bindings } from "./env";
-import { mountMcpPreview } from "./preview";
+import type { Bindings } from "./types/env";
+import { mountMcpPreview } from "../preview/mount";
 import { watchWidget } from "../scripts/embed-widget.mjs";
 
 // Local Node entry (`pnpm dev`): the same Hono app as the Worker, for hosts where `wrangler

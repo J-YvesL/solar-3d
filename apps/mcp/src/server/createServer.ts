@@ -1,12 +1,11 @@
 import { McpServer, type McpRequestContext } from "@modelcontextprotocol/server";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/validators/cf-worker";
 import { createLogger, tleSourceFor } from "@solar/worker-kit";
-import pkg from "../package.json";
-import { PUBLIC_HOSTNAME, type Bindings } from "./env";
-import { registerShowBody } from "./tools/showBody";
-import { registerWhereIsIss } from "./tools/whereIsIss";
-import { registerBodyViewer } from "./resource/bodyViewer";
-import { registerIssMap } from "./resource/issMap";
+import pkg from "../../package.json";
+import { PUBLIC_HOSTNAME, type Bindings } from "#src/types/env";
+import { registerShowBody } from "#src/tools/showBody";
+import { registerWhereIsIss } from "#src/tools/whereIsIss";
+import { registerResources } from "#src/resources/index";
 
 const logger = createLogger("mcp");
 
@@ -58,7 +57,6 @@ export function createSolarMcpServer(env: Bindings | undefined, ctx: McpRequestC
   const tleSource = tleSourceFor(env);
   registerShowBody(server, tleSource, origin, onCall);
   registerWhereIsIss(server, tleSource, origin, onCall);
-  registerBodyViewer(server, origin);
-  registerIssMap(server, origin);
+  registerResources(server, origin);
   return server;
 }

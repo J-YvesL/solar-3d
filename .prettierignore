@@ -3,7 +3,7 @@ pnpm-lock.yaml
 dist/
 .wrangler/
 .cache/
-apps/mcp/src/resource/*.generated.ts
+apps/mcp/src/resources/*.generated.ts
 apps/api/openapi.json
 apps/web/public/
 

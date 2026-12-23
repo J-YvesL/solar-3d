@@ -15,7 +15,7 @@ import LIST from "../widget/widgets.json" with { type: "json" };
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(APP, "widget/dist");
-const OUTPUT = join(APP, "src/resource/widgets.generated.ts");
+const OUTPUT = join(APP, "src/resources/widgets.generated.ts");
 
 /** Built file → exported constant prefix (the list is widget/widgets.json). */
 export const WIDGETS = LIST.map(({ name, constant }) => ({ file: `${name}.html`, name: constant }));

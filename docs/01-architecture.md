@@ -193,6 +193,6 @@ Principle: the site and the MCP side (tool text and widget) show the same texts 
 
 ## Runtime configuration and state
 
-- Configuration comes from Worker bindings (`ISS_TLE_OFFLINE`, `LOG_LEVEL`, `TLE_CACHE`, `API_RATE_LIMITER`, `MCP_RATE_LIMITER`, `MCP_CLAUDE_RATE_LIMITER` — `SharedBindings` in `@solar/worker-kit` plus each app's `src/env.ts`); each `dev.ts` maps the same names from `process.env`. Ports are fixed (3001 / 3002 / 5173).
+- Configuration comes from Worker bindings (`ISS_TLE_OFFLINE`, `LOG_LEVEL`, `TLE_CACHE`, `API_RATE_LIMITER`, `MCP_RATE_LIMITER`, `MCP_CLAUDE_RATE_LIMITER` — `SharedBindings` in `@solar/worker-kit` plus each app's `src/types/env.ts`); each `dev.ts` maps the same names from `process.env`. Ports are fixed (3001 / 3002 / 5173).
 - State: the only cache is the ISS TLE (module-level in-memory variable + `TLE_CACHE` KV / `.cache/` file at the repo root). No database.
 - No Docker image or CI pipeline today; deployment is `pnpm run deploy` from a workstation.

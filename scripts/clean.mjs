@@ -26,7 +26,7 @@ const targets = [
   // Generated files (rebuilt by build:widget, embed-widget, dev, test and typecheck; openapi.json by generate:openapi).
   "apps/web/public/models/iss.glb",
   "apps/web/public/models/iss-widget.glb",
-  "apps/mcp/src/resource/widgets.generated.ts",
+  "apps/mcp/src/resources/widgets.generated.ts",
   "apps/api/openapi.json",
   // Local caches: wrangler's state and the dev ISS TLE cache.
   ".wrangler",

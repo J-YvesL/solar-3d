@@ -13,7 +13,7 @@ import {
 } from "@solar/body-card";
 import { BODIES, computeBodyStates } from "@solar/ephemeris";
 import { getIssTle, type TleSource } from "@solar/worker-kit";
-import { BODY_VIEWER_URI } from "../resource/bodyViewer";
+import { BODY_VIEWER_URI } from "#src/resources/bodyViewer";
 
 export const SHOW_BODY = "show_body";
 

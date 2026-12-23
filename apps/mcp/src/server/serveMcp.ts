@@ -7,9 +7,9 @@ import {
   type McpHttpHandler,
 } from "@modelcontextprotocol/server";
 import { RETRY_AFTER_SECONDS, createLogger, withinRateLimit } from "@solar/worker-kit";
-import { isClaudeOutboundIp } from "./claudeClients";
-import { PUBLIC_HOSTNAME, type Bindings } from "./env";
-import { createSolarMcpServer } from "./server";
+import { isClaudeOutboundIp } from "#src/utils/claudeClients";
+import { PUBLIC_HOSTNAME, type Bindings } from "#src/types/env";
+import { createSolarMcpServer } from "./createServer";
 
 const logger = createLogger("mcp");
 

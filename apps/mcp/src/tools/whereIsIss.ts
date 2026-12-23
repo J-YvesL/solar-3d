@@ -4,7 +4,7 @@ import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { WhereIsIssResult } from "@solar/types";
 import { issGroundPoint } from "@solar/ephemeris";
 import { getIssTleWithMeta, type TleSource, type TleWithMeta } from "@solar/worker-kit";
-import { ISS_MAP_URI } from "../resource/issMap";
+import { ISS_MAP_URI } from "#src/resources/issMap";
 
 export const WHERE_IS_ISS = "where_is_iss";
 
