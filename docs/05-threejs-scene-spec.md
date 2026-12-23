@@ -396,7 +396,7 @@ Shader effects cannot run on the simulated time, which is real time: far too slo
    - vertical layout (mobile): `camera.setViewOffset(w, h, 0, 0.25·h, w, h)` → body renders in the **top** half.
    - Offsets are rounded to integer pixels.
 4. After the transition, every frame (`trackFocusedBody`): `controls.target.copy(bodyWorldPos)` and translate the camera by the body's frame-to-frame world displacement so the view follows the body on its orbit.
-5. Show `moonsGroup` (and moon orbit lines) of the focused planet at transition start; clock rate → FOCUSED.
+5. Show `moonsGroup` (and moon orbit lines) of the focused planet at transition start.
 
 ### Earth focus direction — face the visitor's meridian (S15)
 
@@ -411,7 +411,7 @@ The angles of steps 2 and 3 are pure (`domain/time/earthFocus.ts`, unit-tested);
 
 ### Reset (`resetView()`)
 
-Animate 1.2 s back to `position (0,240,480)`, `target (0,0,0)`, `camera.clearViewOffset()`, hide all moonsGroups, clock rate → SYSTEM, restore minDistance 15 / maxDistance 1350.
+Animate 1.2 s back to `position (0,240,480)`, `target (0,0,0)`, `camera.clearViewOffset()`, hide all moonsGroups, restore minDistance 15 / maxDistance 1350.
 
 ### `setFocusLayout(layout)`
 

@@ -24,8 +24,8 @@ On `pointermove` (throttled to one raycast per frame max): if over a pickable bo
 ```mermaid
 stateDiagram-v2
     [*] --> loading
-    loading --> system: fetch + textures OK
-    loading --> error: fetch/textures fail
+    loading --> system: API answers
+    loading --> error: API call fails
     error --> loading: Retry button
     system --> focused: onBodySelected(id)
     focused --> system: Escape / Back / onSelectionCleared
@@ -142,7 +142,7 @@ Number formatting helper (domain or react util): integer grouping with narrow no
 
 ## Loading & error screens
 
-- **Loading**: black full-screen, centered pulsing text `Loading the solar system…` (CSS keyframe opacity 0.4→1). Shown until API **and** texture preload both resolve.
+- **Loading**: black full-screen, centered pulsing text `Loading the solar system…` (CSS keyframe opacity 0.4→1). Shown until the API answers; textures and the ISS model load after the first frame (doc 05, "Boot sequence").
 - **Error**: black full-screen, centered: `Could not load the solar system.` + the error message (small, gray) + a `Retry` button that re-runs the whole boot sequence.
 
 ## Edge cases (current behavior)
