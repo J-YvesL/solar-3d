@@ -3,7 +3,7 @@
 Hono app deployed as the Worker `solar-3d` (custom domain `solar.jynfra.com`): `GET /api/bodies` and `GET /api/health`, plus the site's static assets (`../web/dist`, configured in `wrangler.jsonc`).
 
 - Entries: `src/worker.ts` (Worker), `src/dev.ts` (Node dev server on :3001, file TLE cache in the repo-root `.cache/`), `src/app.ts` (`createApp()`, used by tests through `app.request()`).
-- Routes in `src/routes/`; bindings in `src/env.ts` (`SharedBindings` from `@solar/worker-kit` + `API_RATE_LIMITER`).
+- Routes in `src/routes/`; query parameter parsers in `src/utils/parsers.ts` (they throw `InvalidParamError` from `src/utils/errors.ts`, which the route turns into a 400); bindings in `src/env.ts` (`SharedBindings` from `@solar/worker-kit` + `API_RATE_LIMITER`).
 - Commands: `pnpm --filter @solar/api dev`, `dev:online` (fetches a fresh TLE), `test`, `lint`, `typecheck`.
 - The computation is in libs: positions from `@solar/ephemeris`, texts and `?lang=` from `@solar/body-card`, TLE source and rate limit from `@solar/worker-kit`. A route only parses, calls them and shapes the response.
 - API contract, DTOs, rate limits, tests: doc 02. Deployment and `wrangler.jsonc`: doc 01.

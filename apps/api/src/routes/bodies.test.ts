@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BodyDto } from "@solar/contracts";
-import { createApp } from "../app";
-import type { Bindings } from "../env";
 import { resetTleCache } from "@solar/worker-kit";
+import type { Bindings } from "#src/env";
+import { createApp } from "#src/app";
 
 const app = createApp();
 

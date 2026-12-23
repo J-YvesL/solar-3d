@@ -1,39 +1,37 @@
 import { Hono } from "hono";
-import type { BodiesResponse } from "@solar/contracts";
-import { DEFAULT_LOCALE, isLocale, localizeBodies } from "@solar/body-card";
+import type { BodiesResponse, Locale } from "@solar/contracts";
+import { localizeBodies } from "@solar/body-card";
 import { computeBodyStates } from "@solar/ephemeris";
 import { getIssTle, tleSourceFor } from "@solar/worker-kit";
-import type { AppEnv } from "../env";
+import type { AppEnv, Bindings } from "#src/env";
+import { InvalidParamError } from "#src/utils/errors";
+import { parseDate, parseLang } from "#src/utils/parsers";
 
 export const bodiesRoute = new Hono<AppEnv>();
 
 bodiesRoute.get("/", async (c) => {
-  const dateStr = c.req.query("date");
+  try {
+    const date = parseDate(c.req.query("date"));
+    const lang = parseLang(c.req.query("lang"));
+    const response = await buildBodiesResponse(date, lang, c.env);
 
-  let date: Date;
-  if (dateStr === undefined || dateStr === "") {
-    date = new Date();
-  } else {
-    date = new Date(dateStr);
-    if (Number.isNaN(date.getTime())) {
-      return c.json({ error: "Invalid date" }, 400);
-    }
+    // Positions move slowly at the site's scale: a reload within 30 s may reuse the response.
+    c.header("Cache-Control", "max-age=30");
+    return c.json(response);
+  } catch (error) {
+    if (error instanceof InvalidParamError) return c.json({ error: error.message }, 400);
+    throw error; // unexpected: Hono logs it and answers 500
   }
-
-  // Exact locale codes only (doc 09): an unknown code is a 400, an empty or absent one is English.
-  const langStr = c.req.query("lang");
-  if (langStr !== undefined && langStr !== "" && !isLocale(langStr)) {
-    return c.json({ error: "Invalid lang" }, 400);
-  }
-  const lang = langStr !== undefined && isLocale(langStr) ? langStr : DEFAULT_LOCALE;
-
-  const bodies = computeBodyStates(date, await getIssTle(tleSourceFor(c.env)));
-
-  const response: BodiesResponse = {
-    epochIso: date.toISOString(),
-    bodies: localizeBodies(bodies, lang),
-  };
-  // Positions move slowly at the site's scale: a reload within 30 s may reuse the response.
-  c.header("Cache-Control", "max-age=30");
-  return c.json(response);
 });
+
+async function buildBodiesResponse(
+  date: Date,
+  lang: Locale,
+  env: Bindings,
+): Promise<BodiesResponse> {
+  const issTle = await getIssTle(tleSourceFor(env));
+  return {
+    epochIso: date.toISOString(),
+    bodies: localizeBodies(computeBodyStates(date, issTle), lang),
+  };
+}

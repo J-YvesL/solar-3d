@@ -1,7 +1,7 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { RETRY_AFTER_SECONDS, requestLogger, withinRateLimit } from "@solar/worker-kit";
-import { bodiesRoute } from "./routes/bodies";
 import type { AppEnv } from "./env";
+import { bodiesRoute } from "./routes/bodies";
 
 /** 429 once the client's /api budget is spent (`API_RATE_LIMITER`, doc 02). */
 const apiRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {

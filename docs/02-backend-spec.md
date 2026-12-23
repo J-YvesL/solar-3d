@@ -10,8 +10,11 @@ apps/api/src/
 ├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE (.cache/ at the repo root)
 ├── app.ts               # createApp(): new Hono(), request logger + rate limit on /api/*, mounts routes
 ├── env.ts               # Bindings = SharedBindings + API_RATE_LIMITER
-└── routes/
-    └── bodies.ts        # GET /api/bodies handler
+├── routes/
+│   └── bodies.ts        # GET /api/bodies handler
+└── utils/
+    ├── errors.ts        # InvalidParamError: a query parameter the client must fix
+    └── parsers.ts       # parseDate(), parseLang(): query parameters, throw InvalidParamError (→ 400)
 
 apps/mcp/src/
 ├── worker.ts            # Worker entry: export default createApp()

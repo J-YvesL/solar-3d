@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { createLogger, type TleStore } from "@solar/worker-kit";
-import { createApp } from "./app";
 import type { Bindings } from "./env";
+import { createApp } from "./app";
 
 // Local Node entry (`pnpm dev`). Serves the same Hono app as the Worker, for hosts
 // where `wrangler dev` cannot run (workerd needs a 48-bit VA kernel — not the
