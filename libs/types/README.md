@@ -1,5 +1,9 @@
 # @solar/types
 
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Zod 4](https://img.shields.io/badge/Zod-4-3E67B1?logo=zod&logoColor=white)](https://zod.dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+
 The types shared across solar-3d: what a body is, and what goes over the network. The three apps and the `body-card`, `ephemeris` and `scene3d` libs use it.
 
 ## What it does

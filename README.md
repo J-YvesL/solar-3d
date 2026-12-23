@@ -1,5 +1,16 @@
 # solar-3d
 
+[![Site: online](https://img.shields.io/badge/site-online-brightgreen)](https://solar.jynfra.com)
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![React 18](https://img.shields.io/badge/React-18-087EA4?logo=react&logoColor=white)](https://react.dev)
+[![Three.js 0.160](https://img.shields.io/badge/Three.js-0.160-black?logo=threedotjs&logoColor=white)](https://threejs.org)
+[![Hono 4](https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white)](https://hono.dev)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
+[![Model Context Protocol](https://img.shields.io/badge/MCP-server-black?logo=modelcontextprotocol&logoColor=white)](https://modelcontextprotocol.io)
+[![Node 24](https://img.shields.io/badge/Node-24-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![pnpm 12](https://img.shields.io/badge/pnpm-12-F69220?logo=pnpm&logoColor=white)](https://pnpm.io)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 An interactive 3D model of the solar system, rendered in the browser with Three.js.
 Body positions are **real**: a small Hono API (a Cloudflare Worker) computes where each planet and moon
 actually is on its orbit (from Keplerian elements) for the current date, and the

@@ -1,5 +1,9 @@
 # @solar/ephemeris
 
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Vitest 4](https://img.shields.io/badge/tested_with-Vitest_4-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+
 Tells where the Sun, the planets, Pluto, their main moons and the ISS are at a given date. It is a lib of pure TypeScript functions, used by the API, the MCP server, its widget and [`@solar/worker-kit`](../worker-kit): a date and the orbit data of the ISS (a TLE) go in, the state of every body comes out.
 
 ## What it does

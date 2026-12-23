@@ -1,5 +1,10 @@
 # @solar/body-card
 
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![React 18](https://img.shields.io/badge/React-18-087EA4?logo=react&logoColor=white)](https://react.dev)
+[![Vitest 4](https://img.shields.io/badge/tested_with-Vitest_4-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+
 Everything the info card of a body says: texts, translations, value formats and the order of the facts. The site and the MCP widget show it as a React component, and the MCP tool `show_body` also writes it as plain text for agents.
 
 ## What it does

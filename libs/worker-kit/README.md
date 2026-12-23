@@ -1,5 +1,11 @@
 # @solar/worker-kit
 
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Hono 4](https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white)](https://hono.dev)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
+[![Vitest 4](https://img.shields.io/badge/tested_with-Vitest_4-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+
 The runtime pieces that both Workers need: logging, per-client rate limiting, shared bindings and the orbit data of the ISS (a TLE, two-line element set). Used by [`apps/api`](../../apps/api) and [`apps/mcp`](../../apps/mcp).
 
 ## What it does

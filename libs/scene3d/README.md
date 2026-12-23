@@ -1,5 +1,10 @@
 # @solar/scene3d
 
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Three.js 0.160](https://img.shields.io/badge/Three.js-0.160-black?logo=threedotjs&logoColor=white)](https://threejs.org)
+[![Vitest 4](https://img.shields.io/badge/tested_with-Vitest_4-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+
 The [Three.js](https://threejs.org) building blocks of solar-3d: bodies, Sun, sky and asset loaders. The site and the MCP widget both use them, so a body looks the same in both.
 
 ## What it does

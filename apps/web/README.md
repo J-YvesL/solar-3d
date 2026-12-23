@@ -1,5 +1,13 @@
 # @solar/web
 
+[![Site: online](https://img.shields.io/badge/site-online-brightgreen)](https://solar.jynfra.com)
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![React 18](https://img.shields.io/badge/React-18-087EA4?logo=react&logoColor=white)](https://react.dev)
+[![Three.js 0.160](https://img.shields.io/badge/Three.js-0.160-black?logo=threedotjs&logoColor=white)](https://threejs.org)
+[![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vite.dev)
+[![Vitest 4](https://img.shields.io/badge/tested_with-Vitest_4-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+
 The site of [solar.jynfra.com](https://solar.jynfra.com): the solar system in 3D, with each body where it really is now. A single-page app (Vite, React, Three.js), built into static files that the API Worker serves.
 
 ## What it does
