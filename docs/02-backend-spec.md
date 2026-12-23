@@ -106,7 +106,7 @@ Streamable HTTP, stateless, SDK v2 (`@modelcontextprotocol/server`): protocol 20
 
 ## Rate limits
 
-Two Workers rate limiting bindings, one per app (`API_RATE_LIMITER` in `apps/api/wrangler.jsonc`, `MCP_RATE_LIMITER` in `apps/mcp/wrangler.jsonc`), give each client IP (`CF-Connecting-IP`) a budget, counted per Cloudflare location: `API_RATE_LIMITER` on `/api/*` (60 requests per 60 s; the site calls `/api/bodies` once per page load) and `MCP_RATE_LIMITER` on `/mcp` (120 per 60 s), except for Claude's published outbound IPv4 ranges (`160.79.104.0/21`, `153.61.208.0/20`, `src/utils/claudeClients.ts`, from Anthropic's IP addresses page), which go through `MCP_CLAUDE_RATE_LIMITER` (600 per 60 s): every Claude user reaches the server from these addresses. Past the budget the Worker answers 429 with `Retry-After: 60` — `{ "error": "Rate limit exceeded" }` on `/api`, a JSON-RPC error on `/mcp`. The shared check is `withinRateLimit()` (`@solar/worker-kit`): without the binding (Node dev, tests) or if the limiter throws, the request passes. Calls through Claude come from Anthropic's servers, so the Claude budget is shared by every Claude user reaching the server from the same egress IP; `CF-Connecting-IP` is set by Cloudflare, so a client cannot claim a Claude address.
+Workers rate limiting bindings (`API_RATE_LIMITER` in `apps/api/wrangler.jsonc`, `MCP_RATE_LIMITER` and `MCP_CLAUDE_RATE_LIMITER` in `apps/mcp/wrangler.jsonc`), give each client IP (`CF-Connecting-IP`) a budget, counted per Cloudflare location: `API_RATE_LIMITER` on `/api/*` (60 requests per 60 s; the site calls `/api/bodies` once per page load) and `MCP_RATE_LIMITER` on `/mcp` (120 per 60 s), except for Claude's published outbound IPv4 ranges (`160.79.104.0/21`, `153.61.208.0/20`, `src/utils/claudeClients.ts`, from Anthropic's IP addresses page), which go through `MCP_CLAUDE_RATE_LIMITER` (600 per 60 s): every Claude user reaches the server from these addresses. Past the budget the Worker answers 429 with `Retry-After: 60` — `{ "error": "Rate limit exceeded" }` on `/api`, a JSON-RPC error on `/mcp`. The shared check is `withinRateLimit()` (`@solar/worker-kit`): without the binding (Node dev, tests) or if the limiter throws, the request passes. Calls through Claude come from Anthropic's servers, so the Claude budget is shared by every Claude user reaching the server from the same egress IP; `CF-Connecting-IP` is set by Cloudflare, so a client cannot claim a Claude address.
 
 ## API contract
 
@@ -119,7 +119,7 @@ Every error of `/api/*` is JSON, `{ "error": string }`: 400 (invalid query), 404
 - `lang` optional (S19). Allowed values: `en`, `fr`, `es`, `it`, `de` (doc 09), those of `SUPPORTED_LOCALES` from `@solar/body-card` (exact codes, no region suffix). Default: `en`. Any other value → `400 { "error": "Invalid lang" }`.
 - A repeated `date` or `lang` is invalid: same 400 as above.
 - A 200 carries `Cache-Control: max-age=30` (a reload within 30 s may reuse it); errors carry no cache header.
-- `lang` localizes **only** `name` and the three `info` fields of each body (`en` = the canonical data files; other languages = `data/localized/<lang>.ts`, doc 09), applied by `localizeBodies()` (`data/localize.ts`), the same function the MCP tool `show_body` uses. The DTO shape and all numeric/angular fields are identical across languages.
+- `lang` localizes **only** `name` and the three `info` fields of each body (`en` = the canonical data files; other languages = `texts/localized/<lang>.ts`, doc 09), applied by `localizeBodies()` (`texts/localize.ts`), the same function the MCP tool `show_body` uses. The DTO shape and all numeric/angular fields are identical across languages.
 - Success → `200`, `Content-Type: application/json`:
 
 ```jsonc
@@ -233,7 +233,7 @@ with `L₀ = meanLongitudeAtJ2000Deg` from Table 3 (doc 03). The branch is taken
 rotationAngleDeg = ( W₀ + 360 · (ΔdaysJ2000 · 24) / rotationPeriodHours ) mod 360
 ```
 
-with `W₀ = rotationAtJ2000Deg` from Table 5 of doc 03 (0 for the 19 moons not listed there).
+with `W₀ = rotationAtJ2000Deg` from Table 5 of doc 03 (0 for the 20 moons not listed there).
 
 The anchor `W₀` ties the rotation phase to the **real orientation** of each body at J2000 (Earth: GMST; others: IAU/Horizons-derived — see doc 03 Table 5). The resulting invariant, used by the tests below:
 
@@ -362,7 +362,7 @@ The current test suite and its reference values (produced by a reference impleme
 18. `GET /api/bodies?lang=fr` → 200; Earth's `name` = `"Terre"` (doc 09 names table) and its `info.description` differs from the English one; `orbitalAngleDeg` identical to the no-`lang` call at the same `date`. (S19)
 19. `GET /api/bodies?lang=pt` → `400 { "error": "Invalid lang" }`; `?lang=` handling combines with `?date=` (invalid date still wins its own 400). (S19)
 20. `GET /api/bodies` and `GET /api/bodies?lang=en` → byte-identical `bodies` for the same `date` (default is `en`). (S19)
-21. Data completeness (unit test on `data/localized/*`): each of fr/es/it/de covers exactly the 32 ids with non-empty `name`, `info.description`, `info.composition`, `info.funFact`; every `name` matches the doc 09 names table. (S19; 29 → 30 in S23; 30 → 32 in S28)
+21. Data completeness (unit test on `texts/localized/*`): each of fr/es/it/de covers exactly the 32 ids with non-empty `name`, `info.description`, `info.composition`, `info.funFact`; every `name` matches the doc 09 names table. (S19; 29 → 30 in S23; 30 → 32 in S28)
 
 `ephemeris/iss/tle.test.ts` (S23 — all offline, no network in tests; 22 here, 23 in `ephemeris/iss/circularOrbit.test.ts`, 25 and the TLE source cases in `libs/worker-kit/src/issTle/issTle.test.ts`)
 22. `parseTle` on the reference TLE of step E → epoch `2024-01-01T12:00:00.000Z`, inclination 51.6416, RAAN 247.4627, e 0.0006703, ω 130.5360, M 325.0288, n 15.49512571 (exact field values).

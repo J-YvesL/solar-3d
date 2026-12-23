@@ -7,12 +7,12 @@ flowchart LR
     react["react/"] --> three["three/"]
     react --> api["api/"]
     three --> domain["domain/"]
-    api -- "maps DTOs into domain types" --> domain
+    react --> domain
 ```
 
 - `domain/` is pure TypeScript + `@solar/types` types and `@solar/body-card`; it imports nothing from `three/`, `react/`, `api/`, or the `three` npm package.
 - `three/` imports `domain/`, `@solar/scene3d` and the `three` npm package, and no React.
-- `api/` imports `@solar/types`, `@solar/body-card` and `domain/`; its `mappers.ts` turns the DTOs into the `Body` model, so no other layer handles a DTO.
+- `api/` imports `@solar/types` only; its `mappers.ts` turns the DTOs into the `Body` model, so no other layer handles a DTO.
 - `react/` imports everything else, including `@solar/body-card/react`; it is the only site layer that uses `react` / `react-dom`.
 - The widget is not part of the site: it lives in the MCP app (`apps/mcp/widget/`), so it can only share code with the site through the libs (`@solar/types`, `@solar/body-card`, `@solar/body-card/react`, `@solar/scene3d`), plus the `three` npm package and `@modelcontextprotocol/ext-apps`. Inside it, `scene/` holds the WebGL code and no React, like the site's `three/`.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), at any folder depth, by relative path or through the `#src/*` alias (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
@@ -158,7 +158,7 @@ libs/scene3d/src/            # scene building blocks (no React)
 
 ### `DisplayBody` (domain/bodies/types.ts)
 
-Same shape as the `Body` model of `@solar/types` (import field semantics from doc 02) **plus** precomputed display values filled in by the API mapper:
+Same shape as the `Body` model of `@solar/types` (import field semantics from doc 02) **plus** precomputed display values computed by `toSceneBodies()` (`domain/bodies/sceneBodies.ts`):
 
 ```ts
 export interface DisplayBody extends Body {
