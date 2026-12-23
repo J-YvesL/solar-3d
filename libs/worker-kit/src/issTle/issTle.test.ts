@@ -190,6 +190,75 @@ describe("getIssTle — validation, timeout, sharing", () => {
     expect(b.origin).toBe("celestrak");
   });
 
+  /** A store holding a fresh TLE, whose read resolves only when `release()` is called. */
+  function slowFreshStore() {
+    const entry = JSON.stringify({
+      line1: FALLBACK_LINE1,
+      line2: FALLBACK_LINE2,
+      fetchedAt: Date.now(),
+      origin: "wheretheiss",
+    });
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const get = vi.fn(async () => {
+      await gate;
+      return entry;
+    });
+    return { store: { get, put: async () => undefined }, release: () => release() };
+  }
+
+  it("concurrent cold requests online all wait for the store, no network", async () => {
+    const { store, release } = slowFreshStore();
+    const fetchFn = vi.fn(
+      async () => ({ ok: true, text: async () => `${REF_LINE1}\n${REF_LINE2}` }) as Response,
+    );
+    const calls = Promise.all([
+      getIssTleWithMeta({ ...online, store, fetchFn }),
+      getIssTleWithMeta({ ...online, store, fetchFn }),
+    ]);
+    release();
+    const [a, b] = await calls;
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(a.origin).toBe("wheretheiss");
+    expect(b.origin).toBe("wheretheiss");
+  });
+
+  it("concurrent cold requests offline both get the stored TLE, not the snapshot", async () => {
+    const { store, release } = slowFreshStore();
+    const calls = Promise.all([getIssTleWithMeta({ store }), getIssTleWithMeta({ store })]);
+    release();
+    const [a, b] = await calls;
+    expect(a.origin).toBe("wheretheiss");
+    expect(b.origin).toBe("wheretheiss");
+  });
+
+  // Workers drops the I/O of a cancelled request: its promises never settle.
+  it("a store read that never ends does not block the next requests", async () => {
+    const { store, release } = slowFreshStore();
+    void getIssTleWithMeta({ store: { ...store, get: () => new Promise(() => undefined) } });
+    release();
+    expect((await getIssTleWithMeta({ store })).origin).toBe("wheretheiss");
+  });
+
+  it("a refresh that never ends is given up, then retried", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi.fn(
+        async () => ({ ok: true, text: async () => `${REF_LINE1}\n${REF_LINE2}` }) as Response,
+      );
+      void getIssTleWithMeta({ ...online, fetchFn: () => new Promise(() => undefined) });
+      const waiting = getIssTleWithMeta({ ...online, fetchFn });
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect((await waiting).origin).toBe("snapshot");
+      expect(fetchFn).not.toHaveBeenCalled();
+      expect((await getIssTleWithMeta({ ...online, fetchFn })).origin).toBe("celestrak");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a stale memory cache rereads the store before the network (another isolate refreshed it)", async () => {
     vi.useFakeTimers();
     try {

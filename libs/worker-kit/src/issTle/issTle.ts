@@ -14,14 +14,17 @@ const TTL_MS = 24 * 60 * 60 * 1000; // 24 h
 const RETRY_COOLDOWN_MS = 30 * 60 * 1000; // 30 min after a failure
 /** A source that does not answer within this delay counts as failed. */
 const FETCH_TIMEOUT_MS = 5_000;
+/** Added to the two source timeouts: the time to save the TLE in the store. */
+const REFRESH_MARGIN_MS = 1_000;
 /** At most one store read per isolate per minute while the memory cache is stale. */
 const STORE_REREAD_MS = 60 * 1000;
 
 let tleCache: CachedTle | null = null;
 let lastFailTime = 0;
+/** When the last completed store read started; null until a first read has completed. */
 let lastStoreRead: number | null = null;
 /** The network refresh in flight, shared by the requests that arrive meanwhile. */
-let refresh: Promise<TleWithMeta> | null = null;
+let refresh: { result: Promise<TleWithMeta>; startedAt: number } | null = null;
 
 export function resetTleCache(): void {
   tleCache = null;
@@ -30,10 +33,14 @@ export function resetTleCache(): void {
   refresh = null;
 }
 
-/** Reads the persisted TLE; keeps it when it is newer than the memory cache. */
+/**
+ * Reads the persisted TLE; keeps it when it is newer than the memory cache. Each request does
+ * its own read: Workers drops the I/O of a cancelled request, so a shared one could never end.
+ */
 async function loadStore(store: TleStore, now: number): Promise<void> {
-  lastStoreRead = now;
   const stored = await readStore(store);
+  // Only once the read is done: until then, a concurrent request must read too, not skip it.
+  lastStoreRead = now;
   if (stored === null) return;
   if (tleCache !== null && tleCache.fetchedAt >= stored.fetchedAt) return;
   tleCache = stored;
@@ -97,10 +104,39 @@ export async function getIssTleWithMeta(source: TleSource = {}): Promise<TleWith
     return bestFallback("in retry cooldown (last failure < 30 min ago)");
   }
 
-  refresh ??= refreshFromNetwork(source, now).finally(() => {
-    refresh = null;
+  return sharedRefresh(source, now);
+}
+
+/**
+ * Starts the network refresh, or waits for the one in flight. That one belongs to another
+ * request: if Workers cancels it, its I/O is dropped and it never ends. So the wait is bounded
+ * by the time a refresh can take, then the refresh is given up and the next request retries.
+ */
+async function sharedRefresh(source: TleSource, now: number): Promise<TleWithMeta> {
+  const inFlight = refresh;
+  if (inFlight === null) {
+    const started = { result: refreshFromNetwork(source, now), startedAt: now };
+    refresh = started;
+    try {
+      return await started.result;
+    } finally {
+      if (refresh === started) refresh = null;
+    }
+  }
+
+  const maxMs = 2 * (source.timeoutMs ?? FETCH_TIMEOUT_MS) + REFRESH_MARGIN_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const givenUp = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), Math.max(0, inFlight.startedAt + maxMs - now));
   });
-  return refresh;
+  try {
+    const result = await Promise.race([inFlight.result, givenUp]);
+    if (result !== null) return result;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (refresh === inFlight) refresh = null;
+  return bestFallback("the refresh in flight never ended");
 }
 
 /** CelesTrak, then the wheretheiss.at fallback; first valid TLE wins, else the best fallback. */
