@@ -1,10 +1,11 @@
 # @solar/body-card — everything a body's card says
 
 The single source of the texts shown about a body, on the site, in the MCP widget and in the `show_body` text fallback.
+Overview for a newcomer: `README.md`.
 
 | Entry | What | Rule |
 |---|---|---|
-| `.` (`src/index.ts`) | `SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`; UI dictionaries + `t()`; formatters; `buildPanelContent()`, `panelContextFor()`; bodies' English texts `bodyInfo` and translations `localizeBodies()` | pure TS: no `three`, no `react` — the Workers import it |
+| `.` (`src/index.ts`) | `SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`; UI dictionaries + `t()`; body-kind rules (`bodies/bodyKind.ts`); `buildPanelContent()`, `panelContextFor()`; `TEXTURES_CREDIT`; bodies' English texts `bodyInfo` and translations `localizeBodies()` | pure TS: no `three`, no `react` — the Workers import it |
 | `./react` (`src/react/`) | `InfoPanel` + `infoPanel.css` (the card look) | `react` peer, no `three` |
 
 Folders of `src/` (`index.ts`, `credits.ts` and `css.d.ts` stay at its root):

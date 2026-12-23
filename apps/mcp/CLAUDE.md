@@ -2,6 +2,8 @@
 
 Hono app deployed as the Worker `solar-3d-mcp`, routed on `solar.jynfra.com/mcp*`: the MCP server (SDK v2, stateless) with the tools `show_body` and `where_is_iss` and their widgets (MCP Apps: the body viewer and the ISS map), each embedded in the Worker as one HTML file.
 
+Overview, diagram and how to try it locally: `README.md`.
+
 **Load the project skill `mcp-v2` (repo root `.claude/skills/mcp-v2/`) before touching `src/`**: SDK v2 patterns, CSP and widget pitfalls.
 
 | Path | What |
@@ -17,8 +19,8 @@ Hono app deployed as the Worker `solar-3d-mcp`, routed on `solar.jynfra.com/mcp*
 | `scripts/build-widgets.mjs`, `scripts/embed-widget.mjs` | build each widget of `widget/widgets.json`; write the built widgets into `src/resources/` |
 
 - The root of `src/` holds only the entries. Unit tests sit beside their file. `#src/*` is the alias of `src/*`, used for imports that go up a folder.
-- Commands: `pnpm --filter @solar/mcp dev` (embeds the widget, then watches it), `build:widget` (rebuilds the ISS model in `apps/web`, then the widget), `embed-widget`, `test`, `lint`, `typecheck`.
-- New tool: a folder `src/tools/<name>/` — `<name>.tool.ts` (name, title, description, schemas, annotations, `_meta`), `<name>.handler.ts` (a `ToolHandler`, typed by its schemas), `<name>.schemas.ts` (input; the output schema and its inferred type go in `libs/types/src/dto/`, exported by `@solar/types/dto`, the type also by `@solar/types`), `<name>.mappers.ts` (pure result, models into DTOs field by field), `<name>.text.ts`, `<name>.test.ts` —, bound in `src/tools/index.ts` (timed and logged there), and tested over the protocol in `src/test/`; its computation goes in a lib (positions and dates: `@solar/ephemeris`), never in the tool. Document it in doc 02 "MCP server" and in the tool lists of doc 00 and the README.
+- Commands: `pnpm --filter @solar/mcp dev` (embeds the widget, then watches it), `dev:online` (fresh TLE), `build:widget` (rebuilds the ISS models in `apps/web`, then the widgets), `embed-widget`, `test`, `lint`, `typecheck`.
+- New tool: a folder `src/tools/<name>/` — `<name>.tool.ts` (name, title, description, schemas, annotations, `_meta`), `<name>.handler.ts` (a `ToolHandler`, typed by its schemas), `<name>.schemas.ts` (input; the output schema and its inferred type go in `libs/types/src/dto/`, exported by `@solar/types/dto`, the type also by `@solar/types`), `<name>.mappers.ts` (pure result, models into DTOs field by field), `<name>.text.ts`, `<name>.test.ts` —, bound in `src/tools/index.ts` (timed and logged there), and tested over the protocol in `src/test/`; its computation goes in a lib (positions and dates: `@solar/ephemeris`), never in the tool. Name it in the server `INSTRUCTIONS` (`server/createServer.ts`); document it in doc 02 "MCP server" and in the tool lists of doc 00, the root README and this app's README.
 - New widget: an entry page `widget/src/<name>.html` and its folder (a `main.tsx` calling `startWidget`), a line in `widget/widgets.json`, a resource file in `src/resources/` registered in its `index.ts`, `_meta.ui.resourceUri` on its tool.
 - Server, tools, resource, CSP, preview, rate limit, tests: doc 02 "MCP server". Widget code and behavior: doc 04 "MCP widget".
 - The widget shares the site's card and 3D through `@solar/body-card/react` and `@solar/scene3d`: a visual change belongs in those libs. `widget/src/body-viewer/scene/` holds the WebGL code and no React; `src/` (the Worker) imports neither `three` nor `react` nor `widget/` (lint).

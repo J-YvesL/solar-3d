@@ -11,7 +11,7 @@ The `docs/` folder describes the project as it is: architecture, API contract, d
 - `apps/` — the site, the API Worker, the MCP Worker: see `apps/CLAUDE.md`.
 - `libs/` — code shared by the apps: see `libs/CLAUDE.md`.
 
-Each app and lib has its own `CLAUDE.md` (role, entry points, commands, local rules, pitfalls). Read the ones on the path of the files you touch; read the docs they point to only when needed.
+Each app and lib has its own `CLAUDE.md` (role, entry points, commands, local rules, pitfalls) and its own `README.md` (overview for a newcomer, often with a diagram, `architecture.svg`). Read the `CLAUDE.md` on the path of the files you touch; read the README and the docs only when needed. A change of a module's role, exports, folders or main flow updates its `README.md` and its diagram in the same change.
 
 ## Commands
 

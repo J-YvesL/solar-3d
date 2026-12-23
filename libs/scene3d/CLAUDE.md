@@ -21,3 +21,5 @@ Folders of `src/` (`index.ts` and `dispose.ts` stay at its root):
 - Camera, picking, hitboxes, orbit lines and render loops are not here: they stay in each app.
 - Loaders take an optional `baseUrl` (the widget loads from the MCP origin); `preloadSandboxedModels()` is the CSP-safe variant for the widget (no WebAssembly, no `blob:` fetch).
 - Commands: `pnpm --filter @solar/scene3d test` (body frame and layers, texture names, animation time, the cloud shader patch, sky orientation and stars; tests sit beside their module; node environment), `lint`, `typecheck`. Check visual changes in a real browser on the site and in `/mcp/preview`.
+
+Overview for a newcomer: `README.md`.

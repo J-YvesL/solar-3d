@@ -1,14 +1,16 @@
 # @solar/types — the shared types
 
+Overview for a newcomer: `README.md`.
+
 | Folder | What | Who uses it |
 |---|---|---|
 | `src/models/` | the internal model, plain TypeScript: `Body`, `BodyInfo`, `BodyType`, `Locale`, the info-card content (`PanelContent`, `Fact`) | the libs compute and render it |
 | `src/dto/` | what crosses the network: `BodyDto`, `BodiesResponse`, `ErrorResponse`, `ShowBodyResult`, `WhereIsIssResult`, each inferred from the zod schema beside it (the last two are also the output schemas of the `apps/mcp` tools) | the Workers produce it, the site and the widget read it |
 
-Entries: `.` (`src/index.ts`) exports every type and no runtime code; `./dto` (`src/dto/index.ts`) exports the zod schemas.
+Entries: `.` (`src/index.ts`) exports the types, by name, and no runtime code (a new type must be added there; `FactKey` is not, use `Fact["key"]`); `./dto` (`src/dto/index.ts`) exports the zod schemas.
 
 - Fields and their meaning: doc 02 "DTO types" and "MCP server".
-- A DTO change is an API change: edit the schema, then update the producer, the consumers (`apps/web/src/api/`, the widget's `showBodyResult.ts` and `issMapResult.ts` parsers) and doc 02 together.
+- A DTO change is an API change: edit the schema, then update the producer, the consumers (`apps/web/src/api/`, the hand-written parsers `apps/mcp/widget/src/body-viewer/showBodyResult.ts` and `iss-map/issMapResult.ts`) and doc 02 together.
 - Commands: `pnpm --filter @solar/types typecheck`, `lint` (no tests: the schemas are exercised by the `apps/api` and `apps/mcp` tests).
 
 ## Pitfalls

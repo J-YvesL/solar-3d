@@ -2,6 +2,7 @@
 
 Hono app deployed as the Worker `solar-3d` (custom domain `solar.jynfra.com`): `GET /api/bodies`, `GET /api/health` and `GET /api/openapi.json`, plus the site's static assets (`../web/dist`, configured in `wrangler.jsonc`).
 
+- Overview and diagram for a newcomer: `README.md`.
 - Entries: `src/worker.ts` (Worker), `src/dev.ts` (Node dev server on :3001, file TLE cache in the repo-root `.cache/`), `src/app.ts` (`createApp()`, used by tests through `app.request()`).
 - The root of `src/` holds only the entries above.
 - DTO types come from `@solar/types`, their zod schemas from `@solar/types/dto`.
