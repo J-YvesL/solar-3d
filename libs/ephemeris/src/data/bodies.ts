@@ -293,3 +293,10 @@ export const BODIES: StaticBody[] = [
     orbitalPeriodDays: null, meanLongitudeAtJ2000Deg: null,
   },
 ];
+
+/** The entry of `BODIES` with this id, which must exist. */
+export function staticBody(id: string): StaticBody {
+  const body = BODIES.find((b) => b.id === id);
+  if (body === undefined) throw new Error(`Missing body in BODIES: ${id}`);
+  return body;
+}

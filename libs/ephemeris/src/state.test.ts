@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mod360 } from "./kepler";
+import { mod360 } from "#src/math/angles";
 import { computeBodyStates } from "./state";
 
 const J2000 = new Date("2000-01-01T12:00:00Z");

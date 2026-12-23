@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { keplerianElements } from "./data/keplerianElements";
-import { julianCenturiesSinceJ2000 } from "./julian";
-import { mod360, solveKepler, trueAnomaly, planetOrbitalAngle } from "./kepler";
+import { keplerianElements } from "#src/data/keplerianElements";
+import { mod360 } from "#src/math/angles";
+import { julianCenturiesSinceJ2000 } from "#src/math/julian";
+import { solveKepler, trueAnomaly, planetOrbitalAngle } from "./kepler";
 
 describe("kepler", () => {
   it("3: Earth @ J2000 → orbitalAngleDeg ≈ 100.380", () => {

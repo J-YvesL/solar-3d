@@ -1,9 +1,5 @@
-import {
-  argLatJ2RateDegPerDay,
-  deriveCircularElements,
-  raanRateDegPerDay,
-  type ParsedTle,
-} from "./tle";
+import { argLatJ2RateDegPerDay, deriveCircularElements, raanRateDegPerDay } from "./circularOrbit";
+import type { ParsedTle } from "./tle";
 
 /** The ISS orbit at a given instant, in Earth's equatorial frame (doc 02 step E). */
 export interface IssOrbitState {

@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  greenwichSiderealDeg,
-  issGroundPoint,
-  issGroundTrack,
-  normalize180,
-  subpoint,
-} from "./issGroundPoint";
+import { greenwichSiderealDeg, issGroundPoint, issGroundTrack, subpoint } from "./issGroundPoint";
 import { parseTle } from "./tle";
-import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "./data/issTle";
+import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "#src/data/issTle";
+import { normalize180 } from "#src/math/angles";
 
 const J2000 = new Date("2000-01-01T12:00:00Z");
 

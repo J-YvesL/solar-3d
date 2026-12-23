@@ -1,22 +1,17 @@
 import type { Body, BodyInfo } from "@solar/types";
 import { bodyInfo } from "@solar/body-card";
-import { BODIES, type StaticBody } from "./data/bodies";
-import { type PlanetId } from "./data/keplerianElements";
-import { daysSinceJ2000 } from "./julian";
-import { equatorialToEcliptic } from "./frames";
-import { mod360, planetOrbitalAngle } from "./kepler";
-import { snapshotTle, type ParsedTle } from "./tle";
-import { propagateIss } from "./issOrbit";
+import { BODIES, staticBody, type StaticBody } from "#src/data/bodies";
+import { type PlanetId } from "#src/data/keplerianElements";
+import { equatorialToEcliptic } from "#src/iss/frames";
+import { propagateIss } from "#src/iss/issOrbit";
+import { snapshotTle, type ParsedTle } from "#src/iss/tle";
+import { mod360 } from "#src/math/angles";
+import { daysSinceJ2000 } from "#src/math/julian";
+import { planetOrbitalAngle } from "#src/planets/kepler";
 
 // Earth's obliquity, which is its axial tilt (doc 03 table): the equatorial→ecliptic
 // rotation angle used to place the ISS orbit plane in the scene's ecliptic frame.
-const EARTH_OBLIQUITY_DEG = earthAxialTiltDeg();
-
-function earthAxialTiltDeg(): number {
-  const earth = BODIES.find((b) => b.id === "earth");
-  if (earth === undefined) throw new Error("Earth is missing from BODIES");
-  return earth.axialTiltDeg;
-}
+const EARTH_OBLIQUITY_DEG = staticBody("earth").axialTiltDeg;
 
 /**
  * Assemble the full Body array for 32 bodies at the given date.
@@ -90,8 +85,7 @@ function issState(date: Date, tle: ParsedTle): Body {
     orbit.argLatDeg,
     EARTH_OBLIQUITY_DEG,
   );
-  const issStatic = BODIES.find((b) => b.id === "iss");
-  if (issStatic === undefined) throw new Error("ISS static body missing from BODIES");
+  const issStatic = staticBody("iss");
 
   return {
     id: "iss",

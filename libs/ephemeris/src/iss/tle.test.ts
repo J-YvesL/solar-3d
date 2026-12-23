@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseTle, deriveCircularElements, issTleProblem, raanRateDegPerDay } from "./tle";
-import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "./data/issTle";
+import { parseTle, issTleProblem } from "./tle";
+import { SNAPSHOT_LINE1, SNAPSHOT_LINE2 } from "#src/data/issTle";
 
 // Reference TLE from doc 02 step E (used for expected-value tests)
 const REF_LINE1 = "1 25544U 98067A   24001.50000000  .00016717  00000-0  30571-3 0  9991";
@@ -23,24 +23,6 @@ describe("parseTle — test 22", () => {
     expect(tle.inclination).toBeCloseTo(51.6, 1); // ISS inclination band
     expect(tle.meanMotion).toBeGreaterThan(15);
     expect(tle.meanMotion).toBeLessThan(16);
-  });
-});
-
-describe("deriveCircularElements — test 23", () => {
-  it("derives period, semi-major axis and u0 from the reference TLE", () => {
-    const tle = parseTle(REF_LINE1, REF_LINE2);
-    const { orbitalPeriodDays, semiMajorAxisKm, u0 } = deriveCircularElements(tle);
-    expect(orbitalPeriodDays).toBeCloseTo(0.06454, 4);
-    expect(semiMajorAxisKm).toBeCloseTo(6796, 0);
-    expect(u0).toBeCloseTo(95.565, 2);
-  });
-});
-
-describe("raanRateDegPerDay — J2 nodal regression", () => {
-  it("reference TLE regresses ≈ −4.96 °/day", () => {
-    const tle = parseTle(REF_LINE1, REF_LINE2);
-    const { semiMajorAxisKm } = deriveCircularElements(tle);
-    expect(raanRateDegPerDay(tle, semiMajorAxisKm)).toBeCloseTo(-4.96, 1);
   });
 });
 

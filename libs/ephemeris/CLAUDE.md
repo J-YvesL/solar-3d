@@ -6,7 +6,15 @@ Pure functions, no runtime API: the body tables (`src/data/`), planet positions 
 - No fetch, no cache, no clock: the caller passes the date and the TLE (`snapshotTle()` is the committed fallback). Fetching the live TLE is `@solar/worker-kit`'s job.
 - Commands: `pnpm --filter @solar/ephemeris test`, `lint`, `typecheck`.
 
+## Folders (`src/`)
+
+- `data/`: the body tables (`bodies.ts`, with `staticBody(id)`, the one lookup by id), the Keplerian elements, the TLE snapshot.
+- `math/`: `angles.ts` (`DEG`, `RAD`, `mod360`, `normalize180`), `julian.ts`.
+- `planets/`: `kepler.ts`.
+- `iss/`: `tle.ts` (parsing, validation, snapshot), `circularOrbit.ts` (circular elements, J2 rates, Earth constants), `issOrbit.ts` (propagation), `issGroundPoint.ts`, `frames.ts`.
+- `state.ts` (`computeBodyStates`) sits at the root with `index.ts`. Imports across folders go through `#src/...`; internal modules never import `index.ts`.
+
 ## Pitfalls
 
-- The ISS orbit is equatorial in the TLE and ecliptic in the scene: go through `frames.ts` (doc 02 step E).
+- The ISS orbit is equatorial in the TLE and ecliptic in the scene: go through `iss/frames.ts` (doc 02 step E).
 - `data/issTle.ts` is a dated snapshot: refresh it with its retrieval date in the comment.

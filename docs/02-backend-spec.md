@@ -43,16 +43,21 @@ apps/mcp/src/
     └── sseToJson.ts     # sseToJson(): a single-message SSE reply re-sent as JSON
 
 libs/ephemeris/src/      # @solar/ephemeris — pure, no runtime API
-├── julian.ts            # date → Julian Date / centuries since J2000
-├── kepler.ts            # solveKepler(), trueAnomaly(), planetOrbitalAngle()
-├── tle.ts               # S23 — parseTle(), snapshotTle(), deriveCircularElements(), raanRateDegPerDay(), argLatJ2RateDegPerDay() (step E)
-├── issOrbit.ts          # propagateIss() — ISS propagation shared by the scene and the ground point (step E)
-├── issGroundPoint.ts    # issGroundPoint(), issGroundTrack() — latitude/longitude under the ISS (where_is_iss and its map widget, step E)
-├── frames.ts            # equatorialToEcliptic() — TLE frame conversion (step E)
 ├── state.ts             # computeBodyStates(date, issTle = snapshot): assembles Body[]
+├── math/
+│   ├── angles.ts            # DEG, RAD, mod360(), normalize180()
+│   └── julian.ts            # date → Julian Date / centuries since J2000
+├── planets/
+│   └── kepler.ts            # solveKepler(), trueAnomaly(), planetOrbitalAngle()
+├── iss/                     # S23, step E
+│   ├── tle.ts               # parseTle(), issTleProblem(), snapshotTle()
+│   ├── circularOrbit.ts     # deriveCircularElements(), raanRateDegPerDay(), argLatJ2RateDegPerDay()
+│   ├── issOrbit.ts          # propagateIss() — ISS propagation shared by the scene and the ground point
+│   ├── issGroundPoint.ts    # issGroundPoint(), issGroundTrack() — latitude/longitude under the ISS (where_is_iss and its map widget)
+│   └── frames.ts            # equatorialToEcliptic() — TLE frame conversion
 └── data/
     ├── keplerianElements.ts   # Table 1 of doc 03
-    ├── bodies.ts              # Tables 2+2b+3+7 of doc 03 (32 records)
+    ├── bodies.ts              # Tables 2+2b+3+7 of doc 03 (32 records), staticBody(id)
     └── issTle.ts              # S23 — committed TLE snapshot (offline fallback, step E)
 
 libs/body-card/src/texts/      # @solar/body-card — the bodies' texts
@@ -174,7 +179,7 @@ The sun: `parentId: null`, all orbit fields `null`, but it **does** have `rotati
 
 ## Algorithms (as implemented)
 
-### A. Time → Julian centuries since J2000 (`ephemeris/julian.ts`)
+### A. Time → Julian centuries since J2000 (`ephemeris/math/julian.ts`)
 
 ```
 JD(date)  = date.getTime() / 86_400_000 + 2_440_587.5
@@ -184,7 +189,7 @@ T(date)   = (JD(date) − 2_451_545.0) / 36_525        // Julian centuries since
 
 (The ~69 s difference between UTC and Terrestrial Time is ignored — irrelevant at this precision; noted in a code comment.)
 
-### B. Planet orbital angle (`ephemeris/kepler.ts`)
+### B. Planet orbital angle (`ephemeris/planets/kepler.ts`)
 
 Inputs: the planet's row of Table 1 (doc 03), and `T` from step A. All angle math in **radians** internally; convert at the boundaries.
 
@@ -233,7 +238,7 @@ subSolarLongitudeDeg = ( orbitalAngleDeg + 180 − rotationAngleDeg ) mod 360
 
 matches the real sub-solar longitude at any date — i.e. the day/night terminator is correct (within a few degrees; for Earth, sub-solar longitude ≈ `(180 − 15 · UTC hours) mod 360`). This relies on the 6-decimal `rotationPeriodHours` of doc 03 Table 2 (rounded periods drift the terminator, see doc 03).
 
-### E. ISS from a TLE (`ephemeris/tle.ts`) — S23
+### E. ISS from a TLE (`ephemeris/iss/`) — S23
 
 The ISS's orbit changes daily (atmospheric drag + monthly reboosts), so its elements come from a **TLE** (Two-Line Element set) instead of a static table. A TLE is fixed-width text, parsed by hand without a library. There is no SGP4 propagation: with `e ≈ 0.0005` the circular approximation used for the moons applies.
 
@@ -286,7 +291,7 @@ uEq                = u₀ + (360 · n + u̇J2) · ΔdaysSinceTleEpoch   // argum
 
 with `J2 = 1.08263e-3` and `Re = 6378.137 km` (doc 03). The ISS orbit plane regresses ~5°/day; propagating the RAAN from the TLE epoch keeps the rendered position from drifting up to ~5° between TLE refreshes. `u̇J2` is the secular advance of the perigee plus the mean-anomaly correction (e ≈ 0): without it the position lags ~4.3°/day along the orbit, i.e. ~230 km with a 14.6 h-old TLE; with it the error measured against wheretheiss.at was 59 km (2026-11-19). `propagateIss()` (`issOrbit.ts`) computes `uEq` and `ΩEq` once for both the scene and the ground point below.
 
-**Equatorial → ecliptic conversion (`ephemeris/frames.ts`).** TLE inclination/RAAN are measured against Earth's **equator** and the vernal point, but the site renders every orbit in the **ecliptic** plane (doc 05). Using the raw equatorial elements tilts the orbit plane by the obliquity and shifts the rendered sub-satellite point by up to ~23° (mostly in longitude — the "missing Y rotation" symptom). Conversion: `equatorialToEcliptic(i, ΩEq, uEq, ε)`, ε = Earth's obliquity 23.44° (doc 03):
+**Equatorial → ecliptic conversion (`ephemeris/iss/frames.ts`).** TLE inclination/RAAN are measured against Earth's **equator** and the vernal point, but the site renders every orbit in the **ecliptic** plane (doc 05). Using the raw equatorial elements tilts the orbit plane by the obliquity and shifts the rendered sub-satellite point by up to ~23° (mostly in longitude — the "missing Y rotation" symptom). Conversion: `equatorialToEcliptic(i, ΩEq, uEq, ε)`, ε = Earth's obliquity 23.44° (doc 03):
 
 ```
 R    = Rx(−ε) · Rz(Ω) · Rx(i)         // orbit orientation, equatorial→ecliptic (z-up)
@@ -303,7 +308,7 @@ rotationAngleDeg = orbitalAngleDeg     // LVLH attitude: the ISS keeps the same 
 
 DTO mapping: `inclinationDeg = i′`, `nodeLonDeg = Ω′`, `orbitalAngleDeg = u′`, `eccentricity: 0`, `rotationPeriodHours = orbitalPeriodDays × 24`. Residual error vs real trackers is < ~1° along the orbit with a TLE under two days old (circular approximation, no drag); it grows with the TLE age.
 
-**Ground point (`issGroundPoint.ts`, used by the MCP tool `where_is_iss`).** From the same `uEq`, `ΩEq`, `i` and the Greenwich sidereal angle θ — Earth's `rotationAngleDeg` formula (step D: GMST anchor 280.4606° at J2000, sidereal day 23.934472 h, doc 03):
+**Ground point (`ephemeris/iss/issGroundPoint.ts`, used by the MCP tool `where_is_iss`).** From the same `uEq`, `ΩEq`, `i` and the Greenwich sidereal angle θ — Earth's `rotationAngleDeg` formula (step D: GMST anchor 280.4606° at J2000, sidereal day 23.934472 h, doc 03):
 
 ```
 φ = asin(sin i · sin uEq)                                  // latitude
@@ -314,17 +319,17 @@ altitudeKm = a − Re ;  speedKmS = 2π a / (orbitalPeriodDays · 86 400)
 
 `getIssTleWithMeta()` returns the TLE with its origin (`celestrak` / `wheretheiss` / `snapshot`, stored in the KV entry) and fetch time, so the tool can report the TLE age; `getIssTle()` is unchanged. This replaces the earlier POC simplification that fed raw equatorial elements into the ecliptic scene.
 
-All `mod 360` operations return values in `[0, 360)` **including for negative inputs**: `((x % 360) + 360) % 360` (`mod360()` in `kepler.ts`).
+All `mod 360` operations return values in `[0, 360)` **including for negative inputs**: `((x % 360) + 360) % 360` (`mod360()` in `ephemeris/math/angles.ts`).
 
 ## Unit tests (Vitest)
 
 The current test suite and its reference values (produced by a reference implementation of the algorithms above; tolerances are generous on purpose). Paths are relative to the package's `src/`: `ephemeris/…` and `data/…` tests live in `libs/ephemeris`, the TLE source tests in `libs/worker-kit`, `routes/…` in `apps/api`, the MCP tests in `apps/mcp` (`test/…`, `tools/…`, `utils/…`).
 
-`ephemeris/julian.test.ts`
+`ephemeris/math/julian.test.ts`
 1. `JD(2000-01-01T12:00:00Z)` = 2451545.0 exactly; `T` = 0.
 2. `JD(2026-01-03T18:00:00Z)` = 2461044.25.
 
-`ephemeris/kepler.test.ts` (call the full pipeline with Table 1 data)
+`ephemeris/planets/kepler.test.ts` (call the full pipeline with Table 1 data)
 3. Earth @ `2000-01-01T12:00:00Z` → `orbitalAngleDeg` = **100.380 ± 0.01**.
 4. Earth @ `2026-01-03T18:00:00Z` (perihelion) → mean anomaly ≈ 0 (±0.05°) and `orbitalAngleDeg` = **103.012 ± 0.01** (≈ ϖ, as expected at perihelion — this validates the whole chain).
 5. Mercury @ `2000-01-01T12:00:00Z` → **253.951 ± 0.01**.
@@ -354,19 +359,19 @@ The current test suite and its reference values (produced by a reference impleme
 20. `GET /api/bodies` and `GET /api/bodies?lang=en` → byte-identical `bodies` for the same `date` (default is `en`). (S19)
 21. Data completeness (unit test on `data/localized/*`): each of fr/es/it/de covers exactly the 32 ids with non-empty `name`, `info.description`, `info.composition`, `info.funFact`; every `name` matches the doc 09 names table. (S19; 29 → 30 in S23; 30 → 32 in S28)
 
-`ephemeris/tle.test.ts` (S23 — all offline, no network in tests; 22–23 here, 25 and the TLE source cases in `libs/worker-kit/src/issTle.test.ts`)
+`ephemeris/iss/tle.test.ts` (S23 — all offline, no network in tests; 22 here, 23 in `ephemeris/iss/circularOrbit.test.ts`, 25 and the TLE source cases in `libs/worker-kit/src/issTle.test.ts`)
 22. `parseTle` on the reference TLE of step E → epoch `2024-01-01T12:00:00.000Z`, inclination 51.6416, RAAN 247.4627, e 0.0006703, ω 130.5360, M 325.0288, n 15.49512571 (exact field values).
 23. `deriveCircularElements` on the same TLE → `orbitalPeriodDays` = **0.06454 ± 0.0001**, `semiMajorAxisKm` = **6 796 ± 5**, `u₀` = **95.565 ± 0.01**.
 24. `GET /api/bodies` → contains the `iss`: `type === "satellite"`, `parentId === "earth"`, `orbitalAngleDeg` ∈ [0, 360), `inclinationDeg` ∈ [51, 52.5], `nodeLonDeg` ∈ [0, 360), `semiMajorAxisKm` ∈ [6 600, 6 900], `rotationAngleDeg === orbitalAngleDeg`; every **non-satellite** body has `nodeLonDeg === null`. (S23)
 25. Offline fallback: with the CelesTrak fetch failing (injected `fetchFn`), `getIssTle()` returns the committed snapshot and `/api/bodies` still answers 200 with a valid iss entry. (S23)
 
-`tle.test.ts` also covers the J2 nodal regression (`raanRateDegPerDay` ≈ −4.96 °/day for the reference TLE); `issTle.test.ts` covers the TLE provenance of `getIssTleWithMeta()`, the wheretheiss.at fallback, offline mode never calling `fetch`, the 24 h in-memory cache, persistence in / reuse from the `TleStore`, and a corrupt store entry being ignored, a malformed TLE answered with 200 rejected, a hanging source cut by the timeout, concurrent requests sharing one refresh, and a stale memory cache re-reading the store before the network; `tle.test.ts` covers `issTleProblem()`.
+`circularOrbit.test.ts` also covers the J2 nodal regression (`raanRateDegPerDay` ≈ −4.96 °/day for the reference TLE) and the drift of the argument of latitude (`argLatJ2RateDegPerDay` ≈ +4.31 °/day for the reference TLE, 0 at i = 60°, the analytic value for i = 0); `issTle.test.ts` covers the TLE provenance of `getIssTleWithMeta()`, the wheretheiss.at fallback, offline mode never calling `fetch`, the 24 h in-memory cache, persistence in / reuse from the `TleStore`, and a corrupt store entry being ignored, a malformed TLE answered with 200 rejected, a hanging source cut by the timeout, concurrent requests sharing one refresh, and a stale memory cache re-reading the store before the network; `tle.test.ts` covers `issTleProblem()`.
 
-`ephemeris/issOrbit.test.ts` — `argLatJ2RateDegPerDay` ≈ +4.31 °/day for the reference TLE, 0 at i = 60°, the analytic value for i = 0; `propagateIss` gives u = u₀ at the TLE epoch and u₀ + 360·n + u̇J2 one day later.
+`ephemeris/iss/issOrbit.test.ts` — `propagateIss` gives u = u₀ at the TLE epoch and u₀ + 360·n + u̇J2 one day later.
 
-`ephemeris/issGroundPoint.test.ts` — latitude 0 at u = 0, latitude = ±i at u = 90°/270°, longitude normalised to −180..180, GMST anchor at J2000, plausible altitude/speed/period with the snapshot, ground track shifting ~−22.5° per orbit.
+`ephemeris/iss/issGroundPoint.test.ts` — latitude 0 at u = 0, latitude = ±i at u = 90°/270°, longitude normalised to −180..180, GMST anchor at J2000, plausible altitude/speed/period with the snapshot, ground track shifting ~−22.5° per orbit.
 
-`ephemeris/frames.test.ts`
+`ephemeris/iss/frames.test.ts`
 26. `equatorialToEcliptic`: Ω = 0 tilts the plane by exactly the obliquity with node and u unchanged; an equatorial orbit (i = 0) becomes the ecliptic-vs-equator plane with node at 180°; the reference TLE (i = 51.6416, Ω = 247.4627) gives an ecliptic inclination ≈ 63.26°; every output angle is in `[0, 360)`.
 
 `test/` (MCP app, integration tests: `createApp().request("/mcp", …)` with a `host` header; `test/helpers.ts` holds what they share):

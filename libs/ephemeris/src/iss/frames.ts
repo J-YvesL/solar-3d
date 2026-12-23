@@ -5,8 +5,7 @@
 // tilted by the obliquity (≤ 23.44°), shifting the rendered position by up to ~23°
 // in longitude (doc 02 step E).
 
-const DEG = Math.PI / 180;
-const RAD = 180 / Math.PI;
+import { DEG, mod360, RAD } from "#src/math/angles";
 
 type Vec3 = readonly [number, number, number];
 
@@ -37,10 +36,6 @@ function dot(a: Vec3, b: Vec3): number {
 
 function cross(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-}
-
-function mod360(x: number): number {
-  return ((x % 360) + 360) % 360;
 }
 
 export interface EclipticElements {

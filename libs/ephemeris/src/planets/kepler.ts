@@ -1,10 +1,6 @@
-import { keplerianElements, type PlanetId } from "./data/keplerianElements";
-import { julianCenturiesSinceJ2000 } from "./julian";
-
-/** Normalize degrees to [0, 360). Works correctly for negative inputs. */
-export function mod360(degrees: number): number {
-  return ((degrees % 360) + 360) % 360;
-}
+import { keplerianElements, type PlanetId } from "#src/data/keplerianElements";
+import { DEG, mod360, RAD } from "#src/math/angles";
+import { julianCenturiesSinceJ2000 } from "#src/math/julian";
 
 /**
  * Solve Kepler's equation E − e·sin(E) = Mr using Newton–Raphson (5 iterations).
@@ -45,12 +41,12 @@ export function planetOrbitalAngle(planetId: PlanetId, date: Date): number {
   const M = mod360(L - w);
 
   // Step 3: solve Kepler's equation in radians
-  const Mr = M * (Math.PI / 180);
+  const Mr = M * DEG;
   const E = solveKepler(Mr, e);
 
   // Step 4: true anomaly (radians)
   const nu = trueAnomaly(E, e);
 
   // Step 5: orbital angle (deg)
-  return mod360(w + nu * (180 / Math.PI));
+  return mod360(w + nu * RAD);
 }

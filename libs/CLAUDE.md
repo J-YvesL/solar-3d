@@ -19,4 +19,6 @@ types ← scene3d
 
 What each lib exports and may import: doc 01, "Libs" (the table there is the reference; each lib's `eslint.config.mjs` enforces its column).
 
+Inside a lib, `src/` holds `index.ts` and one folder per subject; imports across folders go through the lib's own `#src/*` alias (doc 07).
+
 Adding a lib: `package.json` with `exports` pointing at `src/index.ts`, `tsconfig.json` extending `../../tsconfig.base.json`, `eslint.config.mjs` built on `../../eslint.base.mjs`, a `CLAUDE.md`, a row here and in doc 01.

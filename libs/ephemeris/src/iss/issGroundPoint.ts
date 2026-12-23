@@ -1,10 +1,9 @@
-import { BODIES } from "./data/bodies";
-import { daysSinceJ2000 } from "./julian";
-import { mod360 } from "./kepler";
+import { staticBody } from "#src/data/bodies";
+import { DEG, mod360, normalize180 } from "#src/math/angles";
+import { daysSinceJ2000 } from "#src/math/julian";
+import { EARTH_EQUATORIAL_RADIUS_KM } from "./circularOrbit";
 import { propagateIss, type IssOrbitState } from "./issOrbit";
-import { EARTH_EQUATORIAL_RADIUS_KM, type ParsedTle } from "./tle";
-
-const DEG = Math.PI / 180;
+import type { ParsedTle } from "./tle";
 
 /** Geographic point under the ISS and its orbital figures at one instant. */
 export interface IssGroundPoint {
@@ -19,14 +18,7 @@ export interface IssGroundPoint {
   orbitalPeriodMin: number;
 }
 
-/** Normalise an angle to −180..180 degrees. */
-export function normalize180(deg: number): number {
-  const m = mod360(deg);
-  return m > 180 ? m - 360 : m;
-}
-
-const earth = BODIES.find((b) => b.id === "earth");
-if (earth === undefined) throw new Error("Earth missing from BODIES");
+const earth = staticBody("earth");
 const EARTH_ROTATION_AT_J2000_DEG = earth.rotationAtJ2000Deg;
 const EARTH_SIDEREAL_DAY_HOURS = earth.rotationPeriodHours;
 
