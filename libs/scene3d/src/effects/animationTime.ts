@@ -1,3 +1,5 @@
+import type * as THREE from "three";
+
 /** Largest step of one frame: after a hidden tab or a stall, effects resume without a jump. */
 const MAX_STEP_SECONDS = 0.1;
 
@@ -29,4 +31,16 @@ export class AnimationTime {
     if (this.reducedMotion.matches) return;
     this.elapsed += Math.min(deltaSeconds, MAX_STEP_SECONDS);
   }
+}
+
+/** What the effects read of the animation clock. */
+export type EffectClock = Pick<AnimationTime, "seconds">;
+
+/** A `uTime` uniform that follows the clock by itself: no per-frame update to wire. */
+export function timeUniform(clock: EffectClock): THREE.IUniform<number> {
+  return {
+    get value() {
+      return clock.seconds;
+    },
+  };
 }

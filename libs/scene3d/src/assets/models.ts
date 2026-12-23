@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { AssetOptions } from "./textures";
+import type { AssetOptions } from "./textureNames";
 
 const ISS_MODEL_PATH = "/models/iss.glb";
 /** The ISS model without meshopt and with data: images (apps/web/scripts/build-models.mjs). */

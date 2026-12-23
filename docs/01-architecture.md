@@ -187,7 +187,7 @@ Principle: the site and the MCP side (tool text and widget) show the same texts 
 |---|---|---|---|
 | D1 | Localization of names and texts | `/api/bodies`, `show_body` | `localizeBodies()` (`@solar/body-card`) |
 | D2 | Texts of the info panel (UI strings, formatted facts) | Site panel, widget panel, `show_body` text fallback | `@solar/body-card`: `t()`, formatters, `buildPanelContent()`, `panelContextFor()` (parent and moon names) |
-| D3 | 3D rendering | `SceneManager` (whole system), the widget's `BodyView` (one body) | `@solar/scene3d`: body mesh, rings, clouds, night lights, sky, ISS model, loaders, body frame (orbit plane, tilt, spin, `bodyFrame.ts`); camera, picking, hitboxes and orbit lines stay site-specific, the widget has its own camera and render loop |
+| D3 | 3D rendering | `SceneManager` (whole system), the widget's `BodyView` (one body) | `@solar/scene3d`: body mesh, rings, clouds, night lights, sky, ISS model, loaders, body frame (orbit plane, tilt, spin); camera, picking, hitboxes and orbit lines stay site-specific, the widget has its own camera and render loop |
 | D4 | Info panel component | Site, widget | `InfoPanel` + `infoPanel.css` (`@solar/body-card/react`); the site adds placement and card sizing, the widget makes moons clickable (`onMoonSelect`) |
 | D5 | ISS position | `computeBodyStates` (scene angles for `/api/bodies` and `show_body`), `where_is_iss` (ground point) | `propagateIss()` (`@solar/ephemeris`): one TLE propagation with the J2 drift; `issGroundPoint()` adds GMST for latitude/longitude |
 

@@ -1,27 +1,14 @@
-import * as THREE from "three";
-import type { AnimationTime } from "./animationTime";
-import { DITHER_GLSL, SIMPLEX_NOISE_GLSL, SPHERE_VERTEX_GLSL } from "./shaderChunks";
+// GLSL of the Sun's surface and halo (sun.ts), with its size in the scene, read by both.
+import { DITHER_GLSL, SIMPLEX_NOISE_GLSL } from "#src/effects/shaderChunks";
 
 /** Radius of the Sun in the scene (doc 05). */
 export const SUN_DISPLAY_RADIUS = 12;
 /** Outer edge of the in-scene halo, in Sun radii (doc 05): it fades to nothing there. */
 export const SUN_HALO_EXTENT = 1.6;
 
-/** What the effects read of the animation clock. */
-export type EffectClock = Pick<AnimationTime, "seconds">;
-
-/** A `uTime` uniform that follows the clock by itself: no per-frame update to wire. */
-export function timeUniform(clock: EffectClock): THREE.IUniform<number> {
-  return {
-    get value() {
-      return clock.seconds;
-    },
-  };
-}
-
 // Granulation: domain-warped noise for the large convection cells, an animated cellular noise
 // for the granules, a few dark spots, then limb darkening and a thin hot rim.
-const SURFACE_FRAGMENT = /* glsl */ `
+export const SURFACE_FRAGMENT = /* glsl */ `
 ${SIMPLEX_NOISE_GLSL}
 ${DITHER_GLSL}
 uniform float uTime;
@@ -77,24 +64,8 @@ void main() {
 }
 `;
 
-/**
- * The Sun's sphere: an animated procedural surface, unlit, no texture. `userData.bodyId`
- * makes it pickable.
- */
-export function createSunMesh(clock: EffectClock): THREE.Mesh {
-  const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: timeUniform(clock) },
-    vertexShader: SPHERE_VERTEX_GLSL,
-    fragmentShader: SURFACE_FRAGMENT,
-  });
-  // Fine enough for the outline to match the exact circle the light shafts are cut to.
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_DISPLAY_RADIUS, 128, 128), material);
-  sunMesh.userData["bodyId"] = "sun";
-  return sunMesh;
-}
-
 // A quad facing the camera through the Sun's center: the sphere hides its middle.
-const HALO_VERTEX = /* glsl */ `
+export const HALO_VERTEX = /* glsl */ `
 varying vec2 vOffset;
 void main() {
   vOffset = position.xy / ${SUN_DISPLAY_RADIUS.toFixed(1)};
@@ -105,7 +76,7 @@ void main() {
 `;
 
 // Straight rays: the brightness depends on the direction from the center only.
-const HALO_FRAGMENT = /* glsl */ `
+export const HALO_FRAGMENT = /* glsl */ `
 ${SIMPLEX_NOISE_GLSL}
 ${DITHER_GLSL}
 uniform float uTime;
@@ -125,26 +96,3 @@ void main() {
   #include <colorspace_fragment>
 }
 `;
-
-/**
- * Straight-ray halo drawn in the scene, for a view without post-processing (the widget).
- * Add it where the Sun is; it is never picked, and `userData.isEffect` marks it as not being
- * part of the body's size.
- */
-export function createSunHalo(clock: EffectClock): THREE.Mesh {
-  const side = 2 * SUN_DISPLAY_RADIUS * SUN_HALO_EXTENT;
-  const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(side, side),
-    new THREE.ShaderMaterial({
-      uniforms: { uTime: timeUniform(clock) },
-      vertexShader: HALO_VERTEX,
-      fragmentShader: HALO_FRAGMENT,
-      blending: THREE.AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  halo.raycast = () => {};
-  halo.userData["isEffect"] = true;
-  return halo;
-}

@@ -126,20 +126,32 @@ libs/body-card/src/          # pure TS (domain-like)
     ├── FactRow.tsx, MoonButtons.tsx, LocalTimeRow.tsx   # its rows: a fact, the clickable moon names, Earth's live clock
     └── infoPanel.css        # the card look, self-contained (zero-specificity reset)
 libs/scene3d/src/            # scene building blocks (no React)
-├── bodyMeshes.ts        # createSunLights(), createBodyMesh(), prepareSatelliteGltf(), createSaturnRings()
-├── earthClouds.ts       # createEarthClouds(): drifting, deforming cloud layer (doc 05)
-├── sky.ts                   # createSky(): Milky Way and stars, at infinity (doc 05)
-├── milkyWay.ts              # procedural Milky Way baked into a cube map
-├── starCatalog.ts           # seeded stars
-├── skyOrientation.ts        # galactic → scene rotation (doc 03 Table 8)
-├── sun.ts                   # createSunMesh(), createSunHalo(), timeUniform() (doc 05)
-├── shaderChunks.ts          # GLSL shared by the effects: simplex noise, dither, sphere vertex shader
-├── animationTime.ts         # AnimationTime: seconds of visual effects, frozen under reduced motion (doc 05)
-├── bodyFrame.ts             # orbit plane, orbit position, tilt group, spin, body object, Earth/Saturn layers (doc 05)
-├── earthNightLights.ts      # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
-├── textures.ts              # preloadTextures({ baseUrl?, only?, size? }), textureNamesFor(bodyId), TEXTURE_NAMES; site: createTextureSlots(), loadTextureImage() (ImageBitmap), setTextureImage() (doc 08)
 ├── dispose.ts               # disposeObject(root): frees geometries, materials and their textures (site and widget)
-└── models.ts                # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder (both imported on first use); preloadSandboxedModels() for the widget
+├── body/                    # doc 05
+│   ├── bodyFrame.ts         # orbit plane, orbit position, tilt group, spin
+│   ├── bodyObject.ts        # createBodyObject() (sphere or GLB), decorateBody() (Earth and Saturn layers)
+│   ├── bodyMesh.ts          # createBodyMesh()
+│   ├── satellite.ts         # S24 — prepareSatelliteGltf()
+│   └── saturnRings.ts       # createSaturnRings()
+├── earth/
+│   ├── clouds.ts            # createEarthClouds(): drifting, deforming cloud layer (doc 05); GLSL in clouds.shaders.ts
+│   └── nightLights.ts       # applyEarthNightLights(): Earth night-side city lights (doc 05, S14)
+├── sun/
+│   ├── sun.ts               # createSunMesh(), createSunHalo() (doc 05); GLSL and the Sun's size in sun.shaders.ts
+│   └── sunLights.ts         # createSunLights()
+├── sky/                     # doc 05
+│   ├── sky.ts               # createSky(): Milky Way and stars, at infinity; GLSL of the stars in stars.shaders.ts
+│   ├── milkyWay.ts          # procedural Milky Way baked into a cube map; GLSL in milkyWay.shaders.ts
+│   ├── starCatalog.ts       # seeded stars
+│   └── skyOrientation.ts    # galactic → scene rotation (doc 03 Table 8)
+├── effects/
+│   ├── animationTime.ts     # AnimationTime: seconds of visual effects, frozen under reduced motion (doc 05); timeUniform()
+│   └── shaderChunks.ts      # GLSL shared by the effects: simplex noise, dither, sphere vertex shader
+└── assets/                  # doc 08
+    ├── textureNames.ts      # TEXTURE_NAMES, textureNamesFor(bodyId), URL and color space of a texture
+    ├── textures.ts          # preloadTextures({ baseUrl?, only?, size? }); site: loadTextureImage() (ImageBitmap)
+    ├── textureSlots.ts      # site: createTextureSlots(), setTextureImage()
+    └── models.ts            # S24 — preloadModels({ baseUrl? }): ISS GLB + MeshoptDecoder (both imported on first use); preloadSandboxedModels() for the widget
 ```
 
 ## Domain layer contracts

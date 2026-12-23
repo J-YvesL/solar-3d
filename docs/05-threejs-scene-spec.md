@@ -128,7 +128,7 @@ flowchart TD
 
 `bodyMesh.userData.bodyId = body.id` on every body mesh — the Picker (doc 06) relies on it.
 
-The graph's building steps live in `@solar/scene3d`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights; it takes the animation time, which the clouds follow). The site's `SolarSystemScene` (`three/scene/SolarSystemScene.ts`) adds what only the site has: orbit lines, hitboxes, moons groups.
+The graph's building steps live in `@solar/scene3d`, `body/bodyFrame.ts` and `body/bodyObject.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights; it takes the animation time, which the clouds follow). The site's `SolarSystemScene` (`three/scene/SolarSystemScene.ts`) adds what only the site has: orbit lines, hitboxes, moons groups.
 
 **Pluto in the scene graph (S28).** The dwarf planet is built as a `planetSystem` exactly like the 8 planets (it is planet-like — `isPlanetLike`, doc 04), with its real tilt/pole from doc 03 Tables 5–6 and Charon living in its `moonsGroup` under the standard moon pattern above. No new graph node — only the `planetSystem` filter in `SolarSystemScene` widens from `"planet"` to `isPlanetLike`.
 
@@ -146,7 +146,7 @@ moonsGroup
 Two nested groups (yaw first, then inclination) rather than one Euler, which keeps the same unambiguous convention as the tilt group. With the project's angle convention (`x = R·cos θ, z = −R·sin θ`, CCW from +X), the ascending node sits at the local +X axis and `orbitalAngleDeg` is the argument of latitude — exactly what the backend serves (doc 02 step E). The backend serves `inclinationDeg`/`nodeLonDeg`/`orbitalAngleDeg` already converted from the equatorial TLE frame into this ecliptic frame, so the scene renders the ISS over its true sub-satellite point.
 
 - **S23 mesh**: standard moon sphere (`SphereGeometry(0.45, 32, 32)`, flat `color` material — no texture).
-- **S24 mesh**: `iss.glb` (doc 08) replaces the sphere once it has loaded (site: `SolarSystemScene.setSatelliteModel`, after the first frame — see "Boot sequence") (`prepareSatelliteGltf()` in `@solar/scene3d`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
+- **S24 mesh**: `iss.glb` (doc 08) replaces the sphere once it has loaded (site: `SolarSystemScene.setSatelliteModel`, after the first frame — see "Boot sequence") (`prepareSatelliteGltf()` in `@solar/scene3d`, `body/satellite.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
 - **Fallback**: `iss.glb` missing or not loaded yet → the S23 sphere is used (doc 08 graceful-fallback policy), `console.warn`, no crash.
 - Satellite orbit lines: same as moon orbit lines (`opacity 0.25`, focused view only).
 - CameraDirector: nothing changes — a satellite focuses like a moon (`dist = bodyDisplayRadius × 8`).
@@ -174,7 +174,7 @@ Earth — and **only** Earth — shows the `earth-night` city lights (doc 08) on
 **Why not `material.emissive` / `material.emissiveMap`.** The Picker (doc 06) drives `material.emissive` for hover/focus highlighting (`0x222222` on hover, `0x000000` when focused). If the night lights used `emissive` as their carrier, focusing Earth would set it to black and the lights would vanish. The night map is therefore its own `uNightMap` sampler, **added** to `totalEmissiveRadiance`, so it composes independently of whatever emissive highlight the Picker sets:
 
 ```ts
-// @solar/scene3d — earthNightLights.ts
+// @solar/scene3d — earth/nightLights.ts
 const NIGHT_INTENSITY = 1.0;
 // Returns the per-frame updater; call it once per frame from the animation loop.
 export function applyEarthNightLights(
@@ -243,7 +243,7 @@ rings.rotation.x = Math.PI / 2;      // ring plane = equator plane, inside tiltG
 
 `rings` live inside Saturn's `tiltGroup` (so they tilt with the planet), not under `bodyMesh` (so they don't spin with it).
 
-### Earth cloud layer — `createEarthClouds()` (`@solar/scene3d`, `earthClouds.ts`)
+### Earth cloud layer — `createEarthClouds()` (`@solar/scene3d`, `earth/clouds.ts`)
 
 Earth — and **only** Earth — carries a translucent cloud layer above its surface: a sphere slightly larger than the body, whose alpha comes from the `earth-clouds` map, a mosaic of satellite clouds (doc 08). The clouds drift and deform on the animation time (see "Animation time"); the site and the widget share the code. The material is a lit `MeshStandardMaterial` (white, `transparent`, `depthWrite: false`, the map as `alphaMap`) whose alpha sampling is replaced with `onBeforeCompile`; the lighting is three's own.
 
@@ -278,7 +278,7 @@ The clouds are not tied to the ground: the map carries no continent shape (doc 0
 
 The Sun has no texture: its surface is procedural, so it is right from the first frame. All its effects run on the animation time (see "Animation time"): frozen under reduced motion, where time 0 is a complete image.
 
-### Surface — `createSunMesh(animationTime)` (`@solar/scene3d`, `sun.ts`)
+### Surface — `createSunMesh(animationTime)` (`@solar/scene3d`, `sun/sun.ts`)
 
 `SphereGeometry(12, 128, 128)` (fine enough for the outline to match the exact circle the light shafts are cut to) with an unlit `ShaderMaterial`, the same on the site and in the widget. Everything is computed from the object-space direction, so there is no seam nor pole pinching, and the pattern turns with the Sun:
 
@@ -286,7 +286,7 @@ The Sun has no texture: its surface is procedural, so it is right from the first
 - granules: distance to moving feature points (cellular noise), faded out with `fwidth` when a cell gets close to the pixel size (system view), so they do not sparkle;
 - a few dark spots, an orange-to-white heat ramp with values above 1 for the bloom, then limb darkening and a thin hot rim.
 
-The noise and dither GLSL is shared (`shaderChunks.ts`); `timeUniform()` makes a `uTime` uniform that reads the clock by itself. It is plain GLSL, fine under the widget's CSP. The Picker highlights `MeshStandardMaterial` only, so a hovered Sun shows the pointer cursor and no tint.
+The noise and dither GLSL is shared (`effects/shaderChunks.ts`); `timeUniform()` (`effects/animationTime.ts`) makes a `uTime` uniform that reads the clock by itself. It is plain GLSL, fine under the widget's CSP. The Picker highlights `MeshStandardMaterial` only, so a hovered Sun shows the pointer cursor and no tint.
 
 ### Light shafts — site only (`three/effects/SunRaysPass.ts`, `three/effects/sunRays.shaders.ts`, `domain/sunRays.ts`)
 
@@ -298,7 +298,7 @@ Straight rays drawn in screen space, between the `RenderPass` and the bloom. Per
 
 The composite is scissored to the rectangle the shafts reach on screen (`shaftRect()`), whose half size is `shaftReach()`: `REACH_RADII` apparent radii on the camera's axis, more for an off-axis Sun (the same angle projects further). The Sun's place on screen comes from the camera's real projection matrix, view offset of the focus layouts included. `shaftStrength()` fades the effect continuously and the passes are **skipped altogether** when it is 0: Sun behind the camera, its disc more than 15 % of the screen height outside the screen, apparent radius under 0.2 % of the screen height, or over 50 to 90 % of it (camera next to the Sun). The size of the shafts follows the apparent size of the Sun: a focus on a far planet shows a small one.
 
-### Halo — widget (`createSunHalo(animationTime)`, `sun.ts`)
+### Halo — widget (`createSunHalo(animationTime)`, `sun/sun.ts`)
 
 Without post-processing, the widget draws a camera-facing quad through the Sun's center: additive, depth-tested (the sphere hides its middle), straight rays from a noise of the direction only, in the deep orange to gold of the site's shafts, fading to nothing at `SUN_HALO_EXTENT = 1.6` radii. It is never picked (`raycast` no-op) and `userData.isEffect` keeps it out of the framing sphere. The site does not draw it: the shafts already surround the disc.
 
@@ -336,13 +336,13 @@ Moon orbit lines: same, `opacity 0.25`, only visible in focused view.
 
 ## Sky
 
-`createSky()` (`@solar/scene3d`, `sky.ts`) is the whole background of the site and the widget, over a black `scene.background`: a procedural Milky Way and stars, with no image to download. Both are **at infinity**: their vertex shader applies the camera's rotation only and puts them on the far plane, so they have no radius, no parallax, and follow the view offset of the focus layouts. Neither is picked. The look aimed for is a much darkened long exposure: discovered when the camera turns, never competing with planets, orbit lines or labels; no colored nebulae, no twinkling.
+`createSky()` (`@solar/scene3d`, `sky/sky.ts`) is the whole background of the site and the widget, over a black `scene.background`: a procedural Milky Way and stars, with no image to download. Both are **at infinity**: their vertex shader applies the camera's rotation only and puts them on the far plane, so they have no radius, no parallax, and follow the view offset of the focus layouts. Neither is picked. The look aimed for is a much darkened long exposure: discovered when the camera turns, never competing with planets, orbit lines or labels; no colored nebulae, no twinkling.
 
-**Orientation** (`skyOrientation.ts`): the real one, from doc 03 Table 8, ecliptic directions mapped to the scene like orbit positions (`x = cos β cos λ, y = sin β, z = −cos β sin λ`). The galactic-to-scene matrix is a proper rotation (the sky is not mirrored). The bulge is close to scene +Z, the band crosses the ecliptic at about 60°.
+**Orientation** (`sky/skyOrientation.ts`): the real one, from doc 03 Table 8, ecliptic directions mapped to the scene like orbit positions (`x = cos β cos λ, y = sin β, z = −cos β sin λ`). The galactic-to-scene matrix is a proper rotation (the sky is not mirrored). The bulge is close to scene +Z, the band crosses the ecliptic at about 60°.
 
-**Stars** (`starCatalog.ts`): 11 000 over the sphere, from a fixed seed (the same sky at every visit). 60 % gather around the galactic plane (normal spread, 8°), the others are uniform. Linear brightness `0.035 + 0.365 · u⁹` (mostly faint, a few brighter), kept low so that no star passes for a planet; diameter `1.6 + 1.2 · √u⁹` CSS px; tints from blue to orange, weaker on faint stars. Each is a soft disc drawn in the point's shader, **never narrower than 2.5 device px** (`MIN_STAR_PIXELS`): a faint star is dimmer, not smaller, so it glides instead of jumping from pixel to pixel. Alpha is applied to the linear color before the sRGB conversion, so both renderers draw the same edge; blending is additive.
+**Stars** (`sky/starCatalog.ts`): 11 000 over the sphere, from a fixed seed (the same sky at every visit). 60 % gather around the galactic plane (normal spread, 8°), the others are uniform. Linear brightness `0.035 + 0.365 · u⁹` (mostly faint, a few brighter), kept low so that no star passes for a planet; diameter `1.6 + 1.2 · √u⁹` CSS px; tints from blue to orange, weaker on faint stars. Each is a soft disc drawn in the point's shader, **never narrower than 2.5 device px** (`MIN_STAR_PIXELS`): a faint star is dimmer, not smaller, so it glides instead of jumping from pixel to pixel. Alpha is applied to the linear color before the sRGB conversion, so both renderers draw the same edge; blending is additive.
 
-**Milky Way** (`milkyWay.ts`): computed once on the GPU from the 3D direction in galactic axes, into a cube map (6 × 1024², RGBA8, 24 MB; no seam, no pole pinching), then only sampled.
+**Milky Way** (`sky/milkyWay.ts`): computed once on the GPU from the 3D direction in galactic axes, into a cube map (6 × 1024², RGBA8, 24 MB; no seam, no pole pinching), then only sampled.
 
 - Disk: gaussian across the plane, wider and brighter toward the center, with broad star clouds (Scutum, Cygnus, Carina), fractal noise and a fine grain of unresolved stars.
 - Bulge: a warmer round glow toward Sagittarius, slightly south of the plane.
@@ -380,7 +380,7 @@ composer.render()
 
 ### Animation time
 
-Shader effects cannot run on the simulated time, which is real time: far too slow to be seen. `AnimationTime` (`@solar/scene3d`, `animationTime.ts`) is their clock, in `seconds`: the sum of the frame deltas, each clamped to 0.1 s so that a hidden tab or a stall causes no jump. It stands still while `prefers-reduced-motion: reduce` matches (read at every frame, so a change of the setting applies at once, with no listener). `SceneManager` and the widget's `BodyView` each hold one and tick it every frame; Earth's clouds (see "Earth cloud layer") and the Sun's surface, light shafts and halo (see "The Sun") read it.
+Shader effects cannot run on the simulated time, which is real time: far too slow to be seen. `AnimationTime` (`@solar/scene3d`, `effects/animationTime.ts`) is their clock, in `seconds`: the sum of the frame deltas, each clamped to 0.1 s so that a hidden tab or a stall causes no jump. It stands still while `prefers-reduced-motion: reduce` matches (read at every frame, so a change of the setting applies at once, with no listener). `SceneManager` and the widget's `BodyView` each hold one and tick it every frame; Earth's clouds (see "Earth cloud layer") and the Sun's surface, light shafts and halo (see "The Sun") read it.
 
 ## CameraDirector
 

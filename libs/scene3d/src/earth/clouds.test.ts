@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { createEarthClouds } from "./earthClouds";
+import { createEarthClouds } from "./clouds";
 
 describe("createEarthClouds", () => {
   // The animation patches chunks of three's shader by name: an upgrade renaming one of them

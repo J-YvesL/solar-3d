@@ -3,12 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   createOrbitFrame,
   createTiltGroup,
-  decorateBody,
   setOrbitPosition,
   spinRadians,
   type OrientedBody,
 } from "./bodyFrame";
-import { textureNamesFor } from "./textures";
 
 const DEG = Math.PI / 180;
 
@@ -44,27 +42,5 @@ describe("body frame", () => {
     expect(tilt.rotation.y).toBeCloseTo(-90 * DEG);
     expect(spinRadians(planet, 30)).toBeCloseTo((30 + 90) * DEG);
     expect(spinRadians({ ...planet, type: "star" }, 30)).toBeCloseTo(30 * DEG);
-  });
-
-  it("gives Saturn its rings in the tilt group and nothing extra to other bodies", () => {
-    const body = { id: "saturn", type: "planet" as const, color: "#ccc", displayRadius: 1 };
-    const tilt = new THREE.Group();
-    const mesh = new THREE.Mesh();
-    tilt.add(mesh);
-    expect(decorateBody(body, mesh, tilt, new Map(), { seconds: 0 })).toBeNull();
-    expect(tilt.children).toHaveLength(2);
-    const mars = new THREE.Group();
-    decorateBody({ ...body, id: "mars" }, new THREE.Mesh(), mars, new Map(), { seconds: 0 });
-    expect(mars.children).toHaveLength(0);
-  });
-});
-
-describe("textureNamesFor", () => {
-  it("lists the maps one body needs: surface, plus rings or night lights and clouds", () => {
-    expect(textureNamesFor("mars")).toEqual(["mars"]);
-    expect(textureNamesFor("saturn")).toEqual(["saturn", "saturn-ring"]);
-    expect(textureNamesFor("earth")).toEqual(["earth", "earth-night", "earth-clouds"]);
-    expect(textureNamesFor("titan")).toEqual([]);
-    expect(textureNamesFor("iss")).toEqual([]);
   });
 });

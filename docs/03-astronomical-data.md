@@ -226,6 +226,6 @@ Numbers in `libs/ephemeris/src/data/`, texts in `libs/body-card/src/texts/` (see
 - `issTle.ts` — committed TLE snapshot (Table 7 note; doc 02 step E).
 - `texts/localized/fr.ts`, `localized/es.ts`, `localized/it.ts`, `localized/de.ts` — localized `name` + `info` for all 32 ids (doc 09; names verbatim from the doc 09 table, texts translated from Table 4).
 
-Table 8 lives in `libs/scene3d/src/skyOrientation.ts`, tested there.
+Table 8 lives in `libs/scene3d/src/sky/skyOrientation.ts`, tested there.
 
 `data/bodies.test.ts` (`@solar/ephemeris`) asserts: 32 bodies, ids unique, every `parentId` exists, every body has an info entry (doc 02, tests 12–14c).
