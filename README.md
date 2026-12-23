@@ -37,7 +37,7 @@ Try: *"Where is the ISS right now?"*, *"Show me Saturn"*.
 
 ```bash
 pnpm install
-pnpm download-textures   # one-shot: downloads the 11 texture files into apps/web/public/textures
+pnpm download-textures   # one-shot: downloads the missing originals and writes apps/web/public/textures
 pnpm dev                 # API on :3001, MCP on :3002 (/mcp, /mcp/preview), site on :5173 (proxies /api → 3001)
 ```
 
@@ -66,18 +66,18 @@ pnpm clean       # remove node_modules, builds, generated files and caches, then
 
 ## Project layout
 
-An app is deployed, a lib is only a dependency.
+An app is deployed, a lib is only a dependency. Each module has its own README: what it does, how it works, how it is organised.
 
 | Path | Package | Contents |
 |---|---|---|
-| `apps/web` | `@solar/web` | The site: Vite + React + Three.js (layers: domain / three / api / react) |
-| `apps/api` | `@solar/api` | API Worker (Hono): `/api/bodies`, `/api/health`, `/api/openapi.json`, serves the site |
-| `apps/mcp` | `@solar/mcp` | MCP Worker (Hono): MCP server `/mcp` and its 3D widget |
-| `libs/types` | `@solar/types` | Shared types: models and DTOs, with the zod schemas of the DTOs |
-| `libs/body-card` | `@solar/body-card` | Everything a body's card says (texts, translations, formatters) + the React card |
-| `libs/scene3d` | `@solar/scene3d` | Three.js building blocks of the site and the widget |
-| `libs/ephemeris` | `@solar/ephemeris` | Where the bodies are: Kepler, rotation, ISS TLE propagation, body tables |
-| `libs/worker-kit` | `@solar/worker-kit` | Runtime pieces of both Workers: logger, rate limit, ISS TLE source |
+| [`apps/web`](apps/web/README.md) | `@solar/web` | The site: Vite + React + Three.js (layers: domain / three / api / react) |
+| [`apps/api`](apps/api/README.md) | `@solar/api` | API Worker (Hono): `/api/bodies`, `/api/health`, `/api/openapi.json`, serves the site |
+| [`apps/mcp`](apps/mcp/README.md) | `@solar/mcp` | MCP Worker (Hono): MCP server `/mcp` and its 3D widget |
+| [`libs/types`](libs/types/README.md) | `@solar/types` | Shared types: models and DTOs, with the zod schemas of the DTOs |
+| [`libs/body-card`](libs/body-card/README.md) | `@solar/body-card` | Everything a body's card says (texts, translations, card content) + the React card |
+| [`libs/scene3d`](libs/scene3d/README.md) | `@solar/scene3d` | Three.js building blocks of the site and the widget |
+| [`libs/ephemeris`](libs/ephemeris/README.md) | `@solar/ephemeris` | Where the bodies are: Kepler, rotation, ISS TLE propagation, body tables |
+| [`libs/worker-kit`](libs/worker-kit/README.md) | `@solar/worker-kit` | Runtime pieces of both Workers: logger, rate limit, ISS TLE source |
 
 The full written specification lives in [docs/](docs/).
 

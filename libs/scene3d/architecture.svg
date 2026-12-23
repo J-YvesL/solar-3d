@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 746" width="960" height="746" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">@solar/scene3d: the object tree of a body</title>
+  <desc id="desc">Scene graph of one body as the site builds it. The orbit plane from createOrbitFrame holds the anchor, an object of the app. The anchor holds the tilt group from createTiltGroup. The tilt group holds the body object from createBodyObject, which holds Earth's clouds, and also holds Saturn's rings. The site adds an orbit line to the plane, and a hitbox and a moons group to the anchor.</desc>
+  <style>
+    .bg { fill: #ffffff }
+    .box { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.2 }
+    .out { stroke-dasharray: 5 4 }
+    .zone { stroke-width: 1.5; fill-opacity: 0.55 }
+    .app { fill: #ddf4ff; stroke: #0969da }
+    .flow { fill: none; stroke-width: 1.6; stroke: #59636e }
+    .head { fill: #59636e }
+    .title { font-size: 19px; font-weight: 700; fill: #1f2328 }
+    .name { font-size: 15px; font-weight: 600; fill: #1f2328 }
+    .text { font-size: 13px; fill: #59636e }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117 }
+      .box { fill: #161b22; stroke: #6e7681 }
+      .app { fill: #0c2d6b; stroke: #4493f8 }
+      .flow { stroke: #9198a1 }
+      .head { fill: #9198a1 }
+      .title, .name { fill: #e6edf3 }
+      .text { fill: #9198a1 }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="960" height="746"/>
+  <text class="title" x="40" y="36">@solar/scene3d: the object tree of a body</text>
+  <text class="text" x="40" y="58">Where a node hangs decides what moves it. Shown as the site builds a planet or a moon.</text>
+
+  <rect class="zone app" x="40" y="84" width="440" height="58" rx="8"/>
+  <text class="name" x="56" y="109">Orbit plane: createOrbitFrame()</text>
+  <text class="text" x="56" y="129">tilted by the inclination; the ISS plane is also turned</text>
+  <path class="flow" d="M60 142V203H78" marker-end="url(#a)"/>
+  <rect class="box out" x="80" y="174" width="440" height="58" rx="8"/>
+  <text class="name" x="96" y="199">Anchor: an object of the app</text>
+  <text class="text" x="96" y="219">placed on the orbit with setOrbitPosition()</text>
+  <path class="flow" d="M100 232V293H118" marker-end="url(#a)"/>
+  <rect class="zone app" x="120" y="264" width="440" height="58" rx="8"/>
+  <text class="name" x="136" y="289">Tilt group: createTiltGroup()</text>
+  <text class="text" x="136" y="309">leans the pole and aims it; never spins</text>
+  <path class="flow" d="M140 322V403H158" marker-end="url(#a)"/>
+  <rect class="zone app" x="160" y="374" width="440" height="58" rx="8"/>
+  <text class="name" x="176" y="399">Body object: createBodyObject()</text>
+  <text class="text" x="176" y="419">sphere or ISS model; spinRadians() gives its spin</text>
+  <path class="flow" d="M180 432V513H198" marker-end="url(#a)"/>
+  <rect class="zone app" x="200" y="484" width="440" height="58" rx="8"/>
+  <text class="name" x="216" y="509">Earth clouds: decorateBody()</text>
+  <text class="text" x="216" y="529">spin and tilt with the Earth, and drift on their own</text>
+  <path class="flow" d="M140 403V623H158" marker-end="url(#a)"/>
+  <rect class="zone app" x="160" y="594" width="440" height="58" rx="8"/>
+  <text class="name" x="176" y="619">Saturn rings: decorateBody()</text>
+  <text class="text" x="176" y="639">tilt with the planet, do not spin</text>
+  <path class="flow" d="M480 113H658" marker-end="url(#a)"/>
+  <rect class="box out" x="660" y="84" width="260" height="58" rx="8"/>
+  <text class="name" x="676" y="109">Orbit line</text>
+  <text class="text" x="676" y="129">site only</text>
+  <path class="flow" d="M520 203H658" marker-end="url(#a)"/>
+  <rect class="box out" x="660" y="174" width="260" height="58" rx="8"/>
+  <text class="name" x="676" y="199">Hitbox, moons group</text>
+  <text class="text" x="676" y="219">site only; same tree per moon</text>
+
+  <!-- Legend -->
+  <text class="name" x="40" y="702">Legend</text>
+  <rect class="zone app" x="40" y="715" width="34" height="18" rx="4"/><text class="text" x="84" y="729">made by this lib</text>
+  <rect class="box out" x="280" y="715" width="34" height="18" rx="4"/><text class="text" x="324" y="729">made by the app</text>
+  <path class="flow" d="M520 724H554" marker-end="url(#a)"/><text class="text" x="564" y="729">parent to child in the scene graph</text>
+</svg>

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">@solar/body-card: one card content, three places</title>
+  <desc id="desc">The site and the MCP widget render the InfoPanel component of the /react entry, which calls buildPanelContent. The show_body tool calls buildPanelContent directly and writes the result as plain text. buildPanelContent takes a body whose texts are already in the right language, plus its parent and moon names, and uses the UI strings and the formatters.</desc>
+  <style>
+    .bg { fill: #ffffff }
+    .box { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.2 }
+    .out { stroke-dasharray: 5 4 }
+    .zone { stroke-width: 1.5; fill-opacity: 0.55 }
+    .app { fill: #ddf4ff; stroke: #0969da }
+    .libs { fill: #dafbe1; stroke: #1a7f37 }
+    .flow { fill: none; stroke-width: 1.6 }
+    .request, .response { stroke: #0969da }
+    .response { stroke-dasharray: 6 4 }
+    .call { stroke: #1a7f37 }
+    .other { stroke: #59636e }
+    .h-app { fill: #0969da } .h-call { fill: #1a7f37 } .h-other { fill: #59636e }
+    .title { font-size: 19px; font-weight: 700; fill: #1f2328 }
+    .name { font-size: 15px; font-weight: 600; fill: #1f2328 }
+    .t-app { fill: #0969da } .t-libs { fill: #1a7f37 }
+    .text { font-size: 13px; fill: #59636e }
+    .code { font-size: 13px; fill: #1f2328; font-family: ui-monospace, Menlo, Consolas, monospace }
+    .mid { text-anchor: middle }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117 }
+      .box { fill: #161b22; stroke: #6e7681 }
+      .app { fill: #0c2d6b; stroke: #4493f8 }
+      .libs { fill: #0b2e16; stroke: #3fb950 }
+      .request, .response { stroke: #4493f8 }
+      .call { stroke: #3fb950 }
+      .other { stroke: #9198a1 }
+      .h-app { fill: #4493f8 } .h-call { fill: #3fb950 } .h-other { fill: #9198a1 }
+      .title, .name, .code { fill: #e6edf3 }
+      .t-app { fill: #4493f8 } .t-libs { fill: #3fb950 }
+      .text { fill: #9198a1 }
+    }
+  </style>
+  <defs>
+    <marker id="a-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-app" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-response" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-app" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-call" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-other" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-other" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="960" height="640"/>
+  <text class="title" x="40" y="36">@solar/body-card: one card content, three places</text>
+  <text class="text" x="40" y="58">The same function writes the card for the site, the MCP widget and agents that only read text.</text>
+
+  <!-- Callers -->
+  <rect class="box out" x="60" y="86" width="240" height="68" rx="8"/>
+  <text class="name mid" x="180" y="114">Site</text>
+  <text class="text mid" x="180" y="136">apps/web, in the browser</text>
+  <rect class="box out" x="340" y="86" width="240" height="68" rx="8"/>
+  <text class="name mid" x="460" y="114">MCP widget</text>
+  <text class="text mid" x="460" y="136">apps/mcp/widget, in the host</text>
+  <rect class="box out" x="660" y="86" width="240" height="68" rx="8"/>
+  <text class="name mid" x="780" y="114">show_body tool</text>
+  <text class="text mid" x="780" y="136">apps/mcp, writes plain text</text>
+
+  <!-- Lib -->
+  <rect class="zone app" x="40" y="196" width="880" height="330" rx="12"/>
+  <text class="name t-app" x="60" y="512">@solar/body-card (this lib)</text>
+
+  <path class="flow call" d="M180 154V230" marker-end="url(#a-call)"/>
+  <path class="flow call" d="M460 154V230" marker-end="url(#a-call)"/>
+  <text class="text" x="192" y="182">renders</text>
+  <text class="text" x="472" y="182">renders</text>
+  <rect class="box" x="60" y="232" width="520" height="68" rx="8"/>
+  <text class="name mid" x="320" y="260">InfoPanel: the React card and its CSS</text>
+  <text class="code mid" x="320" y="283">@solar/body-card/react</text>
+
+  <path class="flow call" d="M320 300V360" marker-end="url(#a-call)"/>
+  <text class="text" x="332" y="335">calls</text>
+  <path class="flow call" d="M780 154V360" marker-end="url(#a-call)"/>
+  <text class="text" x="792" y="270">calls</text>
+
+  <rect class="box" x="60" y="362" width="840" height="124" rx="8"/>
+  <text class="name mid" x="480" y="390">buildPanelContent(body, context, locale)</text>
+  <text class="text mid" x="480" y="414">returns name, type badge, description, ordered facts and fun fact</text>
+  <text class="text mid" x="480" y="440">labels and units: t() and the formatters, in en, fr, es, it or de</text>
+  <text class="text mid" x="480" y="464">description and fun fact: taken from the body, already translated by localizeBodies()</text>
+
+  <!-- Legend -->
+  <text class="name" x="40" y="566">Legend</text>
+  <rect class="zone app" x="40" y="583" width="34" height="18" rx="4"/><text class="text" x="84" y="597">this lib</text>
+  <rect class="box out" x="250" y="583" width="34" height="18" rx="4"/><text class="text" x="294" y="597">outside this lib</text>
+  <path class="flow call" d="M480 592H514" marker-end="url(#a-call)"/><text class="text" x="524" y="597">uses: function call or component (no HTTP)</text>
+</svg>

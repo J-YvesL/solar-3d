@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 710" width="960" height="710" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">solar-3d site: React holds the selection, the Three.js scene draws it</title>
+  <desc id="desc">At load, api/ reads the bodies from the API, react/ turns them into a model with domain/ and gives it to three/. When the visitor clicks a body, three/ reports its id to react/, which stores the selection, asks three/ to focus it, writes the URL and shows the card. react/ uses body-card, three/ uses scene3d.</desc>
+  <style>
+    .bg { fill: #ffffff }
+    .box { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.2 }
+    .out { stroke-dasharray: 5 4 }
+    .zone { stroke-width: 1.5; fill-opacity: 0.55 }
+    .app { fill: #ddf4ff; stroke: #0969da }
+    .libs { fill: #dafbe1; stroke: #1a7f37 }
+    .flow { fill: none; stroke-width: 1.6 }
+    .request { stroke: #0969da }
+    .call { stroke: #1a7f37 }
+    .other { stroke: #59636e }
+    .h-app { fill: #0969da } .h-call { fill: #1a7f37 } .h-other { fill: #59636e }
+    .title { font-size: 19px; font-weight: 700; fill: #1f2328 }
+    .name { font-size: 15px; font-weight: 600; fill: #1f2328 }
+    .t-app { fill: #0969da } .t-libs { fill: #1a7f37 }
+    .text { font-size: 13px; fill: #59636e }
+    .code { font-size: 13px; fill: #1f2328; font-family: ui-monospace, Menlo, Consolas, monospace }
+    .mid { text-anchor: middle }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117 }
+      .box { fill: #161b22; stroke: #6e7681 }
+      .app { fill: #0c2d6b; stroke: #4493f8 }
+      .libs { fill: #0b2e16; stroke: #3fb950 }
+      .request { stroke: #4493f8 }
+      .call { stroke: #3fb950 }
+      .other { stroke: #9198a1 }
+      .h-app { fill: #4493f8 } .h-call { fill: #3fb950 } .h-other { fill: #9198a1 }
+      .title, .name, .code { fill: #e6edf3 }
+      .t-app { fill: #4493f8 } .t-libs { fill: #3fb950 }
+      .text { fill: #9198a1 }
+    }
+  </style>
+  <defs>
+    <marker id="a-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-app" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-call" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-other" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-other" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="960" height="710"/>
+  <text class="title" x="30" y="36">solar-3d site: React holds the selection, the scene draws it</text>
+  <text class="text" x="30" y="58">A click goes from the scene up to React, then comes back as a camera move, a URL and a card.</text>
+
+  <rect class="zone app" x="230" y="80" width="490" height="380" rx="12"/>
+  <text class="name t-app" x="250" y="106">The site (this app)</text>
+  <rect class="zone libs" x="230" y="490" width="490" height="110" rx="12"/>
+  <text class="name t-libs" x="418" y="514">Shared libs</text>
+  <rect class="box out" x="30" y="135" width="140" height="70" rx="8"/>
+  <text class="name mid" x="100" y="167">API Worker</text>
+  <text class="text mid" x="100" y="187">apps/api</text>
+  <rect class="box out" x="30" y="315" width="140" height="100" rx="8"/>
+  <text class="name mid" x="100" y="353">Address bar</text>
+  <text class="text mid" x="100" y="373">URL of the</text>
+  <text class="text mid" x="100" y="392">selected body</text>
+  <rect class="box out" x="790" y="325" width="140" height="70" rx="8"/>
+  <text class="name mid" x="860" y="357">Visitor</text>
+  <text class="text mid" x="860" y="377">mouse or touch</text>
+  <rect class="box" x="250" y="130" width="170" height="80" rx="8"/>
+  <text class="name mid" x="335" y="167">api/</text>
+  <text class="text mid" x="335" y="187">DTO → Body</text>
+  <rect class="box" x="550" y="130" width="150" height="80" rx="8"/>
+  <text class="name mid" x="625" y="158">domain/</text>
+  <text class="text mid" x="625" y="178">sizes, angles,</text>
+  <text class="text mid" x="625" y="197">routes, clock</text>
+  <rect class="box" x="250" y="300" width="170" height="130" rx="8"/>
+  <text class="name mid" x="335" y="343">react/</text>
+  <text class="text mid" x="335" y="363">App and hooks:</text>
+  <text class="text mid" x="335" y="382">selected body,</text>
+  <text class="text mid" x="335" y="401">nav bar, card</text>
+  <rect class="box" x="550" y="300" width="150" height="130" rx="8"/>
+  <text class="name mid" x="625" y="343">three/</text>
+  <text class="text mid" x="625" y="363">SceneManager:</text>
+  <text class="text mid" x="625" y="382">scene, camera,</text>
+  <text class="text mid" x="625" y="401">picking</text>
+  <rect class="box" x="250" y="524" width="170" height="64" rx="8"/>
+  <text class="name mid" x="335" y="553">body-card</text>
+  <text class="text mid" x="335" y="573">card and UI texts</text>
+  <rect class="box" x="550" y="524" width="150" height="64" rx="8"/>
+  <text class="name mid" x="625" y="553">scene3d</text>
+  <text class="text mid" x="625" y="573">meshes, loaders</text>
+  <path class="flow request" d="M170 170H248" marker-end="url(#a-request)"/>
+  <text class="text mid" x="208" y="161">JSON</text>
+  <path class="flow request" d="M335 210V298" marker-end="url(#a-request)"/>
+  <text class="text" x="345" y="260">bodies</text>
+  <path class="flow request" d="M420 320H485V170H548" marker-end="url(#a-request)"/>
+  <text class="text" x="495" y="238">builds model</text>
+  <path class="flow request" d="M625 300V212" marker-end="url(#a-request)"/>
+  <text class="text" x="635" y="260">sizes</text>
+  <path class="flow other" d="M790 360H702" marker-end="url(#a-other)"/>
+  <text class="text mid" x="755" y="351">1. click</text>
+  <path class="flow request" d="M550 360H422" marker-end="url(#a-request)"/>
+  <text class="text mid" x="486" y="351">2. body id</text>
+  <path class="flow request" d="M420 405H548" marker-end="url(#a-request)"/>
+  <text class="text mid" x="486" y="396">3. focus</text>
+  <path class="flow other" d="M250 345H172" marker-end="url(#a-other)"/>
+  <text class="text mid" x="200" y="336">4. push</text>
+  <path class="flow other" d="M170 390H248" marker-end="url(#a-other)"/>
+  <text class="text mid" x="208" y="381">Back</text>
+  <path class="flow call" d="M335 430V522" marker-end="url(#a-call)"/>
+  <text class="text" x="345" y="479">5. InfoPanel</text>
+  <path class="flow call" d="M625 430V522" marker-end="url(#a-call)"/>
+  <text class="text" x="635" y="479">build</text>
+
+  <!-- Legend -->
+  <text class="name" x="30" y="636">Legend</text>
+  <rect class="zone app" x="30" y="651" width="34" height="18" rx="4"/><text class="text" x="74" y="665">this app</text>
+  <rect class="zone libs" x="250" y="651" width="34" height="18" rx="4"/><text class="text" x="294" y="665">shared libs</text>
+  <rect class="box out" x="480" y="651" width="34" height="18" rx="4"/><text class="text" x="524" y="665">outside this app’s code</text>
+  <path class="flow request" d="M30 690H64" marker-end="url(#a-request)"/><text class="text" x="74" y="694">data and calls in the site</text>
+  <path class="flow call" d="M250 690H284" marker-end="url(#a-call)"/><text class="text" x="294" y="694">use of a lib</text>
+  <path class="flow other" d="M480 690H514" marker-end="url(#a-other)"/><text class="text" x="524" y="694">browser input and URL</text>
+</svg>

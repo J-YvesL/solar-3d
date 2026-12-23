@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 750" width="960" height="750" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">@solar/ephemeris: from a date and a TLE to the state of every body</title>
+  <desc id="desc">The caller passes a date and an ISS TLE to computeBodyStates. The planets are placed with Kepler's equation, Pluto and the moons with uniform circular motion, the ISS with a circular orbit from the TLE and its J2 drift. A constant-rate spin angle is added to the Sun, planets, Pluto and moons; the ISS orbit is turned from the equatorial to the ecliptic frame. The angles are assembled with the body tables and the English texts of body-card into 32 bodies, returned to the caller.</desc>
+  <style>
+    .bg { fill: #ffffff }
+    .box { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.2 }
+    .out { stroke-dasharray: 5 4 }
+    .zone { stroke-width: 1.5; fill-opacity: 0.55 }
+    .app { fill: #ddf4ff; stroke: #0969da }
+    .libs { fill: #dafbe1; stroke: #1a7f37 }
+    .flow { fill: none; stroke-width: 1.6 }
+    .request, .response { stroke: #0969da }
+    .response { stroke-dasharray: 6 4 }
+    .call { stroke: #1a7f37 }
+    .other { stroke: #59636e }
+    .h-app { fill: #0969da } .h-call { fill: #1a7f37 } .h-other { fill: #59636e }
+    .title { font-size: 19px; font-weight: 700; fill: #1f2328 }
+    .name { font-size: 15px; font-weight: 600; fill: #1f2328 }
+    .t-app { fill: #0969da } .t-libs { fill: #1a7f37 }
+    .text { font-size: 13px; fill: #59636e }
+    .code { font-size: 13px; fill: #1f2328; font-family: ui-monospace, Menlo, Consolas, monospace }
+    .mid { text-anchor: middle }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117 }
+      .box { fill: #161b22; stroke: #6e7681 }
+      .app { fill: #0c2d6b; stroke: #4493f8 }
+      .libs { fill: #0b2e16; stroke: #3fb950 }
+      .request, .response { stroke: #4493f8 }
+      .call { stroke: #3fb950 }
+      .other { stroke: #9198a1 }
+      .h-app { fill: #4493f8 } .h-call { fill: #3fb950 } .h-other { fill: #9198a1 }
+      .title, .name, .code { fill: #e6edf3 }
+      .t-app { fill: #4493f8 } .t-libs { fill: #3fb950 }
+      .text { fill: #9198a1 }
+    }
+  </style>
+  <defs>
+    <marker id="a-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-app" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-response" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-app" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-call" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="a-other" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h-other" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="960" height="750"/>
+  <text class="title" x="40" y="36">@solar/ephemeris: from a date and a TLE to the state of every body</text>
+  <text class="text" x="40" y="58">Everything is computed from the two inputs; each kind of body has its own model.</text>
+
+  <g transform="translate(0 80)">
+    <rect class="box out" x="230" y="0" width="500" height="56" rx="8"/>
+    <text class="name mid" x="480" y="24">Caller: API or MCP Worker</text>
+    <text class="text mid" x="480" y="43">it holds the clock and fetches the TLE</text>
+    <rect class="zone app" x="40" y="98" width="880" height="350" rx="12"/>
+    <text class="name t-app" x="60" y="124">@solar/ephemeris (this lib)</text>
+    <path class="flow request" d="M480 56V144" marker-end="url(#a-request)"/>
+    <text class="code" x="492" y="82">computeBodyStates(date, issTle)</text>
+    <path class="flow request" d="M480 134H195V144" marker-end="url(#a-request)"/>
+    <path class="flow request" d="M480 134H765V144" marker-end="url(#a-request)"/>
+    <rect class="box" x="60" y="146" width="270" height="92" rx="8"/>
+    <text class="name" x="76" y="171">8 planets</text>
+    <text class="text" x="76" y="196">Kepler’s equation, from the</text>
+    <text class="text" x="76" y="216">JPL elements at that date</text>
+    <rect class="box" x="345" y="146" width="270" height="92" rx="8"/>
+    <text class="name" x="361" y="171">Pluto and 21 moons</text>
+    <text class="text" x="361" y="196">uniform circular motion, from</text>
+    <text class="text" x="361" y="216">a J2000 longitude and a period</text>
+    <rect class="box" x="630" y="146" width="270" height="92" rx="8"/>
+    <text class="name" x="646" y="171">ISS</text>
+    <text class="text" x="646" y="196">circular orbit from the TLE,</text>
+    <text class="text" x="646" y="216">plus its J2 drift</text>
+    <path class="flow request" d="M195 238V276" marker-end="url(#a-request)"/>
+    <path class="flow request" d="M480 238V276" marker-end="url(#a-request)"/>
+    <path class="flow request" d="M765 238V276" marker-end="url(#a-request)"/>
+    <rect class="box" x="60" y="278" width="555" height="76" rx="8"/>
+    <text class="name" x="76" y="303">Rotation: Sun, planets, Pluto, moons</text>
+    <text class="text" x="76" y="325">spin angle counted from J2000 at a constant rate</text>
+    <text class="text" x="76" y="343">the Sun gets no orbit angle</text>
+    <rect class="box" x="630" y="278" width="270" height="76" rx="8"/>
+    <text class="name" x="646" y="303">Equatorial → ecliptic</text>
+    <text class="text" x="646" y="325">into the frame of the scene;</text>
+    <text class="text" x="646" y="343">spin follows the orbit</text>
+    <path class="flow request" d="M337 354V382" marker-end="url(#a-request)"/>
+    <path class="flow request" d="M765 354V382" marker-end="url(#a-request)"/>
+    <rect class="box" x="60" y="384" width="840" height="48" rx="8"/>
+    <text class="name mid" x="480" y="413">Assembly: angles + body tables (data/) + English texts</text>
+    <rect class="zone libs" x="60" y="490" width="300" height="60" rx="8"/>
+    <text class="name t-libs" x="76" y="515">@solar/body-card</text>
+    <text class="text" x="76" y="536">the texts of each body</text>
+    <path class="flow call" d="M210 490V434" marker-end="url(#a-call)"/>
+    <text class="text" x="222" y="472">bodyInfo</text>
+    <path class="flow response" d="M560 432V488" marker-end="url(#a-response)"/>
+    <text class="text" x="572" y="472">returns</text>
+    <rect class="box out" x="440" y="490" width="240" height="60" rx="8"/>
+    <text class="name mid" x="560" y="515">Body[], 32 bodies</text>
+    <text class="text mid" x="560" y="536">back to the caller</text>
+  </g>
+
+  <!-- Legend -->
+  <text class="name" x="40" y="668">Legend</text>
+  <rect class="zone app" x="40" y="683" width="34" height="18" rx="4"/><text class="text" x="84" y="697">this lib</text>
+  <rect class="zone libs" x="250" y="683" width="34" height="18" rx="4"/><text class="text" x="294" y="697">shared lib</text>
+  <rect class="box out" x="480" y="683" width="34" height="18" rx="4"/><text class="text" x="524" y="697">outside this lib’s code</text>
+  <path class="flow request" d="M40 722H74" marker-end="url(#a-request)"/><text class="text" x="84" y="726">input, next step</text>
+  <path class="flow response" d="M250 722H284" marker-end="url(#a-response)"/><text class="text" x="294" y="726">result</text>
+  <path class="flow call" d="M480 722H514" marker-end="url(#a-call)"/><text class="text" x="524" y="726">data imported from a lib</text>
+</svg>
