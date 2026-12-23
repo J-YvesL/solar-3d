@@ -10,7 +10,7 @@ Folders of `src/` (imports across folders go through `#src/`):
 
 Rules:
 
-- TLE source (doc 02 step E): CelesTrak, then wheretheiss.at; cached 24 h in memory and in a `TleStore` (Workers KV `TLE_CACHE` in production, a `.cache/` file in dev); the committed snapshot as last resort; a failure never throws. Timings (`TTL_MS`, retry cooldown) are constants at the top of `src/issTle/issTle.ts`; the 24 h also appears in docs 01–02. This is the project's only external request.
+- TLE source (doc 02 step E): CelesTrak, then wheretheiss.at; cached 24 h in memory and in a `TleStore` (Workers KV `TLE_CACHE` in production, a `.cache/` file in dev); the committed snapshot as last resort; a failure never throws. No redirect, 4 KiB at most; a fetched or stored TLE is refused when its epoch is too far from its fetch time. A failure is not stored: when both sources fail, each isolate retries every 30 min. Timings (`TTL_MS`, retry cooldown) are constants at the top of `src/issTle/issTle.ts`; the 24 h also appears in docs 01–02. This is the project's only external request.
 - Offline by default: the network is used only when `ISS_TLE_OFFLINE` is `"0"`/`"false"` (production `vars`). Tests stub `fetchFn` or the global `fetch` and never touch the network.
 - Logging and rate limits: doc 07 "Logging", doc 02 "Rate limits".
 - Commands: `pnpm --filter @solar/worker-kit test`, `lint`, `typecheck`.

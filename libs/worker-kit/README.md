@@ -42,8 +42,8 @@ The values come from the committed snapshot, so they change when the snapshot do
 ![How getIssTle answers. On the first call of an isolate it loads the stored copy. It returns the memory copy if younger than 24 hours. Otherwise, in offline mode, it returns the fallback. Online, it reads the store again if the last read is at least a minute old and returns a fresh copy from it. If a fetch failed less than 30 minutes ago it returns the fallback. Otherwise it asks CelesTrak, then wheretheiss.at: a valid answer is saved to memory and store and returned, two failures give the fallback. The fallback is the memory copy, even stale, or else the committed snapshot.](architecture.svg)
 
 - **Offline is the default.** The network is used only when `ISS_TLE_OFFLINE` is `"0"` or `"false"`, which only production and `dev:online` set.
-- **A TLE request never fails.** A source or a store that errors is logged and skipped. An invalid TLE counts as a failed fetch.
-- **Two cache levels.** Memory lasts as long as the Worker isolate. The store (Workers KV in production, a file in Node dev) outlives it and is shared by both Workers.
+- **A TLE request never fails.** A source or a store that errors is logged and skipped. An invalid TLE (including one whose epoch is too far from its fetch time), a redirect or an answer over 4 KiB counts as a failed fetch.
+- **Two cache levels.** Memory lasts as long as the Worker isolate. The store (Workers KV in production, a file in Node dev) outlives it and is shared by both Workers. Only successes are kept: when both sources fail, each isolate retries every 30 minutes.
 - **Rate limiting fails open.** Without a limiter, or if it throws, the request passes.
 
 ## How it is organised

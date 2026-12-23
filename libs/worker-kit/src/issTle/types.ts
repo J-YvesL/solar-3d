@@ -1,9 +1,10 @@
 // Types of the ISS TLE source (doc 02 step E).
 import type { ParsedTle } from "@solar/ephemeris";
 
-// Persistent TLE store (a Workers KV namespace in production) so the "at most one
-// fetch per 24 h" guarantee survives isolate restarts and is shared by every
-// Cloudflare location — the in-memory cache alone re-fetches on every cold start.
+// Persistent TLE store (a Workers KV namespace in production), so that a fetched TLE serves
+// for 24 h across isolate restarts and Cloudflare locations (the in-memory cache alone
+// re-fetches on every cold start). It holds successes only: while both sources fail, each
+// isolate retries on its own, every 30 min.
 // Structural type: a KVNamespace satisfies it, tests can pass a Map-backed fake.
 export interface TleStore {
   get(key: string): Promise<string | null>;

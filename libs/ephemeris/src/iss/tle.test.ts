@@ -27,20 +27,32 @@ describe("parseTle — test 22", () => {
 });
 
 describe("issTleProblem — fetched TLE validation", () => {
+  const epoch = parseTle(SNAPSHOT_LINE1, SNAPSHOT_LINE2).epochDate;
+  /** The problem of these lines, fetched `days` after the snapshot's epoch. */
+  const problem = (line1: string, line2: string, days = 0) =>
+    issTleProblem(line1, line2, new Date(epoch.getTime() + days * 86_400_000));
+
   it("accepts the committed snapshot", () => {
-    expect(issTleProblem(SNAPSHOT_LINE1, SNAPSHOT_LINE2)).toBeNull();
+    expect(problem(SNAPSHOT_LINE1, SNAPSHOT_LINE2)).toBeNull();
+  });
+
+  it("accepts an epoch from 30 days before to 2 days after the fetch, nothing further", () => {
+    expect(problem(SNAPSHOT_LINE1, SNAPSHOT_LINE2, 30)).toBeNull();
+    expect(problem(SNAPSHOT_LINE1, SNAPSHOT_LINE2, -2)).toBeNull();
+    expect(problem(SNAPSHOT_LINE1, SNAPSHOT_LINE2, 30.001)).toBe("epoch too old");
+    expect(problem(SNAPSHOT_LINE1, SNAPSHOT_LINE2, -2.001)).toBe("epoch in the future");
   });
 
   it("rejects another satellite, a truncated line, a bad checksum and nonsense values", () => {
-    expect(issTleProblem(SNAPSHOT_LINE1.replace("25544", "20580"), SNAPSHOT_LINE2)).toBe(
+    expect(problem(SNAPSHOT_LINE1.replace("25544", "20580"), SNAPSHOT_LINE2)).toBe(
       "not the ISS (25544)",
     );
-    expect(issTleProblem(SNAPSHOT_LINE1.slice(0, 60), SNAPSHOT_LINE2)).toBe("bad line length");
-    expect(issTleProblem(SNAPSHOT_LINE1.slice(0, 68) + "0", SNAPSHOT_LINE2)).toBe("bad checksum");
+    expect(problem(SNAPSHOT_LINE1.slice(0, 60), SNAPSHOT_LINE2)).toBe("bad line length");
+    expect(problem(SNAPSHOT_LINE1.slice(0, 68) + "0", SNAPSHOT_LINE2)).toBe("bad checksum");
     // Mean motion 99.x rev/day with a matching checksum: well formed but impossible.
     const line2 = SNAPSHOT_LINE2.slice(0, 52) + "99" + SNAPSHOT_LINE2.slice(54, 68);
     const fixed = line2 + String(checksum(line2));
-    expect(issTleProblem(SNAPSHOT_LINE1, fixed)).toBe("implausible orbital elements");
+    expect(problem(SNAPSHOT_LINE1, fixed)).toBe("implausible orbital elements");
   });
 });
 

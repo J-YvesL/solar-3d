@@ -12,8 +12,9 @@
   "workers_dev": false,
   "preview_urls": false,
 
-  // Same as apps/api/wrangler.jsonc: production fetches the ISS TLE (at most once per 24 h);
-  // `pnpm dev:worker` overrides it with --var ISS_TLE_OFFLINE:1.
+  // Same as apps/api/wrangler.jsonc: production fetches the ISS TLE (once per 24 h while a
+  // source answers, else each isolate retries every 30 min); `pnpm dev:worker` overrides it
+  // with --var ISS_TLE_OFFLINE:1.
   "vars": {
     "ISS_TLE_OFFLINE": "0",
     "LOG_LEVEL": "info",

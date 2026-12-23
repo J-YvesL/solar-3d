@@ -48,7 +48,8 @@ async function loadStore(store: TleStore, now: number): Promise<void> {
 
 /**
  * Return the current ISS TLE, fetching from CelesTrak when needed.
- * Cached 24 h; falls back to the committed snapshot on any failure.
+ * Cached 24 h; falls back to the cached TLE, even stale, else the committed snapshot. When both
+ * sources fail, each isolate retries after 30 min, so "once per 24 h" holds only while one answers.
  * A fetch failure never throws — the API must never 500 because of this.
  */
 export async function getIssTle(source: TleSource = {}): Promise<ParsedTle> {
@@ -145,10 +146,10 @@ async function refreshFromNetwork(
   now: number,
 ): Promise<TleWithMeta> {
   logger.info("cache stale/empty → fetching fresh TLE from the network");
-  let lines = await fetchCelesTrak(fetchFn, timeoutMs);
+  let lines = await fetchCelesTrak(fetchFn, timeoutMs, now);
   let origin: TleOrigin = "celestrak";
   if (lines === null) {
-    lines = await fetchWhereTheIss(fetchFn, timeoutMs);
+    lines = await fetchWhereTheIss(fetchFn, timeoutMs, now);
     origin = "wheretheiss";
   }
   if (lines !== null) {

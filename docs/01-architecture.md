@@ -178,7 +178,7 @@ sequenceDiagram
 
 The API gives a snapshot; all motion is computed client-side in the domain layer from periods. The Kepler/TLE math lives in `@solar/ephemeris`.
 
-**ISS.** The ISS's elements come from a live TLE: a Worker fetches it (`@solar/worker-kit`) when its cached copy is over 24 h old (CelesTrak, then wheretheiss.at as fallback), with an in-memory + KV cache and a committed snapshot as offline fallback (doc 02 step E). This is the system's only external request; the site calls only `/api`, once per page load. The ISS snapshot is extrapolated client-side like any moon; a page refresh re-anchors it.
+**ISS.** The ISS's elements come from a live TLE: a Worker fetches it (`@solar/worker-kit`) when its cached copy is over 24 h old (CelesTrak, then wheretheiss.at as fallback; while both fail, each isolate retries every 30 min), with an in-memory + KV cache and a committed snapshot as offline fallback (doc 02 step E). This is the system's only external request; the site calls only `/api`, once per page load. The ISS snapshot is extrapolated client-side like any moon; a page refresh re-anchors it.
 
 ## Access paths: web and agent (MCP)
 

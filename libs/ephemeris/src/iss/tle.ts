@@ -14,6 +14,13 @@ export interface ParsedTle {
 /** Length of a TLE line, checksum digit included. */
 const TLE_LINE_LENGTH = 69;
 
+/**
+ * How far before and after its fetch time the epoch of a TLE may be. The orbit drifts from an
+ * old one; a source publishes several a day, and an epoch may only be slightly ahead.
+ */
+const MAX_EPOCH_AGE_DAYS = 30;
+const MAX_EPOCH_LEAD_DAYS = 2;
+
 /** TLE line checksum: digits summed, each minus sign counts 1, modulo 10 (column 69). */
 function tleChecksum(line: string): number {
   let sum = 0;
@@ -26,10 +33,11 @@ function tleChecksum(line: string): number {
 
 /**
  * Why a fetched ISS TLE must be rejected, or null when it is usable (doc 02 step E):
- * ISS line prefixes (`1 25544`, `2 25544`), 69 columns, valid checksums, and parsed
- * values that are finite and plausible for a low Earth orbit.
+ * ISS line prefixes (`1 25544`, `2 25544`), 69 columns, valid checksums, parsed values that
+ * are finite and plausible for a low Earth orbit, and an epoch close to `fetchedAt`. The
+ * reference is the fetch time, not the clock: a TLE kept as a fallback stays usable.
  */
-export function issTleProblem(line1: string, line2: string): string | null {
+export function issTleProblem(line1: string, line2: string, fetchedAt: Date): string | null {
   if (!line1.startsWith("1 25544") || !line2.startsWith("2 25544")) return "not the ISS (25544)";
   if (line1.length !== TLE_LINE_LENGTH || line2.length !== TLE_LINE_LENGTH)
     return "bad line length";
@@ -46,7 +54,11 @@ export function issTleProblem(line1: string, line2: string): string | null {
     [tle.raan, tle.argPerigee, tle.meanAnomaly].every((deg) => deg >= 0 && deg <= 360) &&
     tle.meanMotion > 14 &&
     tle.meanMotion < 17; // low Earth orbit, rev/day
-  return plausible ? null : "implausible orbital elements";
+  if (!plausible) return "implausible orbital elements";
+  const ageDays = (fetchedAt.getTime() - tle.epochDate.getTime()) / 86_400_000;
+  if (ageDays > MAX_EPOCH_AGE_DAYS) return "epoch too old";
+  if (ageDays < -MAX_EPOCH_LEAD_DAYS) return "epoch in the future";
+  return null;
 }
 
 /**

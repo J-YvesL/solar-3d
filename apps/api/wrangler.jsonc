@@ -22,8 +22,9 @@
     "run_worker_first": ["/api/*"],
   },
 
-  // Production fetches the ISS TLE (at most once per 24 h). `pnpm dev:worker` overrides
-  // this with --var ISS_TLE_OFFLINE:1 so local development never hits the network.
+  // Production fetches the ISS TLE: once per 24 h while a source answers; when both fail,
+  // each isolate retries every 30 min (doc 02 step E). `pnpm dev:worker` overrides this
+  // with --var ISS_TLE_OFFLINE:1 so local development never hits the network.
   // Same vars and KV namespace in apps/mcp/wrangler.jsonc.
   "vars": {
     "ISS_TLE_OFFLINE": "0",
