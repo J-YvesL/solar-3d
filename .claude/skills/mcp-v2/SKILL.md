@@ -65,7 +65,7 @@ if (rejected) return rejected;
 
 ## Enregistrer un tool
 
-Dans le projet, un dossier par tool sous `apps/mcp/src/tools/<nom>/` : `<nom>.tool.ts` (description seule, `{ name, config }`), `<nom>.handler.ts` (typé `ToolHandler<typeof input, typeof output>` : un résultat non conforme au schéma de sortie casse `pnpm typecheck`), `<nom>.schemas.ts`, `<nom>.mappers.ts` (résultat pur), `<nom>.text.ts`, `<nom>.test.ts`. `tools/index.ts` (`registerTools`) lie chaque description à son handler avec `registerAppTool` et chronomètre l'appel (`shared/timedCall.ts`) : c'est le seul endroit où ajouter un tool. Ce qui vient de la requête (source TLE, origine des assets, journal d'appel) passe par `ToolContext`.
+Dans le projet, un dossier par tool sous `apps/mcp/src/tools/<nom>/` : `<nom>.tool.ts` (description seule, `{ name, config }`), `<nom>.handler.ts` (typé `ToolHandler<typeof input, typeof output>` : un résultat non conforme au schéma de sortie casse `pnpm typecheck`), `<nom>.schemas.ts` (entrée ; le schéma de sortie et le type qu'on en déduit sont dans `libs/types/src/dto/`, exportés par `@solar/types/dto`, sans `describe` ni `meta` ajoutés à la légère puisqu'ils sont publiés par `tools/list`), `<nom>.mappers.ts` (résultat pur ; les modèles passent en DTO champ par champ), `<nom>.text.ts`, `<nom>.test.ts`. `tools/index.ts` (`registerTools`) lie chaque description à son handler avec `registerAppTool` et chronomètre l'appel (`shared/timedCall.ts`) : c'est le seul endroit où ajouter un tool. Ce qui vient de la requête (source TLE, origine des assets, journal d'appel) passe par `ToolContext`.
 
 La forme de base côté SDK :
 

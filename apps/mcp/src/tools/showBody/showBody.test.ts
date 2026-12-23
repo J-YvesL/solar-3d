@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Locale } from "@solar/types";
-import { buildPanelContent, panelContextFor } from "@solar/body-card";
-import { localizeBodies } from "@solar/body-card";
+import { showBodyResultSchema } from "@solar/types/dto";
+import {
+  SUPPORTED_LOCALES,
+  buildPanelContent,
+  localizeBodies,
+  panelContextFor,
+} from "@solar/body-card";
 import { computeBodyStates } from "@solar/ephemeris";
 import { showBody } from "./showBody.mappers";
-import { showBodyInput, showBodyOutput } from "./showBody.schemas";
+import { showBodyInput } from "./showBody.schemas";
 import { panelText } from "./showBody.text";
 
 const DATE = new Date("2026-06-12T20:00:00Z");
@@ -27,10 +32,16 @@ describe("show_body — input", () => {
   });
 });
 
+describe("show_body — result schema", () => {
+  it("lists the supported locales, in the same order", () => {
+    expect(showBodyResultSchema.shape.lang.options).toEqual(SUPPORTED_LOCALES);
+  });
+});
+
 describe("show_body — result", () => {
   it("matches the output schema, with parent and moons nearest first", async () => {
     const out = showBody(await bodiesIn("fr"), "saturn", "fr", DATE, BASE);
-    expect(() => showBodyOutput.parse(out)).not.toThrow();
+    expect(() => showBodyResultSchema.parse(out)).not.toThrow();
     expect(out.body.name).toBe("Saturne");
     expect(out.parent).toEqual({ id: "sun", name: "Soleil" });
     expect(out.moons.map((m) => m.id)).toEqual([
@@ -43,6 +54,16 @@ describe("show_body — result", () => {
       "iapetus",
     ]);
     expect(out.epochIso).toBe("2026-06-12T20:00:00.000Z");
+  });
+
+  it("copies only the DTO fields of the model", async () => {
+    const bodies = (await bodiesIn("en")).map((b) => ({
+      ...b,
+      internal: "secret",
+      info: { ...b.info, internal: "secret" },
+    }));
+    const out = showBody(bodies, "mars", "en", DATE, BASE);
+    expect(JSON.stringify(out)).not.toContain("secret");
   });
 
   it("a moon names its parent and lists no moons; the ISS is not a moon of Earth", async () => {

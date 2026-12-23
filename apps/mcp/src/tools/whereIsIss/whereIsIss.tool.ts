@@ -1,6 +1,7 @@
 import type { McpUiAppToolConfig } from "@modelcontextprotocol/ext-apps/server";
+import { whereIsIssResultSchema } from "@solar/types/dto";
 import { ISS_MAP_URI } from "#src/resources/issMap";
-import { whereIsIssInput, whereIsIssOutput } from "./whereIsIss.schemas";
+import { whereIsIssInput } from "./whereIsIss.schemas";
 
 /** `where_is_iss` as clients see it; `_meta.ui.resourceUri` links it to the ISS map widget. */
 export const whereIsIssTool = {
@@ -16,7 +17,7 @@ export const whereIsIssTool = {
       "but say so when the point is near a border or a coast. Hosts that support MCP Apps also " +
       "show the ISS on a world map that follows it live.",
     inputSchema: whereIsIssInput,
-    outputSchema: whereIsIssOutput,
+    outputSchema: whereIsIssResultSchema,
     annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: false },
     _meta: { ui: { resourceUri: ISS_MAP_URI } },
   } satisfies McpUiAppToolConfig,

@@ -1,12 +1,13 @@
 import { getIssTleWithMeta } from "@solar/worker-kit";
+import type { whereIsIssResultSchema } from "@solar/types/dto";
 import type { ToolHandler } from "#src/tools/shared/types";
 import { whereIsIss } from "./whereIsIss.mappers";
-import type { whereIsIssInput, whereIsIssOutput } from "./whereIsIss.schemas";
+import type { whereIsIssInput } from "./whereIsIss.schemas";
 import { whereIsIssText } from "./whereIsIss.text";
 
 export const whereIsIssHandler: ToolHandler<
   typeof whereIsIssInput,
-  typeof whereIsIssOutput
+  typeof whereIsIssResultSchema
 > = async ({ date }, { tleSource, assetBaseUrl }) => {
   const at = date === undefined ? new Date() : new Date(date);
   const out = whereIsIss(await getIssTleWithMeta(tleSource), at, date === undefined, assetBaseUrl);

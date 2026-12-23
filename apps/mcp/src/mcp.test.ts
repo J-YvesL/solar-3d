@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "./app";
 import { resetTleCache } from "@solar/worker-kit";
-import { whereIsIssOutput } from "./tools/whereIsIss/whereIsIss.schemas";
-import { showBodyOutput } from "./tools/showBody/showBody.schemas";
+import {
+  showBodyResultSchema as showBodyOutput,
+  whereIsIssResultSchema as whereIsIssOutput,
+} from "@solar/types/dto";
 import { WIDGET_NOTE } from "./tools/showBody/showBody.text";
 import { BODY_VIEWER_URI } from "./resources/bodyViewer";
 import { ISS_MAP_URI } from "./resources/issMap";

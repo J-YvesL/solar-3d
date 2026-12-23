@@ -6,32 +6,3 @@ export const whereIsIssInput = z.object({
     .optional()
     .describe("ISO 8601 instant (e.g. 2026-11-19T21:00:00Z). Omit for the current position."),
 });
-
-export const whereIsIssOutput = z.object({
-  timestampIso: z.string().describe("Instant of the position (UTC)."),
-  live: z.boolean().describe("True for the current position (no date asked)."),
-  latitudeDeg: z.number().describe("Latitude of the point under the ISS, north positive."),
-  longitudeDeg: z.number().describe("Longitude of the point under the ISS, east positive."),
-  altitudeKm: z.number(),
-  speedKmS: z.number(),
-  orbitalPeriodMin: z.number(),
-  tle: z.object({
-    epochIso: z.string(),
-    ageHours: z.number().describe("Time between the TLE epoch and the requested instant."),
-    source: z.enum(["celestrak", "wheretheiss", "snapshot", "unknown"]),
-    fetchedAtIso: z.string().nullable(),
-  }),
-  elements: z
-    .object({
-      epochIso: z.string(),
-      inclinationDeg: z.number(),
-      raanDeg: z.number(),
-      eccentricity: z.number(),
-      argPerigeeDeg: z.number(),
-      meanAnomalyDeg: z.number(),
-      meanMotionRevPerDay: z.number(),
-    })
-    .describe("Mean elements of the TLE, for the map widget."),
-  accuracyNote: z.string(),
-  assetBaseUrl: z.string().describe("Origin of the map widget's assets."),
-});

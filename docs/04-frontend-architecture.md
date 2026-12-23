@@ -89,7 +89,7 @@ From the libs (doc 01), shared with the MCP side:
 libs/types/src/
 ├── models/                  # Body, Locale, PanelContent / Fact
 └── dto/                     # BodiesResponse (API → site), ShowBodyResult and WhereIsIssResult (MCP tools → widget); the zod
-                             # schemas beside the /api DTOs are a separate entry, @solar/types/dto, not imported by the site
+                             # schemas the DTOs are inferred from are a separate entry, @solar/types/dto, not imported by the site
 libs/body-card/src/          # pure TS (domain-like)
 ├── locale.ts                # S20 — SUPPORTED_LOCALES, isLocale(), resolveLocale() (doc 09)
 ├── strings.ts               # S20 — UI dictionaries + t(locale, key, params?) (doc 09)

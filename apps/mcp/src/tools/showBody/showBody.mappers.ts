@@ -1,4 +1,4 @@
-import type { BodyDto, ShowBodyResult, SunOrbit, Locale } from "@solar/types";
+import type { Body, BodyDto, ShowBodyResult, SunOrbit, Locale } from "@solar/types";
 import { buildPanelContent, moonsOf, orbitsPlanet, panelContextFor } from "@solar/body-card";
 
 /**
@@ -7,7 +7,7 @@ import { buildPanelContent, moonsOf, orbitsPlanet, panelContextFor } from "@sola
  * satisfies the output schema.
  */
 export function showBody(
-  bodies: readonly BodyDto[],
+  bodies: readonly Body[],
   bodyId: string,
   lang: Locale,
   date: Date,
@@ -21,7 +21,7 @@ export function showBody(
   return {
     epochIso: date.toISOString(),
     lang,
-    body: { ...body },
+    body: toBodyDto(body),
     parent: parent ? { id: parent.id, name: parent.name } : null,
     moons: context.moonNames.length > 0 ? moons.map((m) => ({ id: m.id, name: m.name })) : [],
     panel: buildPanelContent(body, context, lang),
@@ -31,8 +31,38 @@ export function showBody(
 }
 
 /** The body's own orbit around the Sun, or its parent planet's for a moon or satellite. */
-function sunOrbitOf(body: BodyDto, bodies: readonly BodyDto[]): SunOrbit | null {
+function sunOrbitOf(body: Body, bodies: readonly Body[]): SunOrbit | null {
   const around = orbitsPlanet(body.type) ? bodies.find((b) => b.id === body.parentId) : body;
   if (around === undefined || around.orbitalAngleDeg === null) return null;
   return { orbitalAngleDeg: around.orbitalAngleDeg, inclinationDeg: around.inclinationDeg ?? 0 };
+}
+
+/**
+ * The body as `/api/bodies` serves it, what the result carries. Fields are copied one by one, never spread: a field
+ * added to the model stays internal until it is added here and to the DTO.
+ */
+function toBodyDto(body: Body): BodyDto {
+  return {
+    id: body.id,
+    name: body.name,
+    type: body.type,
+    parentId: body.parentId,
+    radiusKm: body.radiusKm,
+    rotationPeriodHours: body.rotationPeriodHours,
+    axialTiltDeg: body.axialTiltDeg,
+    poleEclipticLonDeg: body.poleEclipticLonDeg,
+    color: body.color,
+    semiMajorAxisKm: body.semiMajorAxisKm,
+    eccentricity: body.eccentricity,
+    inclinationDeg: body.inclinationDeg,
+    nodeLonDeg: body.nodeLonDeg,
+    orbitalPeriodDays: body.orbitalPeriodDays,
+    orbitalAngleDeg: body.orbitalAngleDeg,
+    rotationAngleDeg: body.rotationAngleDeg,
+    info: {
+      description: body.info.description,
+      composition: body.info.composition,
+      funFact: body.info.funFact,
+    },
+  };
 }
