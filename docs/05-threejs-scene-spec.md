@@ -128,9 +128,9 @@ flowchart TD
 
 `bodyMesh.userData.bodyId = body.id` on every body mesh — the Picker (doc 06) relies on it.
 
-The graph's building steps live in `@solar/scene3d`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights; it takes the animation time, which the clouds follow). `SceneManager` adds what only the site has: orbit lines, hitboxes, moons groups.
+The graph's building steps live in `@solar/scene3d`, `bodyFrame.ts`, so the site and the MCP widget orient a body the same way: `createOrbitFrame()` (orbitGroup with the inclination, plus the node wrapper of a satellite), `setOrbitPosition()` (anchor on the circle, also used every frame), `createTiltGroup()`, `spinRadians()` (spin angle with the pole-azimuth compensation, none for the sun), `createBodyObject()` (sphere, or the GLB for a satellite with a sphere fallback) and `decorateBody()` (Saturn's rings, Earth's clouds and night lights; it takes the animation time, which the clouds follow). The site's `SolarSystemScene` (`three/scene/SolarSystemScene.ts`) adds what only the site has: orbit lines, hitboxes, moons groups.
 
-**Pluto in the scene graph (S28).** The dwarf planet is built as a `planetSystem` exactly like the 8 planets (it is planet-like — `isPlanetLike`, doc 04), with its real tilt/pole from doc 03 Tables 5–6 and Charon living in its `moonsGroup` under the standard moon pattern above. No new graph node — only the `planetSystem` filter in `SceneManager` widens from `"planet"` to `isPlanetLike`.
+**Pluto in the scene graph (S28).** The dwarf planet is built as a `planetSystem` exactly like the 8 planets (it is planet-like — `isPlanetLike`, doc 04), with its real tilt/pole from doc 03 Tables 5–6 and Charon living in its `moonsGroup` under the standard moon pattern above. No new graph node — only the `planetSystem` filter in `SolarSystemScene` widens from `"planet"` to `isPlanetLike`.
 
 ### Satellites in the scene graph (S23/S24)
 
@@ -146,7 +146,7 @@ moonsGroup
 Two nested groups (yaw first, then inclination) rather than one Euler, which keeps the same unambiguous convention as the tilt group. With the project's angle convention (`x = R·cos θ, z = −R·sin θ`, CCW from +X), the ascending node sits at the local +X axis and `orbitalAngleDeg` is the argument of latitude — exactly what the backend serves (doc 02 step E). The backend serves `inclinationDeg`/`nodeLonDeg`/`orbitalAngleDeg` already converted from the equatorial TLE frame into this ecliptic frame, so the scene renders the ISS over its true sub-satellite point.
 
 - **S23 mesh**: standard moon sphere (`SphereGeometry(0.45, 32, 32)`, flat `color` material — no texture).
-- **S24 mesh**: `iss.glb` (doc 08) replaces the sphere once it has loaded (site: `SceneManager.setSatelliteModel`, after the first frame — see "Boot sequence") (`prepareSatelliteGltf()` in `@solar/scene3d`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
+- **S24 mesh**: `iss.glb` (doc 08) replaces the sphere once it has loaded (site: `SolarSystemScene.setSatelliteModel`, after the first frame — see "Boot sequence") (`prepareSatelliteGltf()` in `@solar/scene3d`, `bodyMeshes.ts`). The model is normalized so its **bounding box fits in ~0.9 units** (the S23 sphere's footprint): `Box3().setFromObject`, scale by `0.9 / maxDimension`. `userData.bodyId = "iss"` is set on **every descendant mesh** (the Picker raycasts children, doc 06). The spin `rotation.y = degToRad(rotationAngleDeg)` (no tilt group, `poleEclipticLonDeg = 0` ⇒ compensation cancels) gives the real LVLH attitude since `rotationAngleDeg = orbitalAngleDeg`. No corrective rotation is applied to the model root today.
 - **Fallback**: `iss.glb` missing or not loaded yet → the S23 sphere is used (doc 08 graceful-fallback policy), `console.warn`, no crash.
 - Satellite orbit lines: same as moon orbit lines (`opacity 0.25`, focused view only).
 - CameraDirector: nothing changes — a satellite focuses like a moon (`dist = bodyDisplayRadius × 8`).
@@ -158,7 +158,7 @@ Every body (sun, planets, moons, ISS) gets an **invisible spherical hitbox** so 
 - `createHitbox(bodyId, displayRadius)` in `three/scene/buildScene.ts`: `SphereGeometry(hitboxRadius(displayRadius), 12, 12)` + `MeshBasicMaterial({ visible: false })` — an invisible material is **not rendered but still raycastable** (the Three.js raycaster ignores visibility), so there is zero render cost.
 - `userData`, read and written only through `three/picking/pickData.ts`: `bodyId` (selection), `isHitbox = true` (hit-priority rule, doc 06), `pickTarget` = the body's visual `Object3D` (hover highlight, doc 06).
 - Scene-graph placement: child of the body's **anchor** (planets/moons/ISS) or the scene root for the sun — outside the tilt group and the mesh, so GLB normalization scaling and spin don't distort it.
-- Pickability follows the body: `updatePickables()` adds the hitbox exactly when the body's own meshes are pickable (moon/satellite hitboxes only in their parent's focused view).
+- Pickability follows the body: `SolarSystemScene.pickablesFor()` adds the hitbox exactly when the body's own meshes are pickable (moon/satellite hitboxes only in their parent's focused view).
 
 ### Materials & lighting
 
@@ -270,7 +270,7 @@ The clouds are not tied to the ground: the map carries no continent shape (doc 0
 - **Why `alphaMap`, not `map` + low opacity.** `earth-clouds` is an opaque image (no alpha channel): white clouds on a black background. Its luminance drives the alpha (black = clear sky). As a plain `map` it would be a grey veil over the whole globe.
 - **colorSpace.** `THREE.NoColorSpace` (doc 08): the map is data (alpha), read linearly.
 - **Lit, so it follows the terminator.** Night-side clouds darken under the single `PointLight`, and the S14 city lights stay visible through them.
-- **Picking (doc 06, S26).** `updatePickables` collects every child mesh of the `bodyMesh`; the outermost sphere would intercept the ray before the surface, so `clouds.raycast` is a no-op.
+- **Picking (doc 06, S26).** `pickablesFor` collects every child mesh of the `bodyMesh`; the outermost sphere would intercept the ray before the surface, so `clouds.raycast` is a no-op.
 - **Bloom.** The alpha is clamped to 1 before `CLOUD_OPACITY`, so clouds are no brighter than a still layer of the same opacity. If a halo appears, lower the opacity (≥ 0.6 still reads well).
 - **Graceful fallback.** Without `"earth-clouds"` in the preload map, the layer is not added.
 
@@ -407,7 +407,7 @@ For the **focused body = Earth only**, step 1's direction `normalize(currentCamP
 3. **Rotate** `dSun` around world **+Y** by `Δ = Lv − Lss` to get the visitor meridian's outward direction: `dV = makeRotationY(Δ·π/180) · dSun`. Axial tilt is ignored here (simplification: it shifts the framed meridian by a few degrees at most).
 4. `endCamPos = P + dV · dist` — the `y ≥ 0.25·dist` clamp is **skipped** when a `focusDirection` is provided. The clamp keeps the generic path from going below the ecliptic, whereas applied to a near-horizontal meridian direction it would push the camera toward the north pole instead of facing the equator.
 
-SceneManager owns this computation (it holds the model and the clock) and passes the resulting world direction into `CameraDirector.focusBody`; React just calls `focusBody(bodyId, layout)`; no Three.js object crosses the boundary (doc 04). For every other body the focus direction is unchanged.
+The angles of steps 2 and 3 are pure (`domain/time/earthFocus.ts`, unit-tested); `SolarSystemScene.earthFocusDirection()` turns them into the world direction (it holds the model and Earth's position). `SceneManager` gives it the simulated time and passes the result into `CameraDirector.focusBody`; React just calls `focusBody(bodyId, layout)`; no Three.js object crosses the boundary (doc 04). For every other body the focus direction is unchanged.
 
 ### Reset (`resetView()`)
 

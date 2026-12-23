@@ -17,7 +17,7 @@ flowchart LR
 - The widget is not part of the site: it lives in the MCP app (`apps/mcp/widget/`), so it can only share code with the site through the libs (`@solar/types`, `@solar/body-card`, `@solar/body-card/react`, `@solar/scene3d`), plus the `three` npm package and `@modelcontextprotocol/ext-apps`. Inside it, `scene/` holds the WebGL code and no React, like the site's `three/`.
 - ESLint `no-restricted-imports` overrides encode these boundaries (doc 07), at any folder depth, by relative path or through the `#src/*` alias (doc 07), so a cross-layer import shows up as a lint error. Changing the layering means updating those rules and this doc together.
 
-**What lives in the libs (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in libs that follow the same layering: `@solar/body-card` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`) with its React entry `@solar/body-card/react` (the `InfoPanel` component and its card styles), and `@solar/scene3d` (scene building blocks and asset loaders — no React). The site keeps what is specific to the site: the domain model and scaling, `SceneManager` with its camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
+**What lives in the libs (doc 01).** Everything the site shares with the MCP side (the `show_body` text and the widget) sits in libs that follow the same layering: `@solar/body-card` (UI strings, locale, fact formatting, info-panel content — pure TS, the shared counterpart of `domain/`) with its React entry `@solar/body-card/react` (the `InfoPanel` component and its card styles), and `@solar/scene3d` (scene building blocks and asset loaders — no React). The site keeps what is specific to the site: the domain model and scaling, `SceneManager` with its scene graph, camera, picking, hitboxes and orbit lines, and the React shell (App, nav bar, HUD, routing, layout).
 
 ## File layout
 
@@ -35,12 +35,14 @@ apps/web/src/
 │   │   └── scaling.ts                # displayRadius(), orbitDisplayRadius(), moonOrbitDisplayRadius(), satelliteOrbitDisplayRadius() (S23), ORBIT_SPREAD — formulas in doc 05
 │   ├── time/                         # simulated time
 │   │   ├── simulationClock.ts        # SimulationClock class (see below)
-│   │   └── visitorLongitude.ts       # S15 — visitorLongitudeDeg(): visitor timezone meridian (doc 05)
+│   │   ├── visitorLongitude.ts       # S15 — visitorLongitudeDeg(): visitor timezone meridian (doc 05)
+│   │   └── earthFocus.ts             # S15 — subSolarLongitudeDeg(), earthFocusDeltaDeg(): angles of the focus on Earth (doc 05)
 │   ├── routes.ts                     # S21 — pathForBody(), bodyIdFromPath() (pure URL ↔ body mapping, doc 06)
 │   └── sunRays.ts                    # light-shaft quantities: how much of the Sun shows, strength of the shafts (doc 05)
 ├── three/                            # everything that touches WebGL
-│   ├── SceneManager.ts               # façade — the class React talks to
+│   ├── SceneManager.ts               # façade — the class React talks to: renderer, camera, loop, subscriptions
 │   ├── scene/                        # what the scene holds
+│   │   ├── SolarSystemScene.ts       # the scene graph: sky, lights, bodies, moon groups, animation, pickable meshes (doc 05)
 │   │   ├── AssetStreamer.ts          # progressive textures + ISS model after the first frame (doc 05, boot sequence)
 │   │   └── buildScene.ts             # site-only helpers: createHitbox(), createOrbitLine()
 │   ├── camera/                       # camera moves
@@ -176,7 +178,7 @@ class SimulationClock {
 }
 ```
 
-`domain/` is covered by unit tests: `scaling.ts`, `sceneBodies.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts` and `routes.ts` (happy paths + mod-360 wraparound). The texts (`resolveLocale`, `t`, formatters, `buildPanelContent`) are tested in `@solar/body-card`.
+`domain/` is covered by unit tests: `scaling.ts`, `sceneBodies.ts`, `SolarSystemModel.stateAt`, `SimulationClock`, `visitorLongitude.ts`, `earthFocus.ts` and `routes.ts` (happy paths + mod-360 wraparound). The texts (`resolveLocale`, `t`, formatters, `buildPanelContent`) are tested in `@solar/body-card`.
 
 ## Routing & i18n placement (v2 — stories S20/S21)
 
@@ -212,6 +214,8 @@ class SceneManager {
   dispose(): void   // stop loop, dispose geometries/materials/renderer, remove canvas
 }
 ```
+
+`SceneManager` is the façade over `three/`: it owns the renderer, camera, controls, composer, clocks, `AssetStreamer`, `Picker`, `CameraDirector` and the render loop. What the scene holds belongs to `SolarSystemScene` (`three/scene/`), which knows nothing of the renderer, the camera, the picker or React: it builds the graph (doc 05, "Scene graph"), animates the bodies and the Earth's night lights, shows the moons of one planet, swaps the ISS model in for its placeholder, lists the pickable meshes for a given focus and gives the world direction of the focus on Earth.
 
 ### `CanvasHost.tsx`
 
