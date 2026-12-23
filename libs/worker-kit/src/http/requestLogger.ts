@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from "hono";
-import { createLogger, setLogLevel } from "./logger";
-import type { SharedBindings } from "./bindings";
+import { createLogger, setLogLevel } from "#src/logger";
+import type { SharedBindings } from "#src/bindings";
 
 const logger = createLogger("http");
 

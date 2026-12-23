@@ -1,5 +1,5 @@
-import type { RateLimiter } from "./bindings";
-import { createLogger } from "./logger";
+import type { RateLimiter } from "#src/bindings";
+import { createLogger } from "#src/logger";
 
 const logger = createLogger("ratelimit");
 

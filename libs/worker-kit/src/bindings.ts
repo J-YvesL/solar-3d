@@ -1,4 +1,4 @@
-import type { TleSource, TleStore } from "./issTle";
+import type { TleSource, TleStore } from "#src/issTle/types";
 
 /** Workers rate limiting binding (`ratelimits` in wrangler.jsonc); only `limit()` is used. */
 export interface RateLimiter {

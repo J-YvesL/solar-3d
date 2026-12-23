@@ -71,10 +71,15 @@ libs/body-card/src/texts/      # @solar/body-card — the bodies' texts
 
 libs/worker-kit/src/     # @solar/worker-kit — runtime pieces of both Workers
 ├── logger.ts            # createLogger(component), setLogLevel() (doc 07)
-├── requestLogger.ts     # Hono middleware: one log line per request and response
-├── rateLimit.ts         # withinRateLimit(): per-client budget check of /api and /mcp
 ├── bindings.ts          # SharedBindings (ISS_TLE_OFFLINE, LOG_LEVEL, TLE_CACHE), RateLimiter, isTleOffline(), tleSourceFor()
-└── issTle.ts            # getIssTle() / getIssTleWithMeta(): fetch chain, in-memory + store cache (step E)
+├── http/
+│   ├── requestLogger.ts     # Hono middleware: one log line per request and response
+│   └── rateLimit.ts         # withinRateLimit(): per-client budget check of /api and /mcp
+└── issTle/                  # step E
+    ├── issTle.ts            # getIssTle() / getIssTleWithMeta(): in-memory cache, order of the sources, cooldown, fallbacks
+    ├── tleSources.ts        # CelesTrak and wheretheiss.at: fetch and line checks
+    ├── tleStore.ts          # persistent cache: stored key and format
+    └── types.ts             # TleSource, TleStore, TleOrigin, TleWithMeta
 ```
 
 Outside `apps/mcp/src/`: `scripts/embed-widget.mjs` (embeds the widget HTML, see MCP server below), `preview/` (dev only: `mount.ts` serves `GET /mcp/preview`, the fake MCP Apps host, mounted by `dev.ts` and not by the Worker; `host.ts` is its browser code) and `widget/` (the widget itself, doc 04), each with its own `tsconfig.json` where it needs the DOM lib.
@@ -359,7 +364,7 @@ The current test suite and its reference values (produced by a reference impleme
 20. `GET /api/bodies` and `GET /api/bodies?lang=en` → byte-identical `bodies` for the same `date` (default is `en`). (S19)
 21. Data completeness (unit test on `data/localized/*`): each of fr/es/it/de covers exactly the 32 ids with non-empty `name`, `info.description`, `info.composition`, `info.funFact`; every `name` matches the doc 09 names table. (S19; 29 → 30 in S23; 30 → 32 in S28)
 
-`ephemeris/iss/tle.test.ts` (S23 — all offline, no network in tests; 22 here, 23 in `ephemeris/iss/circularOrbit.test.ts`, 25 and the TLE source cases in `libs/worker-kit/src/issTle.test.ts`)
+`ephemeris/iss/tle.test.ts` (S23 — all offline, no network in tests; 22 here, 23 in `ephemeris/iss/circularOrbit.test.ts`, 25 and the TLE source cases in `libs/worker-kit/src/issTle/issTle.test.ts`)
 22. `parseTle` on the reference TLE of step E → epoch `2024-01-01T12:00:00.000Z`, inclination 51.6416, RAAN 247.4627, e 0.0006703, ω 130.5360, M 325.0288, n 15.49512571 (exact field values).
 23. `deriveCircularElements` on the same TLE → `orbitalPeriodDays` = **0.06454 ± 0.0001**, `semiMajorAxisKm` = **6 796 ± 5**, `u₀` = **95.565 ± 0.01**.
 24. `GET /api/bodies` → contains the `iss`: `type === "satellite"`, `parentId === "earth"`, `orbitalAngleDeg` ∈ [0, 360), `inclinationDeg` ∈ [51, 52.5], `nodeLonDeg` ∈ [0, 360), `semiMajorAxisKm` ∈ [6 600, 6 900], `rotationAngleDeg === orbitalAngleDeg`; every **non-satellite** body has `nodeLonDeg === null`. (S23)
