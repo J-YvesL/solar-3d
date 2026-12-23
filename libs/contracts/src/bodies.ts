@@ -29,8 +29,3 @@ export interface BodyDto {
   // panel content
   info: BodyInfo;
 }
-
-export interface BodiesResponse {
-  epochIso: string;
-  bodies: BodyDto[];
-}

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { createLogger, type TleStore } from "@solar/worker-kit";
-import type { Bindings } from "./env";
+import type { Bindings } from "./types/env";
 import { createApp } from "./app";
 
 // Local Node entry (`pnpm dev`). Serves the same Hono app as the Worker, for hosts

@@ -9,9 +9,13 @@ apps/api/src/
 ├── worker.ts            # Worker entry: export default createApp()
 ├── dev.ts               # local Node entry: @hono/node-server on :3001, file-backed TLE_CACHE (.cache/ at the repo root)
 ├── app.ts               # createApp(): new Hono(), request logger + rate limit on /api/*, mounts routes
-├── env.ts               # Bindings = SharedBindings + API_RATE_LIMITER
 ├── routes/
 │   └── bodies.ts        # GET /api/bodies handler
+├── schemas/
+│   ├── bodies.ts        # bodyDtoSchema, bodiesResponseSchema (zod) + inferred BodyDto, BodiesResponse
+│   └── error.ts         # errorResponseSchema + inferred ErrorResponse
+├── types/
+│   └── env.ts           # Bindings = SharedBindings + API_RATE_LIMITER
 └── utils/
     ├── errors.ts        # InvalidParamError: a query parameter the client must fix
     └── parsers.ts       # parseDate(), parseLang(): query parameters, throw InvalidParamError (→ 400)
@@ -101,7 +105,9 @@ Two Workers rate limiting bindings, one per app (`API_RATE_LIMITER` in `apps/api
 }
 ```
 
-### DTO types (`libs/contracts/src/bodies.ts`, shared by the apps)
+### DTO types (`apps/api/src/schemas/bodies.ts`)
+
+The API's zod schemas are the source of its DTO types, inferred with `z.infer` and written out below. The tests parse the responses with them; the route is typed with them but does not validate its output at run time. `@solar/contracts` exports the body model the libs compute and render, for now also named `BodyDto` and with the same fields: a compile-time check keeps the schema compatible with it, since the site reads the response as that model (`apps/web/src/api/client.ts`).
 
 ```ts
 export type BodyType = "star" | "planet" | "dwarfPlanet" | "moon" | "satellite"; // "satellite" added in S23 (ISS); "dwarfPlanet" added in S28 (Pluto)

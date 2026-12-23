@@ -1,20 +1,30 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BodyDto } from "@solar/contracts";
 import { resetTleCache } from "@solar/worker-kit";
-import type { Bindings } from "#src/env";
+import type { Bindings } from "#src/types/env";
+import { bodiesResponseSchema, type BodiesResponse, type BodyDto } from "#src/schemas/bodies";
+import { errorResponseSchema } from "#src/schemas/error";
 import { createApp } from "#src/app";
 
 const app = createApp();
 
-interface TestResponse {
-  status: number;
-  body: { epochIso: string; bodies: BodyDto[]; error?: string };
+/**
+ * GET through the Hono app (no port, no network); bindings default to none → TLE offline.
+ * The response must be a 200 that matches the schema, without any extra field.
+ */
+async function getBodies(path: string, env?: Bindings): Promise<BodiesResponse> {
+  const res = await app.request(path, {}, env);
+  expect(res.status).toBe(200);
+  const json: unknown = await res.json();
+  const body = bodiesResponseSchema.parse(json);
+  expect(json).toEqual(body);
+  return body;
 }
 
-/** GET through the Hono app (no port, no network); bindings default to none → TLE offline. */
-async function get(path: string, env?: Bindings): Promise<TestResponse> {
-  const res = await app.request(path, {}, env);
-  return { status: res.status, body: (await res.json()) as TestResponse["body"] };
+/** The error message of a request expected to be a 400. */
+async function getBadRequest(path: string): Promise<string> {
+  const res = await app.request(path);
+  expect(res.status).toBe(400);
+  return errorResponseSchema.parse(await res.json()).error;
 }
 
 /** The body with this id; fails the test when it is missing. */
@@ -31,11 +41,10 @@ afterEach(() => {
 
 describe("GET /api/bodies", () => {
   it("15: 200, 32 bodies, valid epochIso, planet/moon/satellite angles in [0, 360)", async () => {
-    const res = await get("/api/bodies");
-    expect(res.status).toBe(200);
-    expect(res.body.bodies).toHaveLength(32);
-    expect(Number.isNaN(new Date(res.body.epochIso).getTime())).toBe(false);
-    for (const body of res.body.bodies) {
+    const res = await getBodies("/api/bodies");
+    expect(res.bodies).toHaveLength(32);
+    expect(Number.isNaN(new Date(res.epochIso).getTime())).toBe(false);
+    for (const body of res.bodies) {
       if (body.type !== "star") {
         expect(body.orbitalAngleDeg).toBeGreaterThanOrEqual(0);
         expect(body.orbitalAngleDeg).toBeLessThan(360);
@@ -49,54 +58,43 @@ describe("GET /api/bodies", () => {
   });
 
   it("16: ?date=2000-01-01T12:00:00Z → Earth orbitalAngleDeg ≈ 100.380", async () => {
-    const res = await get("/api/bodies?date=2000-01-01T12:00:00Z");
-    expect(res.status).toBe(200);
-    const earth = byId(res.body.bodies, "earth");
+    const res = await getBodies("/api/bodies?date=2000-01-01T12:00:00Z");
+    const earth = byId(res.bodies, "earth");
     expect(earth.orbitalAngleDeg).toBeCloseTo(100.38, 2);
   });
 
   it("17: invalid date → 400 with error message", async () => {
-    const res = await get("/api/bodies?date=banana");
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe("Invalid date");
+    expect(await getBadRequest("/api/bodies?date=banana")).toBe("Invalid date");
   });
 
   it("18: ?lang=fr → Earth name = Terre, French description, same orbitalAngleDeg", async () => {
     const date = "2000-01-01T12:00:00Z";
-    const resFr = await get(`/api/bodies?lang=fr&date=${date}`);
-    const resEn = await get(`/api/bodies?date=${date}`);
-    expect(resFr.status).toBe(200);
-    const earth = byId(resFr.body.bodies, "earth");
+    const resFr = await getBodies(`/api/bodies?lang=fr&date=${date}`);
+    const resEn = await getBodies(`/api/bodies?date=${date}`);
+    const earth = byId(resFr.bodies, "earth");
     expect(earth.name).toBe("Terre");
-    expect(earth.info.description).not.toBe(byId(resEn.body.bodies, "earth").info.description);
+    expect(earth.info.description).not.toBe(byId(resEn.bodies, "earth").info.description);
     expect(earth.orbitalAngleDeg).toBeCloseTo(
-      byId(resEn.body.bodies, "earth").orbitalAngleDeg ?? Number.NaN,
+      byId(resEn.bodies, "earth").orbitalAngleDeg ?? Number.NaN,
       5,
     );
   });
 
   it("19: ?lang=pt → 400 Invalid lang; invalid date still wins over invalid lang", async () => {
-    const resPt = await get("/api/bodies?lang=pt");
-    expect(resPt.status).toBe(400);
-    expect(resPt.body.error).toBe("Invalid lang");
-    const resBoth = await get("/api/bodies?lang=pt&date=banana");
-    expect(resBoth.status).toBe(400);
-    expect(resBoth.body.error).toBe("Invalid date");
+    expect(await getBadRequest("/api/bodies?lang=pt")).toBe("Invalid lang");
+    expect(await getBadRequest("/api/bodies?lang=pt&date=banana")).toBe("Invalid date");
   });
 
   it("20: default and ?lang=en return byte-identical bodies for the same date", async () => {
     const date = "2000-01-01T12:00:00Z";
-    const resDefault = await get(`/api/bodies?date=${date}`);
-    const resEn = await get(`/api/bodies?lang=en&date=${date}`);
-    expect(resDefault.status).toBe(200);
-    expect(resEn.status).toBe(200);
-    expect(resEn.body.bodies).toEqual(resDefault.body.bodies);
+    const resDefault = await getBodies(`/api/bodies?date=${date}`);
+    const resEn = await getBodies(`/api/bodies?lang=en&date=${date}`);
+    expect(resEn.bodies).toEqual(resDefault.bodies);
   });
 
   it("24: ISS entry is valid; non-satellites have nodeLonDeg === null (S23)", async () => {
-    const res = await get("/api/bodies");
-    expect(res.status).toBe(200);
-    const iss = byId(res.body.bodies, "iss");
+    const res = await getBodies("/api/bodies");
+    const iss = byId(res.bodies, "iss");
     expect(iss.type).toBe("satellite");
     expect(iss.parentId).toBe("earth");
     expect(iss.orbitalAngleDeg).toBeGreaterThanOrEqual(0);
@@ -111,7 +109,7 @@ describe("GET /api/bodies", () => {
     expect(iss.semiMajorAxisKm).toBeLessThanOrEqual(6900);
     expect(iss.rotationAngleDeg).toBeCloseTo(iss.orbitalAngleDeg ?? Number.NaN, 5);
     // Every non-satellite body has nodeLonDeg === null
-    for (const body of res.body.bodies) {
+    for (const body of res.bodies) {
       if (body.type !== "satellite") {
         expect(body.nodeLonDeg, `${body.id} should have nodeLonDeg null`).toBeNull();
       }
@@ -122,9 +120,8 @@ describe("GET /api/bodies", () => {
     // Online mode (explicit opt-in binding) with every network source failing.
     vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
     resetTleCache();
-    const res = await get("/api/bodies", { ISS_TLE_OFFLINE: "0" });
-    expect(res.status).toBe(200);
-    const iss = byId(res.body.bodies, "iss");
+    const res = await getBodies("/api/bodies", { ISS_TLE_OFFLINE: "0" });
+    const iss = byId(res.bodies, "iss");
     expect(iss.type).toBe("satellite");
     expect(iss.orbitalAngleDeg).toBeGreaterThanOrEqual(0);
     expect(iss.orbitalAngleDeg).toBeLessThan(360);

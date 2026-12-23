@@ -1,9 +1,10 @@
 import { Hono } from "hono";
-import type { BodiesResponse, Locale } from "@solar/contracts";
+import type { Locale } from "@solar/contracts";
 import { localizeBodies } from "@solar/body-card";
 import { computeBodyStates } from "@solar/ephemeris";
 import { getIssTle, tleSourceFor } from "@solar/worker-kit";
-import type { AppEnv, Bindings } from "#src/env";
+import type { AppEnv, Bindings } from "#src/types/env";
+import type { BodiesResponse } from "#src/schemas/bodies";
 import { InvalidParamError } from "#src/utils/errors";
 import { parseDate, parseLang } from "#src/utils/parsers";
 

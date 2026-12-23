@@ -1,4 +1,10 @@
-import type { BodiesResponse, Locale } from "@solar/contracts";
+import type { BodyDto, Locale } from "@solar/contracts";
+
+/** What the site reads of `GET /api/bodies` (schema: apps/api/src/schemas/bodies.ts). */
+export interface BodiesResponse {
+  epochIso: string;
+  bodies: BodyDto[];
+}
 
 export class ApiError extends Error {
   constructor(
